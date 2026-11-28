@@ -150,6 +150,13 @@ python home/.chezmoiscripts/run_after_windows-appearance.py --diff
 
 ## Paseo Hosts
 
+Paseo comes from the fork `matchy233/paseo`, not the official build.
+
+- Windows: `run_after_89-install-paseo.py` installs the fork's latest release
+  when Paseo is missing or its app updates from another repository; after that
+  the app updates itself from the fork. It never replaces a running Paseo: quit
+  it and apply again. `~/.local/bin/paseo.cmd` puts the app's bundled CLI on PATH.
+
 On every apply, `run_after_93-register-paseo-hosts.py` registers the remote hosts
 listed in `home/.encrypted/paseo-hosts.json.age`. The list is encrypted because
 this repository is public. Edit it with:

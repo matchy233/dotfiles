@@ -10,6 +10,7 @@
 #   uv          Windows: its own installer (see run_onchange_after_91-bootstrap-ub-tools)
 #   nvs         Linux: git checkout at ~/.nvs (see .chezmoiexternal.toml.tmpl)
 #   python      managed by uv
+#   Paseo       the matchy233/paseo fork, not the winget/scoop build (see run_after_89-install-paseo)
 #   C++ on Linux: system compiler from apt (build-essential); the script only checks it
 packages:
   base:
