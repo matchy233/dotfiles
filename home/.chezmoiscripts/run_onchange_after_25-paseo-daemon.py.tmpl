@@ -5,7 +5,7 @@ Versions are not pinned and nothing is reinstalled: the app's "Update all hosts"
 upgrades the npm install in place, and chezmoi must not undo that. Re-runs when
 the unit changes; the restart ends agents running in the daemon.
 """
-# unit-sha256: {{ include "dot_config/systemd/user/paseo.service" | sha256sum }}
+# unit-sha256: {{ include "dot_config/private_systemd/private_user/paseo.service" | sha256sum }}
 
 import json
 import os
