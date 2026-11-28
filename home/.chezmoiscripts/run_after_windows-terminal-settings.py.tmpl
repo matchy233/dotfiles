@@ -22,30 +22,17 @@ KEYS = "shift+enter"
 FONT_FACE = "Xiaolai Mono Nerd Font"
 BELL_SOUND = Path.home() / ".local/share/sounds/Iota +4.5 dB.wav"
 LOOK = {"opacity": 70, "useAcrylic": True}
-# Termius' "Diwali", defined here so machines without Termius have it too.
-SCHEME = {
-    "name": "Diwali",
-    "background": "#311652",
-    "foreground": "#fdf6f6",
-    "cursorColor": "#ffa900",
-    "selectionBackground": "#986029",
-    "black": "#1e0b34",
-    "red": "#ad0656",
-    "green": "#00b45d",
-    "yellow": "#f8d203",
-    "blue": "#4548e1",
-    "purple": "#e869ea",
-    "cyan": "#00d5dd",
-    "white": "#fdf6f6",
-    "brightBlack": "#cbb3e6",
-    "brightRed": "#f02889",
-    "brightGreen": "#35ef96",
-    "brightYellow": "#ffe769",
-    "brightBlue": "#7578ff",
-    "brightPurple": "#fc99ff",
-    "brightCyan": "#47eef4",
-    "brightWhite": "#f8efff",
-}
+# Filled in by chezmoi from windowsTheme (.chezmoidata/appearance.yaml) and
+# terminalSchemes (.chezmoidata/terminal.json).
+THEME = {{ .windowsTheme | quote }}
+SCHEMES = json.loads({{ .terminalSchemes | toJson | quote }})
+if THEME not in SCHEMES:
+    sys.exit(f"windowsTheme {THEME!r} has no entry in terminalSchemes")
+SCHEME = SCHEMES[THEME]
+# A scheme given only by name is built into Windows Terminal or defined by the other
+# mode. Custom ones (Termius' Diwali) are written into settings.json so machines
+# without the app that ships them have them too.
+CUSTOM = [scheme for scheme in SCHEMES.values() if len(scheme) > 1]
 
 
 def bind_shift_enter(settings: dict) -> None:
@@ -94,8 +81,9 @@ def merge(settings: dict, sound: Path | None) -> dict:
     """Return the settings with the shared values; sound=None keeps the local bell."""
     result = copy.deepcopy(settings)
     bind_shift_enter(result)
-    others = [s for s in result.get("schemes", []) if s.get("name") != SCHEME["name"]]
-    result["schemes"] = [*others, SCHEME]
+    names = {scheme["name"] for scheme in CUSTOM}
+    others = [s for s in result.get("schemes", []) if s.get("name") not in names]
+    result["schemes"] = [*others, *CUSTOM]
     apply_look(result.setdefault("profiles", {}), sound)
     return result
 

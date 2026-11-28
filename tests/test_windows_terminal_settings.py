@@ -12,7 +12,10 @@ from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
-SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-terminal-settings.py"
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl"
+DATA = json.loads((ROOT / "home/.chezmoidata/terminal.json").read_text(encoding="utf-8"))
+THEME_FIELD = "{{ .windowsTheme | quote }}"
+SCHEMES_FIELD = "{{ .terminalSchemes | toJson | quote }}"
 SOUND = Path("/home/someone/.local/share/sounds/bell.wav")
 
 LOCAL = {
@@ -44,9 +47,24 @@ LOCAL = {
 }
 
 
+def render_script(case: unittest.TestCase, theme: str = "dark", schemes: dict | None = None):
+    """Fill in the data the way chezmoi does, then import the result."""
+    source = SCRIPT.read_text(encoding="utf-8")
+    case.assertIn(THEME_FIELD, source)
+    case.assertIn(SCHEMES_FIELD, source)
+    schemes = DATA["terminalSchemes"] if schemes is None else schemes
+    source = source.replace(THEME_FIELD, json.dumps(theme))
+    source = source.replace(SCHEMES_FIELD, json.dumps(json.dumps(schemes)))
+    directory = tempfile.TemporaryDirectory()
+    case.addCleanup(directory.cleanup)
+    rendered = Path(directory.name) / "windows_terminal_settings.py"
+    rendered.write_text(source, encoding="utf-8")
+    return load_script(rendered)
+
+
 class WindowsTerminalSettingsTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.script = load_script(SCRIPT)
+        self.script = render_script(self)
 
     def profiles(self, settings: dict) -> dict:
         return {profile["name"]: profile for profile in settings["profiles"]["list"]}
@@ -149,7 +167,7 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
 @unittest.skipUnless(sys.platform == "win32", "Windows Terminal runs on Windows")
 class WindowsTerminalApplyTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.script = load_script(SCRIPT)
+        self.script = render_script(self)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.packages = Path(directory.name) / "Packages"
