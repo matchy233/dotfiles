@@ -95,7 +95,18 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
                 {"id": "User.claudeShiftEnterNewline", "keys": "shift+enter"},
             ],
         )
-        self.assertEqual(result["actions"][-1]["command"]["input"], "\n")
+        self.assertEqual(result["actions"][-1]["command"]["input"], "\x1b\r")
+
+    def test_an_earlier_shift_enter_action_is_replaced_not_duplicated(self) -> None:
+        old = {"id": "User.claudeShiftEnterNewline", "command": {"action": "sendInput", "input": "\n"}}
+        kept = {"id": "User.other", "command": "closePane"}
+
+        result = self.script.merge({**LOCAL, "actions": [old, kept]}, SOUND)
+
+        self.assertEqual(
+            result["actions"],
+            [kept, {"id": "User.claudeShiftEnterNewline", "command": {"action": "sendInput", "input": "\x1b\r"}}],
+        )
 
     def test_only_ubuntu_wsl_profiles_are_given_the_ubuntu_scheme(self) -> None:
         local = {

@@ -2,7 +2,7 @@
 """Apply the shared Windows Terminal settings.
 
 Covers the color scheme, font, opacity, bell sound and a Shift+Enter binding that
-sends an LF for Claude Code. Everything else stays as this machine has it.
+inserts a newline in the coding agents. Everything else stays as this machine has it.
 
 Run this file with --diff to preview the settings changes without writing.
 """
@@ -54,7 +54,9 @@ def bind_shift_enter(settings: dict) -> None:
         for action in settings.get("actions", [])
         if action.get("id") != ACTION_ID
     ]
-    actions.append({"id": ACTION_ID, "command": {"action": "sendInput", "input": "\n"}})
+    # ConPTY turns a sent LF into Ctrl+Enter, which codex submits; ESC CR arrives
+    # as Alt+Enter, a newline in Claude Code, codex, pi and agy alike.
+    actions.append({"id": ACTION_ID, "command": {"action": "sendInput", "input": "\x1b\r"}})
     keybindings = [
         binding
         for binding in settings.get("keybindings", [])
