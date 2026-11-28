@@ -1,0 +1,10 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* The shared Claude Code settings live in .chezmoitemplates/claude-settings.json. */ -}}
+{{- /* The default model is chosen per device (user decision), so "model" is kept from the live file; every other key is reset. */ -}}
+{{- /* An unchanged result returns the live file byte for byte, so formatting alone never rewrites it. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $result := include ".chezmoitemplates/claude-settings.json" | fromJson -}}
+{{- if hasKey $current "model" }}{{ $_ := set $result "model" (get $current "model") }}{{ end -}}
+{{- if eq (toJson $result) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $result }}
+{{ end -}}

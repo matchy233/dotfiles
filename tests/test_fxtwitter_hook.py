@@ -9,7 +9,7 @@ import unittest
 # hook under test must be the one next to this checkout of the test.
 ROOT = Path(__file__).absolute().parents[1]
 HOOK = ROOT / "home/dot_claude/hooks/fxtwitter-webfetch.py"
-SETTINGS = ROOT / "home/dot_agents/claude/settings.json"
+SETTINGS = ROOT / "home/.chezmoitemplates/claude-settings.json"
 
 
 def run_hook(payload: dict) -> str:

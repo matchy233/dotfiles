@@ -275,6 +275,15 @@ chezmoi apply --dry-run --verbose
 chezmoi apply
 ```
 
+## Claude Code Settings
+
+`~/.agents/claude/settings.json` (linked from `~/.claude/` and `~/.claude.tesla/`)
+is a modify template: apply writes `home/.chezmoitemplates/claude-settings.json`
+and keeps only the device's own `model`, so each machine picks its default model
+with `/model` and no sync overwrites it. Every other key is reset to the shared
+file. `chezmoi re-add` cannot capture a modify template: to change a shared
+setting, edit `home/.chezmoitemplates/claude-settings.json`.
+
 ## Codex Configuration
 
 Codex writes project trust into `~/.codex/config.toml`. Chezmoi therefore uses

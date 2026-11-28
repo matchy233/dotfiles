@@ -11,8 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class SourceConfigTest(unittest.TestCase):
     def test_json_files_parse(self) -> None:
-        for path in (ROOT / "home/dot_agents").rglob("*.json"):
-            json.loads(path.read_text(encoding="utf-8"))
+        shared = ROOT / "home/.chezmoitemplates/claude-settings.json"
+        for path in [*(ROOT / "home/dot_agents").rglob("*.json"), shared]:
+            if path.name.startswith("modify_"):
+                continue
+            with self.subTest(path=path.name):
+                json.loads(path.read_text(encoding="utf-8"))
 
     def test_toml_files_parse(self) -> None:
         for path in (ROOT / "home/dot_agents").rglob("*.toml"):
