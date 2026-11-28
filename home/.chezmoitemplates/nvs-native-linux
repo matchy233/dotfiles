@@ -1,0 +1,3 @@
+{{- if and (eq .chezmoi.os "linux") (not (contains "microsoft" (dig "kernel" "osrelease" "" .chezmoi | lower))) -}}
+true
+{{- end -}}

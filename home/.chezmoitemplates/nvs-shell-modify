@@ -1,0 +1,5 @@
+{{- $local := regexReplaceAll "(?ms)^# >>> chezmoi nvs >>>\\r?\\n.*?^# <<< chezmoi nvs <<<(\\r?\\n|$)" .chezmoi.stdin "" -}}
+# >>> chezmoi nvs >>>
+{{ includeTemplate "nvs-shell" . -}}
+# <<< chezmoi nvs <<<
+{{ $local -}}

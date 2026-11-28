@@ -1,0 +1,5 @@
+export NVS_HOME="$HOME/.nvs"
+case ":${PATH-}:" in
+    *":$NVS_HOME/default/bin:"*) ;;
+    *) export PATH="$NVS_HOME/default/bin${PATH:+:$PATH}" ;;
+esac

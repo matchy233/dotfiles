@@ -7,6 +7,7 @@ StartLimitBurst=5
 Type=simple
 WorkingDirectory=%h
 Environment=PASEO_HOME=%h/.paseo
+Environment=NVS_HOME=%h/.nvs
 # The daemon's updater needs npm on PATH, and agents need their CLIs.
 Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.nvs/default/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo

@@ -9,6 +9,10 @@ Documents
 !.config/fontconfig/**
 !.config/git
 !.config/git/**
+{{- if includeTemplate "nvs-native-linux" . }}
+!.config/environment.d
+!.config/environment.d/zz-nvs.conf
+{{- end }}
 !.config/home-manager
 !.config/home-manager/**
 !.config/systemd
@@ -21,6 +25,11 @@ Documents
 .config/home-manager
 .config/systemd
 .local/bin/paseo
+{{- end }}
+{{- if not (includeTemplate "nvs-native-linux" .) }}
+.bashrc
+.profile
+.config/environment.d
 {{- end }}
 .codex/rules/default.rules
 **/__pycache__

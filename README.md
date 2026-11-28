@@ -205,6 +205,15 @@ official CLI, so the app's "Update all hosts" can upgrade them.
   which is a modify template: apply merges the keys in
   `.chezmoitemplates/paseo-config.json` over the live file and keeps the rest.
 
+On Linux outside WSL, chezmoi prepends a managed nvs block to `~/.profile` and
+`~/.bashrc` and preserves the rest of each file. The block runs before Ubuntu's
+non-interactive Bash return, so SSH commands also find Node and npm.
+`~/.zshenv` sets the same variables for zsh, and
+`~/.config/environment.d/zz-nvs.conf` makes them available to user services.
+Use a new SSH session for the shell changes and run `systemctl --user daemon-reload`
+to refresh a running user manager. Paseo keeps its own explicit PATH so the
+unit can start even before the manager has loaded the environment drop-in.
+
 On every apply, `run_after_93-register-paseo-hosts.py` registers the remote hosts
 listed in `home/.encrypted/paseo-hosts.json.age`. The list is encrypted because
 this repository is public. Edit it with:
