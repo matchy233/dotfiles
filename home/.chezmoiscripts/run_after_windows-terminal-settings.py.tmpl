@@ -108,8 +108,14 @@ def merge(settings: dict, sound: Path | None) -> dict:
     return result
 
 
-def picked_scheme(settings: dict, mode: str, profile_name: str | None = None) -> dict:
-    """The scheme picked in the Terminal UI for mode, in Defaults or one profile."""
+def picked_scheme(
+    settings: dict, mode: str, profile_name: str | None = None, known: list[dict] | None = None
+) -> dict:
+    """The scheme picked in the Terminal UI for mode, in Defaults or one profile.
+
+    known holds schemes other apps install as fragments; a name found nowhere is
+    taken to be built into Windows Terminal and returned by name only.
+    """
     profiles = settings.get("profiles", {})
     if profile_name is None:
         source, where = profiles.get("defaults", {}), "Defaults"
@@ -123,8 +129,23 @@ def picked_scheme(settings: dict, mode: str, profile_name: str | None = None) ->
         picked = picked.get(mode)
     if not picked:
         sys.exit(f"Pick a color scheme in Settings > {where} > Appearance first.")
-    defined = {scheme.get("name"): scheme for scheme in settings.get("schemes", [])}
+    schemes = [*(known or []), *settings.get("schemes", [])]
+    defined = {scheme.get("name"): scheme for scheme in schemes}
     return defined.get(picked, {"name": picked})
+
+
+def fragment_schemes() -> list[dict]:
+    """Schemes that apps such as Termius install as Windows Terminal fragments."""
+    found = []
+    for base in (os.environ["LOCALAPPDATA"], os.environ.get("ProgramData")):
+        if not base:
+            continue
+        for file in Path(base, "Microsoft/Windows Terminal/Fragments").glob("*/*.json"):
+            try:
+                found += json.loads(file.read_bytes().decode("utf-8-sig")).get("schemes", [])
+            except (OSError, ValueError):
+                continue
+    return found
 
 
 def find_settings() -> Path | None:
@@ -201,7 +222,7 @@ def main() -> None:
     if args.capture:
         if not path:
             sys.exit("No Windows Terminal Stable package data found.")
-        picked = picked_scheme(read(path)[1], args.capture, args.profile)
+        picked = picked_scheme(read(path)[1], args.capture, args.profile, fragment_schemes())
         print(json.dumps(picked, ensure_ascii=False))
     elif path:
         update(path, args.diff)

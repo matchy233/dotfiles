@@ -2,6 +2,7 @@ import contextlib
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -246,6 +247,20 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(self.script.picked_scheme(settings, "light", "PowerShell"), {"name": "Campbell"})
         self.assertEqual(self.script.picked_scheme(settings, "light"), NIGHT)
 
+    def test_a_scheme_another_app_installed_is_saved_with_its_colors(self) -> None:
+        app = {"name": "Termius - Day", "background": "#ffffff"}
+
+        picked = self.script.picked_scheme(self.settings("Termius - Day"), "light", known=[app])
+
+        self.assertEqual(picked, app)
+
+    def test_settings_json_wins_over_another_app_for_the_same_name(self) -> None:
+        stale = {"name": "Mine", "background": "#123456"}
+
+        picked = self.script.picked_scheme(self.settings("Mine"), "light", known=[stale])
+
+        self.assertEqual(picked, MINE)
+
     def test_an_unknown_profile_is_refused(self) -> None:
         with self.assertRaisesRegex(SystemExit, "Nope"):
             self.script.picked_scheme(self.settings("Night"), "light", "Nope")
@@ -353,6 +368,17 @@ class WindowsTerminalApplyTest(unittest.TestCase):
         captured = self.run_script("--capture", "light", "--profile", "Cmd")
 
         self.assertEqual(json.loads(captured), {"name": "Vintage"})
+
+    def test_capture_finds_schemes_from_app_fragments(self) -> None:
+        path = self.settings_path()
+        path.write_text('{"profiles": {"defaults": {"colorScheme": "App Day"}}}', encoding="utf-8")
+        fragments = Path(os.environ["LOCALAPPDATA"]) / "Microsoft/Windows Terminal/Fragments"
+        (fragments / "App").mkdir(parents=True)
+        day = {"name": "App Day", "background": "#fefefe"}
+        (fragments / "App/schemes.json").write_text(json.dumps({"schemes": [day]}), encoding="utf-8-sig")
+        (fragments / "App/broken.json").write_text("{not json", encoding="utf-8")
+
+        self.assertEqual(json.loads(self.run_script("--capture", "light")), day)
 
     def test_capture_without_windows_terminal_fails(self) -> None:
         with self.assertRaisesRegex(SystemExit, "No Windows Terminal"):

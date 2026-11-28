@@ -134,9 +134,15 @@ Windows only; WSL reads the fonts from Windows.
   switches the colors at once, without an apply. The pairs come from
   `home/.chezmoidata/terminal.json`: `terminalSchemes.defaults` for every
   profile, and `terminalSchemes.profiles.<profile name>` for one profile (a mode
-  it leaves out uses the default). An entry with only a `name` is a scheme built
-  into Windows Terminal; a custom scheme is stored with its colors in every
-  entry and written into `settings.json`.
+  it leaves out uses the default). An
+  entry with only a `name` is a scheme built into Windows Terminal. A custom
+  scheme, including one another app installs as a Terminal fragment (Termius),
+  is stored with its colors in every entry and written into `settings.json`, so
+  machines without that app have it too.
+
+  Terminal's Settings UI shows one scheme per profile and saves it as a plain
+  name, replacing the pair until the next apply; `Save-TerminalScheme` stores
+  that pick for the mode you name.
 
   To change a scheme, pick it in Windows Terminal (Settings > Defaults >
   Appearance, or a profile's Appearance), then run:
