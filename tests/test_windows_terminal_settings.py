@@ -14,7 +14,11 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl"
-DATA = json.loads((ROOT / "home/.chezmoidata/terminal.json").read_text(encoding="utf-8"))
+REAL_DATA = ROOT / "home/.chezmoidata/terminal.json"
+# The tests pin the script's behaviour, not the schemes the user saved, which
+# Save-TerminalScheme changes at any time.
+DIWALI = {"name": "Diwali", "background": "#311652", "foreground": "#fdf6f6"}
+FIXED_SCHEMES = {"defaults": {"light": DIWALI, "dark": DIWALI}, "profiles": {}}
 SCHEMES_FIELD = "{{ .terminalSchemes | toJson | quote }}"
 SOUND = Path("/home/someone/.local/share/sounds/bell.wav")
 
@@ -51,7 +55,7 @@ def render_script(case: unittest.TestCase, schemes: dict | None = None):
     """Fill in the data the way chezmoi does, then import the result."""
     source = SCRIPT.read_text(encoding="utf-8")
     case.assertIn(SCHEMES_FIELD, source)
-    schemes = DATA["terminalSchemes"] if schemes is None else schemes
+    schemes = FIXED_SCHEMES if schemes is None else schemes
     source = source.replace(SCHEMES_FIELD, json.dumps(json.dumps(schemes)))
     directory = tempfile.TemporaryDirectory()
     case.addCleanup(directory.cleanup)
@@ -163,6 +167,16 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
         self.assertEqual(
             result["profiles"]["defaults"]["colorScheme"], {"light": "Diwali", "dark": "Diwali"}
         )
+
+
+class RealDataTest(unittest.TestCase):
+    def test_the_saved_schemes_render_and_merge(self) -> None:
+        saved = json.loads(REAL_DATA.read_text(encoding="utf-8"))["terminalSchemes"]
+        script = render_script(self, saved)
+
+        defaults = script.merge({}, None)["profiles"]["defaults"]
+
+        self.assertEqual(set(defaults["colorScheme"]), {"light", "dark"})
 
 
 NIGHT = {"name": "Night", "background": "#000000", "foreground": "#ffffff"}
