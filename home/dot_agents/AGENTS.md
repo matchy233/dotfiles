@@ -37,6 +37,7 @@
 ## Environment & Boundaries
 
 - Never infer the user's timezone, location or locale from the language they write in. Read it from the machine or ask; if a placeholder is unavoidable, use UTC and say so.
+- An approval stays given: once the user has said to push, merge or build something, do it without asking again. Ask again only when new facts change the risk.
 
 ## Subagent Model Routing (Paseo)
 
