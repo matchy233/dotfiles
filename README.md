@@ -143,7 +143,7 @@ Windows only; WSL reads the fonts from Windows.
 
 ## Windows Appearance
 
-On every apply, `run_after_windows-appearance.py` sets light or dark mode
+On every apply, `run_after_windows-appearance.py.tmpl` sets light or dark mode
 (`windowsTheme` in `.chezmoidata/appearance.yaml`), transparency, the accent color `#A67DF2`, and shows the accent on title bars but not on Start
 or the taskbar. Wallpaper, cursors, and sounds stay per machine. Changes to the
 managed values made in Settings are overwritten.
