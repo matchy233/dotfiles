@@ -11,12 +11,16 @@ Documents
 !.config/git/**
 !.config/home-manager
 !.config/home-manager/**
+!.config/systemd
+!.config/systemd/**
 .local/bin/install-packages.py
 .local/bin/install-fonts.py
 .local/bin/paseo.cmd
 .local/share/sounds
 {{- else }}
 .config/home-manager
+.config/systemd
+.local/bin/paseo
 {{- end }}
 .codex/rules/default.rules
 **/__pycache__

@@ -1,0 +1,195 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from tests.script_loading import load_script
+
+
+ROOT = Path(__file__).absolute().parents[1]
+SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl"
+
+
+class DaemonTest(unittest.TestCase):
+    def setUp(self):
+        self.script = load_script(SCRIPT)
+        self.commands = []
+        self.failing = set()
+        self.unit_active = True
+        self.statuses = ["running"]
+        self.npm = "/usr/bin/npm"
+
+    def fake_run(self, args, **kwargs):
+        args = [str(arg) for arg in args]
+        self.commands.append(args)
+        self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
+        failed = any(word in self.failing for word in args)
+        if args[:3] == ["systemctl", "--user", "is-active"]:
+            return mock.Mock(returncode=0 if self.unit_active else 3, stdout="", stderr="")
+        if args[1:3] == ["install", "-g"]:
+            if not failed:
+                (self.prefix / "bin").mkdir(parents=True)
+                (self.prefix / "bin/paseo").write_text("npm build", encoding="utf-8")
+            return mock.Mock(returncode=1 if failed else 0, stdout="", stderr="E404 not found" if failed else "")
+        if args[1:3] == ["daemon", "status"]:
+            state = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
+            stdout = "Error: daemon not reachable" if state == "not json" else json.dumps({"localDaemon": state})
+            return mock.Mock(returncode=0, stdout=stdout, stderr="")
+        return mock.Mock(returncode=1 if failed else 0, stdout="", stderr="Failed to connect to bus" if failed else "")
+
+    def run_main(self, home, platform="linux", installed=False, old_install=True):
+        share = home / ".local/share/paseo"
+        self.prefix = share / "npm"
+        if installed:
+            (self.prefix / "bin").mkdir(parents=True)
+            (self.prefix / "bin/paseo").write_text("npm build", encoding="utf-8")
+        if old_install:
+            (share / "cli-0.17.4/node_modules/.bin").mkdir(parents=True)
+            (share / "cli-0.17.4/node_modules/.bin/paseo").write_text("old", encoding="utf-8")
+            (share / "node-v24.22.3-linux-x64/bin").mkdir(parents=True)
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+             mock.patch.object(self.script.sys, "platform", platform), \
+             mock.patch.object(self.script.Path, "home", return_value=home), \
+             mock.patch.object(self.script.shutil, "which", return_value=self.npm), \
+             mock.patch.object(self.script.time, "sleep") as self.sleep, \
+             mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
+            code = self.script.main()
+        return code, out.getvalue()
+
+    def systemctl(self):
+        return [command[2:] for command in self.commands if command[:2] == ["systemctl", "--user"]]
+
+    def npm_installs(self):
+        return [command for command in self.commands if command[1:3] == ["install", "-g"]]
+
+    def test_other_platforms_do_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, output = self.run_main(Path(directory), platform="win32")
+
+        self.assertEqual((code, output, self.commands), (0, "", []))
+
+    def test_a_missing_cli_is_installed_into_the_prefix_the_updater_expects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, _ = self.run_main(home)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                self.npm_installs(),
+                [["/usr/bin/npm", "install", "-g", "--prefix", str(home / ".local/share/paseo/npm"), "@getpaseo/cli@latest"]],
+            )
+
+    def test_an_installed_cli_is_never_reinstalled_so_updates_from_the_app_stick(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, _ = self.run_main(Path(directory), installed=True)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.npm_installs(), [])
+
+    def test_without_npm_nothing_changes(self):
+        self.npm = None
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, output = self.run_main(home)
+
+            self.assertEqual(code, 1)
+            self.assertIn("npm", output)
+            self.assertEqual(self.systemctl(), [])
+            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+
+    def test_a_failed_npm_install_is_reported_and_the_daemon_left_alone(self):
+        self.failing = {"@getpaseo/cli@latest"}
+        with tempfile.TemporaryDirectory() as directory:
+            code, output = self.run_main(Path(directory))
+
+        self.assertEqual(code, 1)
+        self.assertIn("E404 not found", output)
+        self.assertEqual(self.systemctl(), [])
+
+    def test_the_unit_is_enabled_and_restarted_then_the_old_install_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, _ = self.run_main(home, installed=True)
+            share = home / ".local/share/paseo"
+
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                self.systemctl(),
+                [["daemon-reload"], ["is-active", "paseo.service"], ["enable", "paseo.service"], ["restart", "paseo.service"]],
+            )
+            self.assertFalse((share / "cli-0.17.4").exists())
+            self.assertFalse((share / "node-v24.22.3-linux-x64").exists())
+            self.assertTrue((share / "npm/bin/paseo").exists())
+
+    def test_a_daemon_started_outside_systemd_is_stopped_with_the_old_cli_first(self):
+        self.unit_active = False
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.run_main(home, installed=True)
+            old = str(home / ".local/share/paseo/cli-0.17.4/node_modules/.bin/paseo")
+            stops = [index for index, command in enumerate(self.commands) if command[:3] == [old, "daemon", "stop"]]
+            restart = self.commands.index(["systemctl", "--user", "restart", "paseo.service"])
+
+            self.assertEqual(len(stops), 1)
+            self.assertLess(stops[0], restart)
+            self.assertEqual(self.commands[stops[0]][3:], ["--home", str(home / ".paseo")])
+
+    def test_a_running_unit_is_not_stopped_with_the_old_cli(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.run_main(Path(directory), installed=True)
+
+        self.assertFalse(any(command[1:3] == ["daemon", "stop"] for command in self.commands))
+
+    def test_the_old_install_is_kept_until_the_new_daemon_runs(self):
+        self.statuses = ["stopped"]
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, output = self.run_main(home, installed=True)
+
+            self.assertEqual(code, 1)
+            self.assertIn("service.log", output)
+            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+
+    def test_a_daemon_that_needs_a_few_seconds_to_start_counts_as_running(self):
+        self.statuses = ["stopped", "not json", "running"]
+        with tempfile.TemporaryDirectory() as directory:
+            code, _ = self.run_main(Path(directory), installed=True)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.sleep.call_args_list, [mock.call(1), mock.call(1)])
+
+    def test_without_a_user_systemd_nothing_is_restarted_or_removed(self):
+        self.failing = {"daemon-reload"}
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, output = self.run_main(home, installed=True)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(self.systemctl(), [["daemon-reload"]])
+            self.assertIn("no user systemd", output)
+            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+
+    def test_a_failed_restart_fails_and_keeps_the_old_install(self):
+        self.failing = {"restart"}
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, output = self.run_main(home, installed=True)
+
+            self.assertEqual(code, 1)
+            self.assertIn("Failed to connect to bus", output)
+            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+
+    def test_a_host_without_an_old_install_just_starts_the_daemon(self):
+        self.unit_active = False
+        with tempfile.TemporaryDirectory() as directory:
+            code, _ = self.run_main(Path(directory), old_install=False)
+
+        self.assertEqual(code, 0)
+        self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
+
+
+if __name__ == "__main__":
+    unittest.main()

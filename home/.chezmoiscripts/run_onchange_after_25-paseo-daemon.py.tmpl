@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Install the official Paseo CLI when missing and run its daemon under systemd.
+
+Versions are not pinned and nothing is reinstalled: the app's "Update all hosts"
+upgrades the npm install in place, and chezmoi must not undo that. Re-runs when
+the unit changes; the restart ends agents running in the daemon.
+"""
+# unit-sha256: {{ include "dot_config/systemd/user/paseo.service" | sha256sum }}
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+SERVICE = "paseo.service"
+PACKAGE = "@getpaseo/cli@latest"
+START_SECONDS = 30
+
+
+def run(args, env=None):
+    return subprocess.run([str(arg) for arg in args], capture_output=True, text=True, env=env)
+
+
+def systemctl(*args):
+    return run(["systemctl", "--user", *args])
+
+
+def install_cli(prefix):
+    npm = shutil.which("npm")
+    if npm is None:
+        print("paseo: npm not found; install Node and apply again")
+        return False
+    # The daemon's updater derives this prefix from <prefix>/lib/node_modules and reinstalls there.
+    done = run([npm, "install", "-g", "--prefix", prefix, PACKAGE])
+    if done.returncode != 0:
+        print(f"paseo: npm install failed: {done.stderr.strip()}")
+    return done.returncode == 0
+
+
+def old_installs(share):
+    return sorted(path for pattern in ("cli-*", "node-*") for path in share.glob(pattern))
+
+
+def stop_unmanaged_daemon(share, home):
+    """A daemon from `paseo daemon start` holds the port, so the unit could not start."""
+    cli = next(share.glob("cli-*/node_modules/.bin/paseo"), None)
+    if cli is None:
+        return
+    nodes = [str(path) for path in sorted(share.glob("node-*/bin"))]
+    env = {**os.environ, "PATH": os.pathsep.join([*nodes, os.environ.get("PATH", "")])}
+    run([cli, "daemon", "stop", "--home", home / ".paseo"], env=env)
+
+
+def daemon_running(paseo, home):
+    for _ in range(START_SECONDS):
+        status = run([paseo, "daemon", "status", "--json", "--home", home / ".paseo"])
+        try:
+            if json.loads(status.stdout).get("localDaemon") == "running":
+                return True
+        except ValueError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def restart_unit(share, home):
+    if systemctl("is-active", SERVICE).returncode != 0:
+        stop_unmanaged_daemon(share, home)
+    for action in ("enable", "restart"):
+        done = systemctl(action, SERVICE)
+        if done.returncode != 0:
+            print(f"paseo: systemctl --user {action} {SERVICE} failed: {done.stderr.strip()}")
+            return False
+    return True
+
+
+def main():
+    if sys.platform != "linux":
+        return 0
+    home = Path.home()
+    share = home / ".local/share/paseo"
+    paseo = share / "npm/bin/paseo"
+    if not paseo.exists() and not install_cli(share / "npm"):
+        return 1
+    if systemctl("daemon-reload").returncode != 0:
+        print("paseo: no user systemd here, so the daemon was not started")
+        return 0
+    if not restart_unit(share, home):
+        return 1
+    if not daemon_running(paseo, home):
+        print("paseo: the daemon did not start; see ~/.paseo/service.log")
+        return 1
+    for path in old_installs(share):
+        shutil.rmtree(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

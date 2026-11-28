@@ -150,12 +150,20 @@ python home/.chezmoiscripts/run_after_windows-appearance.py --diff
 
 ## Paseo Hosts
 
-Paseo comes from the fork `matchy233/paseo`, not the official build.
+The Windows desktop app is the fork `matchy233/paseo`; Linux daemons run the
+official CLI, so the app's "Update all hosts" can upgrade them.
 
 - Windows: `run_after_89-install-paseo.py` installs the fork's latest release
   when Paseo is missing or its app updates from another repository; after that
   the app updates itself from the fork. It never replaces a running Paseo: quit
   it and apply again. `~/.local/bin/paseo.cmd` puts the app's bundled CLI on PATH.
+- Linux: `run_onchange_after_25-paseo-daemon.py` installs `@getpaseo/cli` with
+  npm into `~/.local/share/paseo/npm` only when it is missing; upgrades come from
+  "Update all hosts", which reinstalls into that prefix. `~/.config/systemd/user/paseo.service`
+  runs the daemon through `zsh -ilc`, so it has the PATH `~/.zshrc` builds,
+  including npm. The script restarts the daemon when the unit changes (agents
+  running in it stop), then removes old hand-installed `cli-*` and `node-*`
+  directories. WSL daemons listen on 6768 because the Windows daemon uses 6767.
 
 On every apply, `run_after_93-register-paseo-hosts.py` registers the remote hosts
 listed in `home/.encrypted/paseo-hosts.json.age`. The list is encrypted because

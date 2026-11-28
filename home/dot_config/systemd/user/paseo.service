@@ -1,0 +1,20 @@
+[Unit]
+Description=Paseo daemon
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+Environment=PASEO_HOME=%h/.paseo
+# An interactive zsh gives the daemon the PATH ~/.zshrc builds: agents need their CLIs, and the
+# app's "Update all hosts" runs npm from it. After an update the daemon exits and is restarted here.
+ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'
+KillMode=mixed
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/.paseo/service.log
+StandardError=append:%h/.paseo/service.log
+
+[Install]
+WantedBy=default.target
