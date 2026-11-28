@@ -129,10 +129,17 @@ Windows only; WSL reads the fonts from Windows.
 
 ## Windows Appearance
 
-On every apply, `run_after_windows-appearance.py` sets dark mode, transparency,
-the accent color `#A67DF2`, and shows the accent on title bars but not on Start
+On every apply, `run_after_windows-appearance.py` sets light or dark mode
+(`windowsTheme` in `.chezmoidata/appearance.yaml`), transparency, the accent color `#A67DF2`, and shows the accent on title bars but not on Start
 or the taskbar. Wallpaper, cursors, and sounds stay per machine. Changes to the
 managed values made in Settings are overwritten.
+
+To switch the mode on every machine, change `windowsTheme` to `dark` or `light`
+and apply. To try it on one machine without editing anything:
+
+```powershell
+chezmoi apply --override-data '{"windowsTheme":"dark"}'
+```
 
 Windows derives several shades from an accent color. To change it, choose the new
 color in Settings, then copy the values listed by `--diff` into the script:

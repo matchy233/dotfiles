@@ -1,7 +1,9 @@
 import contextlib
 import io
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest import mock
 import uuid
@@ -10,7 +12,8 @@ from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
-SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-appearance.py"
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-appearance.py.tmpl"
+THEME_FIELD = "{{ .windowsTheme | quote }}"
 PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 ACCENT = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"
 DWM = r"Software\Microsoft\Windows\DWM"
@@ -24,9 +27,8 @@ class WindowsAppearanceTest(unittest.TestCase):
         import winreg
 
         self.winreg = winreg
-        self.script = load_script(SCRIPT)
         self.scratch = f"Software\\DotfilesTest\\{uuid.uuid4()}"
-        self.script.PREFIX = self.scratch + "\\"
+        self.script = self.load_script("dark")
         self.addCleanup(self.delete_tree, self.scratch)
         self.windows = mock.MagicMock()
         self.sleep = mock.MagicMock()
@@ -36,6 +38,18 @@ class WindowsAppearanceTest(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def load_script(self, theme: str):
+        """Fill in the theme the way chezmoi does, then import the result."""
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn(THEME_FIELD, source)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        rendered = Path(directory.name) / "windows_appearance.py"
+        rendered.write_text(source.replace(THEME_FIELD, json.dumps(theme)), "utf-8")
+        script = load_script(rendered)
+        script.PREFIX = self.scratch + "\\"
+        return script
 
     def delete_tree(self, path: str) -> None:
         hive = self.winreg.HKEY_CURRENT_USER
@@ -94,6 +108,20 @@ class WindowsAppearanceTest(unittest.TestCase):
         )
         self.assertEqual(self.value(DWM, "EnableAeroPeek"), (1, dword))
         self.assertEqual(self.announcements, 1)
+
+    def test_light_theme_writes_light_mode(self) -> None:
+        self.script = self.load_script("light")
+
+        self.run_script()
+
+        dword = self.winreg.REG_DWORD
+        self.assertEqual(self.value(PERSONALIZE, "AppsUseLightTheme"), (1, dword))
+        self.assertEqual(self.value(PERSONALIZE, "SystemUsesLightTheme"), (1, dword))
+        self.assertEqual(self.value(DWM, "ColorizationColor"), (0xC4A67DF2, dword))
+
+    def test_unknown_theme_is_rejected(self) -> None:
+        with self.assertRaises(KeyError):
+            self.load_script("sepia")
 
     def test_second_apply_stays_quiet(self) -> None:
         self.run_script()
