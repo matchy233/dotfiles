@@ -226,9 +226,13 @@ Each `paseoHosts` entry has:
 
 ## Sync All Devices
 
-`python scripts/sync-hosts.py` pulls and runs a full `chezmoi apply --no-tty`
-(files, scripts and externals) on every host marked `chezmoi`, in parallel. A file
-with local edits is skipped and keeps them. Linux runs through a login `zsh` so
+`python scripts/sync-hosts.py` pulls and runs a full `chezmoi apply --no-tty
+--keep-going` (files, scripts and externals) on every host marked `chezmoi`, in
+parallel. chezmoi's input is closed, so a file edited on a device is skipped,
+keeps its edits, and is listed in the result (`local edits kept, not applied:
+...`) instead of waiting for an answer; resolve it on that device with `chezmoi
+diff <file>` and `chezmoi apply --force <file>` or `chezmoi re-add <file>`.
+Everything else is still applied. Linux runs through a login `zsh` so
 scripts find Node and npm; a remote Windows device runs it as a one-off scheduled
 task in its logged-in session, because scripts cannot run over ssh there. Remote
 hosts get `CHEZMOI_SYNC_REMOTE=1`, which lets the Paseo script kill and update an

@@ -3,7 +3,11 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
+import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -68,7 +72,8 @@ class SyncHostsTest(unittest.TestCase):
             if part in " ".join(command):
                 if isinstance(result, BaseException):
                     raise result
-                return subprocess.CompletedProcess(command, result, "", "went wrong")
+                code, stdout = result if isinstance(result, tuple) else (result, "")
+                return subprocess.CompletedProcess(command, code, stdout, "went wrong")
         return subprocess.CompletedProcess(command, 0, "", "")
 
     def sync(self, hostname="desk", platform="win32") -> tuple[int, str]:
@@ -104,7 +109,7 @@ class SyncHostsTest(unittest.TestCase):
         self.sync()
 
         local = [command for command in self.commands if command[0] != "ssh"]
-        self.assertEqual(local, [["pwsh", "-NoProfile", "-Command", self.script.SYNC]])
+        self.assertEqual(local, [["pwsh", "-NoProfile", "-Command", self.script.SYNC_PWSH]])
 
     def test_this_device_is_never_marked_as_a_remote_sync(self) -> None:
         for platform in ("win32", "linux"):
@@ -118,7 +123,7 @@ class SyncHostsTest(unittest.TestCase):
     def test_this_linux_device_is_synced_through_a_login_zsh(self) -> None:
         self.sync(platform="linux")
 
-        self.assertIn(["zsh", "-ilc", self.script.SYNC], self.commands)
+        self.assertIn(["zsh", "-ilc", self.script.SYNC_POSIX], self.commands)
 
     def test_remote_linux_device_is_marked_remote_and_gets_its_login_path(self) -> None:
         self.sync()
@@ -126,14 +131,22 @@ class SyncHostsTest(unittest.TestCase):
         command = self.command_for("ssh://me@desk-wsl-alias")
         self.assertEqual(command[0], "ssh")
         self.assertIn("BatchMode=yes", command)
-        self.assertEqual(command[-1], f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC}'")
+        self.assertEqual(command[-1], f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC_POSIX}'")
+
+    def test_ssh_gives_the_remote_command_no_input(self) -> None:
+        for platform, destination in (("win32", "ssh://me@desk-wsl-alias"), ("linux", "ssh://Me@desk-alias")):
+            with self.subTest(destination):
+                self.commands.clear()
+                self.sync(platform=platform)
+
+                self.assertIn("-n", self.command_for(destination))
 
     def test_remote_windows_device_syncs_in_the_logged_in_session(self) -> None:
         self.sync(platform="linux")
 
         script = self.decoded(self.command_for("ssh://Me@desk-alias")[-1])
         self.assertIn("$env:CHEZMOI_SYNC_REMOTE = '1'", script)
-        self.assertIn(self.script.SYNC, script)
+        self.assertIn(self.script.SYNC_PWSH, script)
         self.assertIn("-LogonType Interactive", script)
         self.assertIn("Unregister-ScheduledTask", script)
         self.assertIn("exit", script)
@@ -141,10 +154,30 @@ class SyncHostsTest(unittest.TestCase):
         self.assertLess(wait, self.script.TIMEOUT_SECONDS)
         self.assertGreater(wait, self.script.TIMEOUT_SECONDS / 2)
 
-    def test_sync_pulls_then_applies_files_and_scripts_without_a_prompt(self) -> None:
-        self.assertEqual(
-            self.script.SYNC,
-            "chezmoi update --apply=false && chezmoi apply --no-tty",
+    def test_both_shells_pull_first_and_then_apply(self) -> None:
+        for sync in (self.script.SYNC_POSIX, self.script.SYNC_PWSH):
+            pull, _, apply = sync.partition(" && ")
+            self.assertEqual(pull, "chezmoi update --apply=false")
+            self.assertIn("chezmoi apply --no-tty --keep-going", apply)
+
+    def test_files_with_local_edits_are_named_instead_of_a_raw_tail(self) -> None:
+        prompt = "{} has changed since chezmoi last wrote it (diff/overwrite/skip/quit)? "
+        stdout = (
+            "Updating 1..2\n"
+            + prompt.format(".agents/claude/settings.json")
+            + "chezmoi: .agents/claude/settings.json: EOF\n"
+            + prompt.format("AppData/Roaming/Paseo/desktop-settings.json")
+            + "chezmoi: AppData/Roaming/Paseo/desktop-settings.json: EOF\n"
+        )
+        self.results = {"desk-wsl-alias": (1, stdout)}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "desk-wsl: local edits kept, not applied: .agents/claude/settings.json, "
+            "AppData/Roaming/Paseo/desktop-settings.json",
+            output,
         )
 
     def test_each_kind_of_failure_is_named_and_fails_the_run(self) -> None:
@@ -179,6 +212,58 @@ class SyncHostsTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("no chezmoi-managed host", output)
+
+
+@unittest.skipUnless(shutil.which("chezmoi"), "runs the real chezmoi")
+class LocalEditTest(unittest.TestCase):
+    """The apply step on a device where a managed file was edited locally."""
+
+    def setUp(self) -> None:
+        self.script = load_script(SCRIPT)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.base = Path(directory.name)
+        for name in ("src", "dst"):
+            (self.base / name).mkdir()
+        self.flags = " ".join(
+            f"--{flag} {self.base / name}"
+            for flag, name in (
+                ("source", "src"),
+                ("destination", "dst"),
+                ("persistent-state", "state.boltdb"),
+                ("config", "none.toml"),
+            )
+        )
+        self.write("src", "edited.txt", "one")
+        self.write("src", "other.txt", "two")
+        subprocess.run(f"chezmoi {self.flags} apply", shell=True, check=True, capture_output=True)
+        self.write("dst", "edited.txt", "local edit")
+        self.write("src", "edited.txt", "one, changed")
+        self.write("src", "other.txt", "two, changed")
+
+    def write(self, root: str, name: str, text: str) -> None:
+        (self.base / root / name).write_text(text, encoding="utf-8")
+
+    def run_apply(self, shell: list[str], sync: str) -> subprocess.CompletedProcess:
+        apply = sync.partition(" && ")[2].replace("chezmoi apply", f"chezmoi {self.flags} apply")
+        started = time.monotonic()
+        done = subprocess.run([*shell, apply], capture_output=True, encoding="utf-8", timeout=60)
+        self.assertLess(time.monotonic() - started, 30)
+        return done
+
+    def check(self, done: subprocess.CompletedProcess) -> None:
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("edited.txt has changed since chezmoi last wrote it", done.stdout + done.stderr)
+        self.assertEqual((self.base / "dst/edited.txt").read_text(encoding="utf-8"), "local edit")
+        self.assertEqual((self.base / "dst/other.txt").read_text(encoding="utf-8"), "two, changed")
+
+    @unittest.skipUnless(shutil.which("pwsh"), "needs PowerShell 7")
+    def test_powershell_apply_skips_the_edit_and_applies_the_rest(self) -> None:
+        self.check(self.run_apply(["pwsh", "-NoProfile", "-Command"], self.script.SYNC_PWSH))
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell")
+    def test_posix_apply_skips_the_edit_and_applies_the_rest(self) -> None:
+        self.check(self.run_apply(["sh", "-c"], self.script.SYNC_POSIX))
 
 
 if __name__ == "__main__":

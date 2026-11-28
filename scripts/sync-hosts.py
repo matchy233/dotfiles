@@ -11,6 +11,7 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -19,8 +20,13 @@ HOSTS_FILE = Path(__file__).parents[1] / "home/.encrypted/paseo-hosts.json.age"
 TIMEOUT_SECONDS = 1200
 SSH_UNREACHABLE = 255
 
-# --no-tty skips a file with local edits instead of waiting on a prompt nobody sees.
-SYNC = "chezmoi update --apply=false && chezmoi apply --no-tty"
+# A file edited on the device makes chezmoi ask whether to overwrite it, and over ssh
+# or in a scheduled task nobody answers. Closed input turns that question into an
+# error for that file, and --keep-going applies everything else.
+APPLY = "chezmoi apply --no-tty --keep-going"
+SYNC_POSIX = f"chezmoi update --apply=false && {APPLY} < /dev/null"
+SYNC_PWSH = f"chezmoi update --apply=false && ($null | {APPLY})"
+LOCAL_EDIT = re.compile(r"(\S+) has changed since chezmoi last wrote it")
 
 # Over ssh, Windows cannot run the scripts (scoop and uv junctions do not resolve),
 # so the apply runs as a one-off task in the logged-in session.
@@ -57,8 +63,8 @@ Host = tuple[str, list[str]]
 def remote_command(linux: bool) -> str:
     if linux:
         # A login zsh has the PATH (Node for the skills script, npm for Paseo) that scripts need.
-        return f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{SYNC}'"
-    task = WINDOWS_TASK.replace("@SYNC@", SYNC).replace("@WAIT@", str(TIMEOUT_SECONDS - 60))
+        return f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{SYNC_POSIX}'"
+    task = WINDOWS_TASK.replace("@SYNC@", SYNC_PWSH).replace("@WAIT@", str(TIMEOUT_SECONDS - 60))
     return "pwsh -NoProfile -EncodedCommand " + base64.b64encode(task.encode("utf-16-le")).decode()
 
 
@@ -66,10 +72,11 @@ def command(entry: dict, device: tuple[str, str]) -> list[str]:
     linux = entry["os"] == "linux"
     if (entry["machine"].lower(), entry["os"]) != device:
         destination = entry["connection"].partition("?")[0]
-        options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+        options = ["-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
         return ["ssh", *options, destination, remote_command(linux)]
-    shell = ["zsh", "-ilc"] if linux else ["pwsh", "-NoProfile", "-Command"]
-    return [*shell, SYNC]
+    if linux:
+        return ["zsh", "-ilc", SYNC_POSIX]
+    return ["pwsh", "-NoProfile", "-Command", SYNC_PWSH]
 
 
 def managed_hosts(entries: list[dict]) -> list[Host]:
@@ -103,6 +110,9 @@ def sync(host: Host) -> tuple[str, str]:
         return name, f"cannot start: {error}"
     if done.returncode == 0:
         return name, "ok"
+    edited = list(dict.fromkeys(LOCAL_EDIT.findall(done.stdout + done.stderr)))
+    if edited:
+        return name, f"local edits kept, not applied: {', '.join(edited)}"
     unreachable = done.returncode == SSH_UNREACHABLE
     reason = "unreachable" if unreachable else f"exit {done.returncode}"
     return name, f"{reason}: {(done.stdout + done.stderr).strip()[-300:]}"
