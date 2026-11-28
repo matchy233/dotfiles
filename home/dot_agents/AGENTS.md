@@ -2,6 +2,7 @@
 
 ## Language & Wording (Chinese replies)
 
+- Reply in the language of the user's latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language.
 - **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (just state the point, don't announce it).
 - Avoid jargon, buzzwords, and business-speak — write plainly.
 - Keep technical terms in English (`import`, lazy initialization, etc.); explain them in plain Chinese around the term.
