@@ -120,11 +120,6 @@
     "baseUrl": "https://app.paseo.sh"
   },
   "pluginsEnabled": true,
-  "plugins": {{- with (get (get . "paseo" | default dict) "t3IrisPath") }}
-  {
-    "t3-iris": { "source": "directory", "path": {{ . | toJson }}, "enabled": true }
-  }
-{{- else }}{}{{ end }},
   "agents": {
     "providers": {
       "claude-tesla": {

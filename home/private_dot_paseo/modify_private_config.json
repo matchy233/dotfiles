@@ -1,0 +1,6 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Paseo writes plugins and other runtime state here; merge so only the keys in paseo-config.json are reset. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $managed := includeTemplate "paseo-config.json" . | fromJson -}}
+{{ mergeOverwrite $current $managed | toPrettyJson }}
