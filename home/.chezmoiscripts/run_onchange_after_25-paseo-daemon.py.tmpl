@@ -40,6 +40,12 @@ def install_cli(prefix):
     return done.returncode == 0
 
 
+def unit_updated(home):
+    """chezmoi skips a differing unit it did not write when it cannot prompt."""
+    unit = home / ".config/systemd/user" / SERVICE
+    return unit.is_file() and "/.local/share/paseo/npm/bin/paseo" in unit.read_text(encoding="utf-8")
+
+
 def old_installs(share):
     return sorted(path for pattern in ("cli-*", "node-*") for path in share.glob(pattern))
 
@@ -84,6 +90,9 @@ def main():
     share = home / ".local/share/paseo"
     paseo = share / "npm/bin/paseo"
     if not paseo.exists() and not install_cli(share / "npm"):
+        return 1
+    if not unit_updated(home):
+        print("paseo: the unit still runs the old CLI; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
         return 1
     if systemctl("daemon-reload").returncode != 0:
         print("paseo: no user systemd here, so the daemon was not started")

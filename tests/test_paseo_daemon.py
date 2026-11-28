@@ -11,6 +11,8 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl"
+NEW_UNIT = "ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'\n"
+OLD_UNIT = "ExecStart=%h/.local/bin/paseo daemon run --home %h/.paseo\n"
 
 
 class DaemonTest(unittest.TestCase):
@@ -40,8 +42,11 @@ class DaemonTest(unittest.TestCase):
             return mock.Mock(returncode=0, stdout=stdout, stderr="")
         return mock.Mock(returncode=1 if failed else 0, stdout="", stderr="Failed to connect to bus" if failed else "")
 
-    def run_main(self, home, platform="linux", installed=False, old_install=True):
+    def run_main(self, home, platform="linux", installed=False, old_install=True, unit=NEW_UNIT):
         share = home / ".local/share/paseo"
+        if unit is not None:
+            (home / ".config/systemd/user").mkdir(parents=True)
+            (home / ".config/systemd/user/paseo.service").write_text(unit, encoding="utf-8")
         self.prefix = share / "npm"
         if installed:
             (self.prefix / "bin").mkdir(parents=True)
@@ -160,6 +165,18 @@ class DaemonTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertEqual(self.sleep.call_args_list, [mock.call(1), mock.call(1)])
+
+    def test_a_unit_chezmoi_did_not_update_is_never_restarted(self):
+        for unit in (OLD_UNIT, None):
+            with self.subTest(unit=unit), tempfile.TemporaryDirectory() as directory:
+                self.commands.clear()
+                home = Path(directory)
+                code, output = self.run_main(home, installed=True, unit=unit)
+
+                self.assertEqual(code, 1)
+                self.assertIn("chezmoi apply --force ~/.config/systemd/user/paseo.service", output)
+                self.assertNotIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
+                self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
     def test_without_a_user_systemd_nothing_is_restarted_or_removed(self):
         self.failing = {"daemon-reload"}
