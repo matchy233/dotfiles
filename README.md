@@ -166,6 +166,11 @@ official CLI, so the app's "Update all hosts" can upgrade them.
   including npm. The script restarts the daemon when the unit changes (agents
   running in it stop), then removes old hand-installed `cli-*` and `node-*`
   directories. WSL daemons listen on 6768 because the Windows daemon uses 6767.
+- Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
+  the Paseo registry (today the `matchy233/t3-themes` themes) and leaves installed
+  ones to `paseo plugin update`. Paseo records them in `~/.paseo/config.json`,
+  which is a modify template: apply merges the keys in
+  `.chezmoitemplates/paseo-config.json` over the live file and keeps the rest.
 
 On every apply, `run_after_93-register-paseo-hosts.py` registers the remote hosts
 listed in `home/.encrypted/paseo-hosts.json.age`. The list is encrypted because
