@@ -51,6 +51,8 @@ Keep interactive discussion threads on the user's chosen model (typically Claude
 
 Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable.
 
+Switching providers (for example when one runs out of quota) is the user's decision. An explicit request for an unattended run ("overnight", "autopilot", "yolo", "keep going until it works") is that decision for the whole run: any provider that fails on quota, usage or rate limits may be replaced by another available profile for the same role. Log each switch and list it in the report.
+
 ## Writing Code (ub-mode)
 
 - Before writing or changing code, load the `ub-mode` skill and follow it: First Make it Work, Then Make it Right, Practice. This applies to code in any repo, not only when the user types `/ub-mode`. Config files, docs and one-off shell commands are exempt.
