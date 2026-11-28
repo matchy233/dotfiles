@@ -1,7 +1,10 @@
 {
   "version": 1,
   "settings": {
-    "releaseChannel": "beta",
+    "releaseChannel": "stable",
+    "updates": {
+      "mode": "automatic"
+    },
     "notifications": {
       "playSound": true
     },
