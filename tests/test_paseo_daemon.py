@@ -34,6 +34,8 @@ class DaemonTest(unittest.TestCase):
         self.command_envs[tuple(args)] = kwargs.get("env")
         self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
         failed = any(word in self.failing for word in args)
+        if failed and kwargs.get("check"):
+            raise self.script.subprocess.CalledProcessError(1, args)
         if args[0] == "loginctl" and not self.loginctl_available:
             raise FileNotFoundError("loginctl")
         if args == SHOW_LINGER and not failed:
