@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Make sure Windows has the Paseo desktop app built from the fork.
+"""Keep Windows on the latest release of the Paseo fork.
 
-The app updates itself from the repository named in its app-update.yml, so a
-fork build stays a fork build. Anything else (missing, or the official build)
-is replaced with the fork's latest release, unless Paseo is running.
+A missing app, the official build (app-update.yml names another repository) or
+an older fork version is replaced with the fork's latest release. A running app
+is only killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
+scripts/sync-hosts.py), which ends its daemon's agents and starts Paseo again;
+on the machine the user is working on it is left running.
 """
 
 import json
@@ -15,11 +17,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 FORK = "matchy233/paseo"
 RELEASE_API = f"https://api.github.com/repos/{FORK}/releases/latest"
 ARCHITECTURES = {"AMD64": "x64", "ARM64": "arm64"}
+EXIT_SECONDS = 10
 
 
 def feed_repository(text):
@@ -49,14 +53,45 @@ def paseo_running():
     return '"Paseo.exe"' in listing.stdout
 
 
+def stop_paseo():
+    # Every Paseo process is Paseo.exe, including the daemon and terminal workers outside the app's tree.
+    subprocess.run(["taskkill", "/F", "/IM", "Paseo.exe"], capture_output=True, text=True)
+    for _ in range(EXIT_SECONDS):
+        if not paseo_running():
+            return
+        time.sleep(1)
+
+
+def start_paseo(app):
+    # Inherited handles would keep an ssh session or a redirected log open until Paseo exits.
+    quiet = subprocess.DEVNULL
+    subprocess.Popen([str(app)], stdin=quiet, stdout=quiet, stderr=quiet)
+
+
+def installed_version(app_dir):
+    cli = app_dir / "resources/bin/paseo.cmd"
+    return run_text([cli, "--version"]) if cli.exists() else None
+
+
+def run_text(args):
+    return subprocess.run([str(arg) for arg in args], capture_output=True, text=True).stdout.strip()
+
+
+def latest_release():
+    try:
+        with urllib.request.urlopen(RELEASE_API, timeout=30) as response:
+            return json.load(response)
+    except OSError as error:
+        print(f"paseo: cannot read the latest release of {FORK}: {error}")
+        return None
+
+
 def download(url, destination):
     with urllib.request.urlopen(url, timeout=120) as response, open(destination, "wb") as output:
         shutil.copyfileobj(response, output)
 
 
-def install(feed):
-    with urllib.request.urlopen(RELEASE_API, timeout=30) as response:
-        release = json.load(response)
+def install(feed, release):
     url = installer_url(release, platform.machine())
     if url is None:
         print(f"paseo: {release['tag_name']} has no installer for {platform.machine()}")
@@ -79,14 +114,25 @@ def install(feed):
 def main():
     if sys.platform != "win32":
         return 0
-    feed = Path(os.environ["LOCALAPPDATA"]) / "Programs/Paseo/resources/app-update.yml"
-    current = installed_repository(feed)
-    if current == FORK:
+    app_dir = Path(os.environ["LOCALAPPDATA"]) / "Programs/Paseo"
+    feed = app_dir / "resources/app-update.yml"
+    release = latest_release()
+    if release is None:
+        return 0 if feed.exists() else 1
+    have = f"{installed_repository(feed)} {installed_version(app_dir)}"
+    if have == f"{FORK} {release['tag_name'].removeprefix('v')}":
         return 0
-    if paseo_running():
-        print(f"paseo: this build updates from {current}, not {FORK}; quit Paseo and run chezmoi apply again")
+    was_running = paseo_running()
+    if was_running and os.environ.get("CHEZMOI_SYNC_REMOTE") != "1":
+        print(f"paseo: {have} is not {FORK} {release['tag_name']}; quit Paseo and apply again to update")
         return 0
-    return install(feed)
+    if was_running:
+        print(f"paseo: stopping Paseo ({have}) to install {release['tag_name']}")
+        stop_paseo()
+    code = install(feed, release)
+    if was_running:
+        start_paseo(app_dir / "Paseo.exe")
+    return code
 
 
 if __name__ == "__main__":
