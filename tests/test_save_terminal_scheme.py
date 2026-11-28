@@ -60,18 +60,20 @@ class SaveTerminalSchemeTest(unittest.TestCase):
             shutil.copy(ROOT / part, self.root / part)
         self.data = self.root / DATA
         self.data.write_text(
-            json.dumps({"terminalSchemes": {"dark": NIGHT, "light": {"name": "Night"}}}),
+            json.dumps({"terminalSchemes": {"defaults": {"dark": NIGHT, "light": NIGHT}, "profiles": {}}}),
             encoding="utf-8",
         )
 
-    def save(self, shell: FakeShell, mode: str = "light", push: bool = True) -> tuple[int, str]:
+    def save(
+        self, shell: FakeShell, mode: str = "light", push: bool = True, profile: str | None = None
+    ) -> tuple[int, str]:
         output = io.StringIO()
         with (
             mock.patch("subprocess.run", shell),
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(output),
         ):
-            code = self.script.save(mode, push, self.root)
+            code = self.script.save(mode, push, self.root, profile)
         return code, output.getvalue()
 
     def schemes(self) -> dict:
@@ -83,7 +85,7 @@ class SaveTerminalSchemeTest(unittest.TestCase):
         code, _ = self.save(shell)
 
         self.assertEqual(code, 0)
-        self.assertEqual(self.schemes(), {"dark": NIGHT, "light": {"name": "One Half Light"}})
+        self.assertEqual(self.schemes()["defaults"], {"dark": NIGHT, "light": {"name": "One Half Light"}})
         commit = next(c for c in shell.commands if "commit" in c)
         self.assertIn("One Half Light", " ".join(commit))
         self.assertEqual(commit[-2:], ["--", DATA])
@@ -95,15 +97,40 @@ class SaveTerminalSchemeTest(unittest.TestCase):
     def test_the_other_mode_is_left_as_it_was(self) -> None:
         self.save(FakeShell({"name": "Campbell"}), mode="dark")
 
-        self.assertEqual(self.schemes(), {"dark": {"name": "Campbell"}, "light": {"name": "Night"}})
+        self.assertEqual(self.schemes()["defaults"], {"dark": {"name": "Campbell"}, "light": NIGHT})
+
+    def test_a_profile_pick_is_saved_under_that_profile_only(self) -> None:
+        shell = FakeShell({"name": "Vintage"})
+
+        self.save(shell, mode="dark", profile="Command Prompt")
+        self.save(FakeShell({"name": "Campbell"}), mode="light", profile="Command Prompt")
+
+        schemes = self.schemes()
+        self.assertEqual(schemes["defaults"], {"dark": NIGHT, "light": NIGHT})
+        self.assertEqual(
+            schemes["profiles"],
+            {"Command Prompt": {"dark": {"name": "Vintage"}, "light": {"name": "Campbell"}}},
+        )
+        capture = next(c for c in shell.commands if "--capture" in c)
+        self.assertEqual(capture[-4:], ["--capture", "dark", "--profile", "Command Prompt"])
+        commit = next(c for c in shell.commands if "commit" in c)
+        self.assertIn("Vintage for Command Prompt in dark mode", " ".join(commit))
+
+    def test_a_defaults_pick_is_captured_for_the_asked_mode(self) -> None:
+        shell = FakeShell({"name": "Campbell"})
+
+        self.save(shell, mode="dark")
+
+        capture = next(c for c in shell.commands if "--capture" in c)
+        self.assertEqual(capture[-2:], ["--capture", "dark"])
 
     def test_an_unchanged_pick_commits_nothing(self) -> None:
-        shell = FakeShell({"name": "Night"})
+        shell = FakeShell(NIGHT)
 
         code, output = self.save(shell)
 
         self.assertEqual(code, 0)
-        self.assertIn("already", output)
+        self.assertIn("Already saved", output)
         self.assertFalse(shell.ran("commit"))
 
     def test_pushing_from_another_branch_is_refused_before_anything_changes(self) -> None:
@@ -113,7 +140,7 @@ class SaveTerminalSchemeTest(unittest.TestCase):
 
         self.assertNotEqual(code, 0)
         self.assertIn("main", output)
-        self.assertEqual(self.schemes()["light"], {"name": "Night"})
+        self.assertEqual(self.schemes()["defaults"]["light"], NIGHT)
         self.assertFalse(shell.ran("commit"))
 
     def test_without_push_it_only_commits_even_off_main(self) -> None:
@@ -186,10 +213,15 @@ class MainTest(unittest.TestCase):
         return save
 
     def test_pushes_by_default(self) -> None:
-        self.call("dark").assert_called_once_with("dark", True)
+        self.call("dark").assert_called_once_with("dark", True, profile=None)
 
     def test_no_push_only_commits(self) -> None:
-        self.call("light", "--no-push").assert_called_once_with("light", False)
+        self.call("light", "--no-push").assert_called_once_with("light", False, profile=None)
+
+    def test_profile_is_passed_on(self) -> None:
+        save = self.call("light", "--profile", "PowerShell")
+
+        save.assert_called_once_with("light", True, profile="PowerShell")
 
     def test_an_unknown_mode_is_refused(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

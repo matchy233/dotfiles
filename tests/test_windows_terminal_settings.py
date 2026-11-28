@@ -14,7 +14,6 @@ from tests.script_loading import load_script
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl"
 DATA = json.loads((ROOT / "home/.chezmoidata/terminal.json").read_text(encoding="utf-8"))
-THEME_FIELD = "{{ .windowsTheme | quote }}"
 SCHEMES_FIELD = "{{ .terminalSchemes | toJson | quote }}"
 SOUND = Path("/home/someone/.local/share/sounds/bell.wav")
 
@@ -47,13 +46,11 @@ LOCAL = {
 }
 
 
-def render_script(case: unittest.TestCase, theme: str = "dark", schemes: dict | None = None):
+def render_script(case: unittest.TestCase, schemes: dict | None = None):
     """Fill in the data the way chezmoi does, then import the result."""
     source = SCRIPT.read_text(encoding="utf-8")
-    case.assertIn(THEME_FIELD, source)
     case.assertIn(SCHEMES_FIELD, source)
     schemes = DATA["terminalSchemes"] if schemes is None else schemes
-    source = source.replace(THEME_FIELD, json.dumps(theme))
     source = source.replace(SCHEMES_FIELD, json.dumps(json.dumps(schemes)))
     directory = tempfile.TemporaryDirectory()
     case.addCleanup(directory.cleanup)
@@ -73,7 +70,8 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
         result = self.script.merge(LOCAL, SOUND)
 
         defaults = result["profiles"]["defaults"]
-        self.assertEqual(defaults["colorScheme"], "Diwali")
+        self.assertEqual(defaults["colorScheme"], {"light": "Diwali", "dark": "Diwali"})
+        self.assertEqual(result["theme"], "system")
         self.assertEqual(
             defaults["font"], {"face": "Xiaolai Mono Nerd Font", "size": 14}
         )
@@ -161,79 +159,107 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
     def test_empty_settings_receive_the_shared_values(self) -> None:
         result = self.script.merge({}, SOUND)
 
-        self.assertEqual(result["profiles"]["defaults"]["colorScheme"], "Diwali")
+        self.assertEqual(
+            result["profiles"]["defaults"]["colorScheme"], {"light": "Diwali", "dark": "Diwali"}
+        )
 
 
-CUSTOM_DARK = {"name": "Night", "background": "#000000", "foreground": "#ffffff"}
-TWO_MODES = {"dark": CUSTOM_DARK, "light": {"name": "One Half Light"}}
+NIGHT = {"name": "Night", "background": "#000000", "foreground": "#ffffff"}
+MINE = {"name": "Mine", "background": "#fafafa"}
+SCHEMES = {
+    "defaults": {"light": {"name": "One Half Light"}, "dark": NIGHT},
+    "profiles": {"PowerShell": {"light": MINE}, "Elsewhere": {"dark": {"name": "Campbell"}}},
+}
 
 
-class SchemePerModeTest(unittest.TestCase):
-    def test_light_mode_uses_the_light_scheme_and_keeps_the_dark_one_defined(self) -> None:
-        script = render_script(self, "light", TWO_MODES)
+class SchemePairTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.script = render_script(self, SCHEMES)
+        self.result = self.script.merge(LOCAL, SOUND)
+        self.by_name = {profile["name"]: profile for profile in self.result["profiles"]["list"]}
 
-        result = script.merge(LOCAL, SOUND)
+    def test_defaults_get_the_light_and_dark_pair(self) -> None:
+        self.assertEqual(
+            self.result["profiles"]["defaults"]["colorScheme"],
+            {"light": "One Half Light", "dark": "Night"},
+        )
 
-        self.assertEqual(result["profiles"]["defaults"]["colorScheme"], "One Half Light")
-        names = [scheme["name"] for scheme in result["schemes"]]
-        self.assertEqual(names, ["Local", "Night"])
+    def test_terminal_follows_the_windows_mode(self) -> None:
+        self.assertEqual(self.result["theme"], "system")
 
-    def test_a_mode_without_a_scheme_stops_the_apply(self) -> None:
-        with self.assertRaisesRegex(SystemExit, "sepia"):
-            render_script(self, "sepia", TWO_MODES)
+    def test_a_listed_profile_gets_its_pair_with_the_defaults_filling_the_gap(self) -> None:
+        self.assertEqual(self.by_name["PowerShell"]["colorScheme"], {"light": "Mine", "dark": "Night"})
 
-    def test_the_same_custom_scheme_in_both_modes_is_written_once(self) -> None:
-        edited = {**CUSTOM_DARK, "background": "#111111"}
-        script = render_script(self, "light", {"dark": CUSTOM_DARK, "light": edited})
+    def test_unlisted_profiles_keep_following_the_defaults(self) -> None:
+        self.assertEqual(self.by_name["Ubuntu-26.04"]["colorScheme"], "Ubuntu")
+        self.assertEqual(self.by_name["Ubuntu-custom"]["colorScheme"], "Campbell")
 
-        schemes = script.merge({}, SOUND)["schemes"]
+    def test_a_listed_profile_missing_on_this_machine_adds_nothing(self) -> None:
+        self.assertNotIn("Elsewhere", self.by_name)
 
-        self.assertEqual(schemes, [edited])
+    def test_every_custom_scheme_is_defined_once(self) -> None:
+        self.assertEqual(self.result["schemes"], [LOCAL["schemes"][0], NIGHT, MINE])
+
+    def test_the_same_custom_scheme_used_twice_is_written_once(self) -> None:
+        edited = {**NIGHT, "background": "#111111"}
+        script = render_script(self, {"defaults": {"light": NIGHT, "dark": edited}})
+
+        self.assertEqual(script.merge({}, SOUND)["schemes"], [edited])
+
+    def test_defaults_without_both_modes_stop_the_apply(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "dark"):
+            render_script(self, {"defaults": {"light": NIGHT}})
 
 
 class CaptureTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.script = render_script(self, "light", TWO_MODES)
+        self.script = render_script(self, SCHEMES)
 
-    def settings(self, defaults: str | None = None, *overrides: str) -> dict:
-        profiles = [{"name": f"p{i}", "colorScheme": name} for i, name in enumerate(overrides)]
-        profiles.append({"name": "Ubuntu-26.04", "source": "Microsoft.WSL", "colorScheme": "Ubuntu"})
-        result = {
-            "profiles": {"defaults": {}, "list": profiles},
-            "schemes": [CUSTOM_DARK, {"name": "Mine", "background": "#fafafa"}],
-        }
+    def settings(self, defaults=None, powershell=None) -> dict:
+        profile = {"name": "PowerShell"}
+        if powershell:
+            profile["colorScheme"] = powershell
+        result = {"profiles": {"defaults": {}, "list": [profile]}, "schemes": [NIGHT, MINE]}
         if defaults:
             result["profiles"]["defaults"]["colorScheme"] = defaults
         return result
 
     def test_a_built_in_scheme_picked_in_defaults_is_saved_by_name(self) -> None:
-        picked = self.script.picked_scheme(self.settings("Solarized Light"))
+        picked = self.script.picked_scheme(self.settings("Solarized Light"), "light")
 
         self.assertEqual(picked, {"name": "Solarized Light"})
 
     def test_a_custom_scheme_is_saved_with_its_colors(self) -> None:
-        picked = self.script.picked_scheme(self.settings("Mine"))
+        picked = self.script.picked_scheme(self.settings("Mine"), "dark")
 
-        self.assertEqual(picked, {"name": "Mine", "background": "#fafafa"})
+        self.assertEqual(picked, MINE)
 
-    def test_a_scheme_picked_on_one_profile_counts_when_defaults_did_not_change(self) -> None:
-        picked = self.script.picked_scheme(self.settings("One Half Light", "Solarized Light"))
+    def test_a_pair_gives_the_scheme_for_the_asked_mode(self) -> None:
+        settings = self.settings({"light": "One Half Light", "dark": "Night"})
 
-        self.assertEqual(picked, {"name": "Solarized Light"})
+        self.assertEqual(self.script.picked_scheme(settings, "dark"), NIGHT)
+        self.assertEqual(self.script.picked_scheme(settings, "light"), {"name": "One Half Light"})
 
-    def test_two_different_picks_are_refused(self) -> None:
+    def test_a_profile_pick_is_read_from_that_profile_only(self) -> None:
+        settings = self.settings("Night", powershell="Campbell")
+
+        self.assertEqual(self.script.picked_scheme(settings, "light", "PowerShell"), {"name": "Campbell"})
+        self.assertEqual(self.script.picked_scheme(settings, "light"), NIGHT)
+
+    def test_an_unknown_profile_is_refused(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Nope"):
+            self.script.picked_scheme(self.settings("Night"), "light", "Nope")
+
+    def test_nothing_picked_is_refused_with_where_to_pick(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "PowerShell"):
+            self.script.picked_scheme(self.settings("Night"), "light", "PowerShell")
         with self.assertRaisesRegex(SystemExit, "Defaults"):
-            self.script.picked_scheme(self.settings(None, "Solarized Light", "Mine"))
+            self.script.picked_scheme(self.settings(), "dark")
 
     def test_capture_outside_windows_says_so(self) -> None:
-        with mock.patch("sys.platform", "linux"), mock.patch("sys.argv", ["s", "--capture"]):
+        with mock.patch("sys.platform", "linux"), mock.patch("sys.argv", ["s", "--capture", "light"]):
             with self.assertRaisesRegex(SystemExit, "only on Windows"):
                 self.script.main()
-
-    def test_without_a_new_pick_the_current_scheme_is_returned(self) -> None:
-        picked = self.script.picked_scheme(self.settings("One Half Light"))
-
-        self.assertEqual(picked, {"name": "One Half Light"})
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows Terminal runs on Windows")
@@ -315,11 +341,22 @@ class WindowsTerminalApplyTest(unittest.TestCase):
             '{"profiles": {"defaults": {"colorScheme": "Campbell"}}}', encoding="utf-8-sig"
         )
 
-        self.assertEqual(json.loads(self.run_script("--capture")), {"name": "Campbell"})
+        self.assertEqual(json.loads(self.run_script("--capture", "dark")), {"name": "Campbell"})
+
+    def test_capture_reads_the_named_profile(self) -> None:
+        path = self.settings_path()
+        path.write_text(
+            '{"profiles": {"list": [{"name": "Cmd", "colorScheme": "Vintage"}]}}',
+            encoding="utf-8",
+        )
+
+        captured = self.run_script("--capture", "light", "--profile", "Cmd")
+
+        self.assertEqual(json.loads(captured), {"name": "Vintage"})
 
     def test_capture_without_windows_terminal_fails(self) -> None:
         with self.assertRaisesRegex(SystemExit, "No Windows Terminal"):
-            self.run_script("--capture")
+            self.run_script("--capture", "light")
 
     def test_two_installs_stop_the_apply(self) -> None:
         self.settings_path("one")

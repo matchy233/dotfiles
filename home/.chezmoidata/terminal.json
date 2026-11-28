@@ -1,30 +1,53 @@
 {
   "terminalSchemes": {
-    "dark": {
-      "name": "Diwali",
-      "background": "#311652",
-      "foreground": "#fdf6f6",
-      "cursorColor": "#ffa900",
-      "selectionBackground": "#986029",
-      "black": "#1e0b34",
-      "red": "#ad0656",
-      "green": "#00b45d",
-      "yellow": "#f8d203",
-      "blue": "#4548e1",
-      "purple": "#e869ea",
-      "cyan": "#00d5dd",
-      "white": "#fdf6f6",
-      "brightBlack": "#cbb3e6",
-      "brightRed": "#f02889",
-      "brightGreen": "#35ef96",
-      "brightYellow": "#ffe769",
-      "brightBlue": "#7578ff",
-      "brightPurple": "#fc99ff",
-      "brightCyan": "#47eef4",
-      "brightWhite": "#f8efff"
+    "defaults": {
+      "light": {
+        "name": "Diwali",
+        "background": "#311652",
+        "foreground": "#fdf6f6",
+        "cursorColor": "#ffa900",
+        "selectionBackground": "#986029",
+        "black": "#1e0b34",
+        "red": "#ad0656",
+        "green": "#00b45d",
+        "yellow": "#f8d203",
+        "blue": "#4548e1",
+        "purple": "#e869ea",
+        "cyan": "#00d5dd",
+        "white": "#fdf6f6",
+        "brightBlack": "#cbb3e6",
+        "brightRed": "#f02889",
+        "brightGreen": "#35ef96",
+        "brightYellow": "#ffe769",
+        "brightBlue": "#7578ff",
+        "brightPurple": "#fc99ff",
+        "brightCyan": "#47eef4",
+        "brightWhite": "#f8efff"
+      },
+      "dark": {
+        "name": "Diwali",
+        "background": "#311652",
+        "foreground": "#fdf6f6",
+        "cursorColor": "#ffa900",
+        "selectionBackground": "#986029",
+        "black": "#1e0b34",
+        "red": "#ad0656",
+        "green": "#00b45d",
+        "yellow": "#f8d203",
+        "blue": "#4548e1",
+        "purple": "#e869ea",
+        "cyan": "#00d5dd",
+        "white": "#fdf6f6",
+        "brightBlack": "#cbb3e6",
+        "brightRed": "#f02889",
+        "brightGreen": "#35ef96",
+        "brightYellow": "#ffe769",
+        "brightBlue": "#7578ff",
+        "brightPurple": "#fc99ff",
+        "brightCyan": "#47eef4",
+        "brightWhite": "#f8efff"
+      }
     },
-    "light": {
-      "name": "Diwali"
-    }
+    "profiles": {}
   }
 }

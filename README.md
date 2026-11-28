@@ -128,18 +128,26 @@ Windows only; WSL reads the fonts from Windows.
       chezmoi execute-template | python - --diff
   ```
 
-- The color scheme follows the Windows mode: `terminalSchemes.light` and
-  `.dark` in `home/.chezmoidata/terminal.json`. An entry with only a `name` is a
-  scheme built into Windows Terminal (or the other mode's); a full entry is
-  written into `settings.json`. To change one, pick the scheme in Windows
-  Terminal (Settings > Defaults > Appearance), then run:
+- Terminal follows the Windows mode on its own: the script sets `"theme":
+  "system"` (tab bar and frame) and writes each `colorScheme` as a
+  `{"light", "dark"}` pair, so switching Windows between light and dark
+  switches the colors at once, without an apply. The pairs come from
+  `home/.chezmoidata/terminal.json`: `terminalSchemes.defaults` for every
+  profile, and `terminalSchemes.profiles.<profile name>` for one profile (a mode
+  it leaves out uses the default). An entry with only a `name` is a scheme built
+  into Windows Terminal; a custom scheme is stored with its colors in every
+  entry and written into `settings.json`.
+
+  To change a scheme, pick it in Windows Terminal (Settings > Defaults >
+  Appearance, or a profile's Appearance), then run:
 
   ```powershell
-  Save-TerminalScheme light    # or dark; -NoPush commits without pushing
+  Save-TerminalScheme light                          # or dark
+  Save-TerminalScheme dark -ProfileName PowerShell   # one profile only
   ```
 
-  It saves the scheme to `terminal.json`, commits only that file on `main`,
-  pushes, and runs `scripts/sync-hosts.py`.
+  It saves the pick to `terminal.json`, commits only that file on `main`,
+  pushes, and runs `scripts/sync-hosts.py`. `-NoPush` stops after the commit.
 
 ## Windows Appearance
 

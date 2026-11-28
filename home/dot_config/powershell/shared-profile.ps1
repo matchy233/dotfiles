@@ -349,11 +349,13 @@ Function Remove-DupDownloads {
 function Save-TerminalScheme {
     param (
         [Parameter(Mandatory)][string]$Mode,
+        [string]$ProfileName,
         [switch]$NoPush
     )
 
     $repo = Split-Path (chezmoi source-path)
     $arguments = @("$repo/scripts/save-terminal-scheme.py", $Mode)
+    if ($ProfileName) { $arguments += @('--profile', $ProfileName) }
     if ($NoPush) { $arguments += '--no-push' }
     python @arguments
 }

@@ -22,19 +22,29 @@ KEYS = "shift+enter"
 FONT_FACE = "Xiaolai Mono Nerd Font"
 BELL_SOUND = Path.home() / ".local/share/sounds/Iota +4.5 dB.wav"
 LOOK = {"opacity": 70, "useAcrylic": True}
-# Filled in by chezmoi from windowsTheme (.chezmoidata/appearance.yaml) and
-# terminalSchemes (.chezmoidata/terminal.json).
-THEME = {{ .windowsTheme | quote }}
+MODES = ("light", "dark")
+# Filled in by chezmoi from terminalSchemes in .chezmoidata/terminal.json: a scheme
+# for each mode under "defaults", and per-profile overrides under "profiles".
 SCHEMES = json.loads({{ .terminalSchemes | toJson | quote }})
-if THEME not in SCHEMES:
-    sys.exit(f"windowsTheme {THEME!r} has no entry in terminalSchemes")
-SCHEME = SCHEMES[THEME]
-# A scheme given only by name is built into Windows Terminal or defined by the other
-# mode. Custom ones (Termius' Diwali) are written into settings.json so machines
-# without the app that ships them have them too. The current mode's copy wins a
-# name clash.
-OTHERS = [scheme for mode, scheme in SCHEMES.items() if mode != THEME]
-CUSTOM = list({s["name"]: s for s in [*OTHERS, SCHEME] if len(s) > 1}.values())
+DEFAULTS = SCHEMES["defaults"]
+PROFILES = SCHEMES.get("profiles", {})
+if missing := [mode for mode in MODES if mode not in DEFAULTS]:
+    sys.exit(f"terminalSchemes.defaults has no scheme for {', '.join(missing)} mode")
+# A scheme given only by name is built into Windows Terminal. Every entry of a custom
+# one (Termius' Diwali) carries its full definition, so replacing one entry never
+# strands another; each is written into settings.json once, the last entry winning.
+CUSTOM = list(
+    {
+        scheme["name"]: scheme
+        for pair in [DEFAULTS, *PROFILES.values()]
+        for scheme in pair.values()
+        if len(scheme) > 1
+    }.values()
+)
+
+
+def scheme_pair(overrides: dict) -> dict:
+    return {mode: overrides.get(mode, DEFAULTS[mode])["name"] for mode in MODES}
 
 
 def bind_shift_enter(settings: dict) -> None:
@@ -74,12 +84,14 @@ def apply_look(profiles: dict, sound: Path | None) -> None:
     if sound:
         shared.update(bellStyle="audible", bellSound=[str(sound)])
     defaults = profiles.setdefault("defaults", {})
-    defaults.update(shared, colorScheme=SCHEME["name"])
+    defaults.update(shared, colorScheme=scheme_pair({}))
     defaults["font"] = {**defaults.get("font", {}), "face": FONT_FACE}
     for profile in profiles.get("list", []):
         drop_overrides(profile, list(shared))
+        if profile.get("name") in PROFILES:
+            profile["colorScheme"] = scheme_pair(PROFILES[profile["name"]])
         # profiles.defaults outranks the scheme WSL ships for Ubuntu, so name it here.
-        if is_ubuntu_wsl(profile):
+        elif is_ubuntu_wsl(profile):
             profile.setdefault("colorScheme", "Ubuntu")
 
 
@@ -90,31 +102,29 @@ def merge(settings: dict, sound: Path | None) -> dict:
     names = {scheme["name"] for scheme in CUSTOM}
     others = [s for s in result.get("schemes", []) if s.get("name") not in names]
     result["schemes"] = [*others, *CUSTOM]
+    # Each colorScheme pair follows this theme, and "system" follows the Windows mode.
+    result["theme"] = "system"
     apply_look(result.setdefault("profiles", {}), sound)
     return result
 
 
-def picked_scheme(settings: dict) -> dict:
-    """The scheme picked in the Terminal UI: Defaults first, else one profile's pick."""
+def picked_scheme(settings: dict, mode: str, profile_name: str | None = None) -> dict:
+    """The scheme picked in the Terminal UI for mode, in Defaults or one profile."""
     profiles = settings.get("profiles", {})
-    current = SCHEME["name"]
-    name = profiles.get("defaults", {}).get("colorScheme")
-    if not name or name == current:
-        picks = {
-            profile["colorScheme"]
-            for profile in profiles.get("list", [])
-            if "colorScheme" in profile and not is_ubuntu_wsl(profile)
-        } - {current}
-        if len(picks) > 1:
-            sys.exit(
-                f"Profiles pick different schemes ({', '.join(sorted(picks))}); "
-                "pick one in Settings > Defaults > Appearance instead."
-            )
-        if not picks:
-            return SCHEME
-        name = picks.pop()
+    if profile_name is None:
+        source, where = profiles.get("defaults", {}), "Defaults"
+    else:
+        named = [p for p in profiles.get("list", []) if p.get("name") == profile_name]
+        if not named:
+            sys.exit(f"Windows Terminal has no profile named {profile_name!r}.")
+        source, where = named[0], profile_name
+    picked = source.get("colorScheme")
+    if isinstance(picked, dict):
+        picked = picked.get(mode)
+    if not picked:
+        sys.exit(f"Pick a color scheme in Settings > {where} > Appearance first.")
     defined = {scheme.get("name"): scheme for scheme in settings.get("schemes", [])}
-    return defined.get(name, {"name": name})
+    return defined.get(picked, {"name": picked})
 
 
 def find_settings() -> Path | None:
@@ -177,9 +187,10 @@ def main() -> None:
     parser.add_argument("--diff", action="store_true", help="preview changes")
     parser.add_argument(
         "--capture",
-        action="store_true",
-        help="print the scheme picked in Settings as JSON, used by scripts/save-terminal-scheme.py",
+        choices=MODES,
+        help="print the scheme picked in Settings for this mode as JSON (scripts/save-terminal-scheme.py)",
     )
+    parser.add_argument("--profile", help="with --capture, read this profile instead of Defaults")
     args = parser.parse_args()
     if sys.platform != "win32":
         if args.capture:
@@ -190,7 +201,8 @@ def main() -> None:
     if args.capture:
         if not path:
             sys.exit("No Windows Terminal Stable package data found.")
-        print(json.dumps(picked_scheme(read(path)[1]), ensure_ascii=False))
+        picked = picked_scheme(read(path)[1], args.capture, args.profile)
+        print(json.dumps(picked, ensure_ascii=False))
     elif path:
         update(path, args.diff)
     elif args.diff:
