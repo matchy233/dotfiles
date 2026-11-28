@@ -1,7 +1,9 @@
+{{- /* WSL mirrored networking shares the Windows loopback, so the WSL daemon must not take the Windows daemon's 6767; the encrypted host list connects to WSL hosts with daemonPort=6768. */ -}}
+{{- $port := ternary "6768" "6767" (contains "microsoft" (dig "kernel" "osrelease" "" .chezmoi | lower)) -}}
 {
   "version": 1,
   "daemon": {
-    "listen": "127.0.0.1:6767{{ with (get (get . "paseo" | default dict) "tailscaleIp") }},{{ . }}:6767{{ end }}",
+    "listen": "127.0.0.1:{{ $port }}{{ with (get (get . "paseo" | default dict) "tailscaleIp") }},{{ . }}:{{ $port }}{{ end }}",
     "mcp": {
       "injectIntoAgents": true
     },
