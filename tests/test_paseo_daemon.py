@@ -11,8 +11,8 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl"
-NEW_UNIT = "ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'\n"
-OLD_UNIT = "ExecStart=%h/.local/bin/paseo daemon run --home %h/.paseo\n"
+NEW_UNIT = "ExecStart=%h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo\n"
+OLD_UNIT = "ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'\n"
 
 
 class DaemonTest(unittest.TestCase):
@@ -23,10 +23,12 @@ class DaemonTest(unittest.TestCase):
         self.unit_active = True
         self.statuses = ["running"]
         self.npm = "/usr/bin/npm"
+        self.command_envs = {}
 
     def fake_run(self, args, **kwargs):
         args = [str(arg) for arg in args]
         self.commands.append(args)
+        self.command_envs[tuple(args)] = kwargs.get("env")
         self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
         failed = any(word in self.failing for word in args)
         if args[:3] == ["systemctl", "--user", "is-active"]:
@@ -58,7 +60,7 @@ class DaemonTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out, \
              mock.patch.object(self.script.sys, "platform", platform), \
              mock.patch.object(self.script.Path, "home", return_value=home), \
-             mock.patch.object(self.script.shutil, "which", return_value=self.npm), \
+             mock.patch.object(self.script.shutil, "which", return_value=self.npm) as self.which, \
              mock.patch.object(self.script.time, "sleep") as self.sleep, \
              mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
             code = self.script.main()
@@ -69,6 +71,28 @@ class DaemonTest(unittest.TestCase):
 
     def npm_installs(self):
         return [command for command in self.commands if command[1:3] == ["install", "-g"]]
+
+    def test_the_managed_unit_launches_paseo_directly_with_node_and_agent_clis_on_path(self):
+        unit = ROOT / "home/dot_config/private_systemd/private_user/paseo.service"
+        lines = unit.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual([line for line in lines if line.startswith("ExecStart=")], [NEW_UNIT.strip()])
+        self.assertIn(
+            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.nvs/default/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
+            lines,
+        )
+
+    def test_install_and_status_can_find_nvs_node_without_a_login_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            code, _ = self.run_main(home)
+
+        self.assertEqual(code, 0)
+        path = self.which.call_args.kwargs["path"]
+        self.assertEqual(path.split(self.script.os.pathsep)[0], str(home / ".nvs/default/bin"))
+        for command in self.commands:
+            if command[1:3] in (["install", "-g"], ["daemon", "status"]):
+                self.assertEqual(self.command_envs[tuple(command)]["PATH"], path)
 
     def test_other_platforms_do_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -167,7 +191,7 @@ class DaemonTest(unittest.TestCase):
         self.assertEqual(self.sleep.call_args_list, [mock.call(1), mock.call(1)])
 
     def test_a_unit_chezmoi_did_not_update_is_never_restarted(self):
-        for unit in (OLD_UNIT, None):
+        for unit in (OLD_UNIT, "ExecStart=%h/.local/bin/paseo daemon run --home %h/.paseo\n", None):
             with self.subTest(unit=unit), tempfile.TemporaryDirectory() as directory:
                 self.commands.clear()
                 home = Path(directory)

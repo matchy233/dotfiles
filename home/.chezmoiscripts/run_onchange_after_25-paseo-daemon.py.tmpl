@@ -28,13 +28,13 @@ def systemctl(*args):
     return run(["systemctl", "--user", *args])
 
 
-def install_cli(prefix):
-    npm = shutil.which("npm")
+def install_cli(prefix, env):
+    npm = shutil.which("npm", path=env["PATH"])
     if npm is None:
         print("paseo: npm not found; install Node and apply again")
         return False
     # The daemon's updater derives this prefix from <prefix>/lib/node_modules and reinstalls there.
-    done = run([npm, "install", "-g", "--prefix", prefix, PACKAGE])
+    done = run([npm, "install", "-g", "--prefix", prefix, PACKAGE], env=env)
     if done.returncode != 0:
         print(f"paseo: npm install failed: {done.stderr.strip()}")
     return done.returncode == 0
@@ -43,7 +43,12 @@ def install_cli(prefix):
 def unit_updated(home):
     """chezmoi skips a differing unit it did not write when it cannot prompt."""
     unit = home / ".config/systemd/user" / SERVICE
-    return unit.is_file() and "/.local/share/paseo/npm/bin/paseo" in unit.read_text(encoding="utf-8")
+    if not unit.is_file():
+        return False
+    return any(
+        line.strip().startswith("ExecStart=%h/.local/share/paseo/npm/bin/paseo ")
+        for line in unit.read_text(encoding="utf-8").splitlines()
+    )
 
 
 def old_installs(share):
@@ -60,9 +65,9 @@ def stop_unmanaged_daemon(share, home):
     run([cli, "daemon", "stop", "--home", home / ".paseo"], env=env)
 
 
-def daemon_running(paseo, home):
+def daemon_running(paseo, home, env):
     for _ in range(START_SECONDS):
-        status = run([paseo, "daemon", "status", "--json", "--home", home / ".paseo"])
+        status = run([paseo, "daemon", "status", "--json", "--home", home / ".paseo"], env=env)
         try:
             if json.loads(status.stdout).get("localDaemon") == "running":
                 return True
@@ -89,17 +94,19 @@ def main():
     home = Path.home()
     share = home / ".local/share/paseo"
     paseo = share / "npm/bin/paseo"
-    if not paseo.exists() and not install_cli(share / "npm"):
+    path = os.pathsep.join([str(home / ".nvs/default/bin"), str(home / ".local/bin"), *os.get_exec_path()])
+    env = {**os.environ, "PATH": path}
+    if not paseo.exists() and not install_cli(share / "npm", env):
         return 1
     if not unit_updated(home):
-        print("paseo: the unit still runs the old CLI; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
+        print("paseo: the unit was not updated; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
         return 1
     if systemctl("daemon-reload").returncode != 0:
         print("paseo: no user systemd here, so the daemon was not started")
         return 0
     if not restart_unit(share, home):
         return 1
-    if not daemon_running(paseo, home):
+    if not daemon_running(paseo, home, env):
         print("paseo: the daemon did not start; see ~/.paseo/service.log")
         return 1
     for path in old_installs(share):

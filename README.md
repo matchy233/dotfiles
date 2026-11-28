@@ -190,10 +190,11 @@ official CLI, so the app's "Update all hosts" can upgrade them.
 - Linux: `run_onchange_after_25-paseo-daemon.py` installs `@getpaseo/cli` with
   npm into `~/.local/share/paseo/npm` only when it is missing; upgrades come from
   "Update all hosts", which reinstalls into that prefix. `~/.config/systemd/user/paseo.service`
-  runs the daemon through `zsh -ilc`, so it has the PATH `~/.zshrc` builds,
-  including npm. The script restarts the daemon when the unit changes (agents
-  running in it stop), then removes old hand-installed `cli-*` and `node-*`
-  directories. WSL daemons listen on 6768 because the Windows daemon uses 6767.
+  starts the CLI directly and includes `~/.nvs/default/bin` and `~/.local/bin` on
+  PATH so the updater can find npm and agents can find their CLIs. The script
+  restarts the daemon when the unit changes (agents running in it stop), then
+  removes old hand-installed `cli-*` and `node-*` directories. WSL daemons
+  listen on 6768 because the Windows daemon uses 6767.
 - Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
   the Paseo registry (today the `matchy233/t3-themes` themes) and leaves installed
   ones to `paseo plugin update`. Paseo records them in `~/.paseo/config.json`,
