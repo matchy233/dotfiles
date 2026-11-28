@@ -5,6 +5,10 @@
 # Re-runs when the package list or the machine role changes.
 # packages-sha256: {{ .packages | toJson | sha256sum }}
 # role: {{ dig "role" "server" . }}
+{{- if eq .chezmoi.os "linux" }}
+# flake-sha256: {{ include "dot_config/home-manager/flake.nix.tmpl" | sha256sum }}
+# lock-sha256: {{ include "dot_config/home-manager/flake.lock" | sha256sum }}
+{{- end }}
 
 import os
 import shutil
