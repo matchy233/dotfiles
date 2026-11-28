@@ -5,6 +5,7 @@ Each distro gets its own port (from 2222, remembered per distro name), an sshd
 listening on loopback and on the Tailscale address, this machine's public key,
 and an alias `<hostname>-wsl-<distro>` in ~/.ssh/config.wsl that points at loopback.
 Other devices reach the same distro through the aliases in the synced ssh config.
+It also turns on systemd in /etc/wsl.conf, which sshd and the Paseo daemon unit need.
 """
 
 import json
@@ -20,6 +21,9 @@ FIRST_PORT = 2222
 LOOPBACK = "127.0.0.1"
 SOCKET_OVERRIDE = "/etc/systemd/system/ssh.socket.d/zz-matchy-wsl.conf"
 SSHD_DROPIN = "/etc/ssh/sshd_config.d/05-matchy-tailnet.conf"
+BOOT_HEADER = re.compile(r"^\s*\[boot\]\s*$", re.IGNORECASE)
+SECTION_HEADER = re.compile(r"^\s*\[")
+SYSTEMD_KEY = re.compile(r"^\s*systemd\s*=\s*(\S*)", re.IGNORECASE)
 
 PROVISION = """set -eu
 USER_NAME=@USER@
@@ -56,6 +60,24 @@ AddressFamily inet
   systemctl restart ssh
 fi
 """
+
+
+def with_systemd(text):
+    """Return wsl.conf text with [boot] systemd=true, touching nothing else."""
+    lines = text.splitlines()
+    header = next((i for i, line in enumerate(lines) if BOOT_HEADER.match(line)), None)
+    if header is None:
+        lines += ["[boot]", "systemd=true"]
+    else:
+        end = next((i for i in range(header + 1, len(lines)) if SECTION_HEADER.match(lines[i])), len(lines))
+        key = next((i for i in range(header, end) if SYSTEMD_KEY.match(lines[i])), None)
+        if key is None:
+            lines.insert(header + 1, "systemd=true")
+        elif SYSTEMD_KEY.match(lines[key])[1].lower() == "true":
+            return text
+        else:
+            lines[key] = "systemd=true"
+    return "".join(f"{line}\n" for line in lines)
 
 
 def parse_distros(raw):
@@ -129,6 +151,15 @@ def tailscale_address():
     return done.stdout.split()[0] if done.returncode == 0 and done.stdout.split() else None
 
 
+def ensure_systemd(distro):
+    current = wsl_text(distro, "cat", "/etc/wsl.conf")
+    wanted = with_systemd(current)
+    if wanted == current:
+        return
+    run(["wsl", "-d", distro, "-u", "root", "--", "tee", "/etc/wsl.conf"], input=wanted.encode("utf-8"))
+    print(f"wsl-ssh: {distro}: turned on systemd in /etc/wsl.conf; run `wsl --terminate {distro}` when nothing runs in it")
+
+
 def provision(distro, port, tailscale_ip, key):
     user = wsl_text(distro, "id", "-un")
     addresses = listen_addresses(tailscale_ip, wsl_text(distro, "ip", "-4", "-o", "addr", "show"))
@@ -180,6 +211,8 @@ def main():
     aliases = alias_names(socket.gethostname(), distros)
     tailscale_ip = tailscale_address()
     key = key_file.read_text(encoding="utf-8").strip()
+    for distro in distros:
+        ensure_systemd(distro)
     users = {distro: provision(distro, ports[distro], tailscale_ip, key) for distro in distros}
     entries = [
         {"alias": aliases[distro], "port": ports[distro], "user": user}

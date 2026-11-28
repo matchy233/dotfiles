@@ -76,6 +76,56 @@ class AliasTest(unittest.TestCase):
         )
 
 
+class SystemdConfigTest(unittest.TestCase):
+    def setUp(self):
+        self.script = load_script(SCRIPT)
+
+    def test_a_missing_wsl_conf_gets_a_boot_section(self):
+        self.assertEqual(self.script.with_systemd(""), "[boot]\nsystemd=true\n")
+
+    def test_systemd_already_on_is_left_exactly_as_written(self):
+        text = "# mine\n[boot]\nsystemd = True\n\n[user]\ndefault=alice\n"
+
+        self.assertEqual(self.script.with_systemd(text), text)
+
+    def test_systemd_off_is_turned_on_in_place(self):
+        text = "[boot]\ncommand=echo hi\nsystemd=false\n[user]\ndefault=alice\n"
+
+        self.assertEqual(
+            self.script.with_systemd(text),
+            "[boot]\ncommand=echo hi\nsystemd=true\n[user]\ndefault=alice\n",
+        )
+
+    def test_a_boot_section_without_systemd_gets_the_key_under_its_header(self):
+        text = "[user]\ndefault=alice\n[boot]\ncommand=echo hi\n"
+
+        self.assertEqual(
+            self.script.with_systemd(text),
+            "[user]\ndefault=alice\n[boot]\nsystemd=true\ncommand=echo hi\n",
+        )
+
+    def test_other_sections_and_comments_are_kept_and_boot_is_appended(self):
+        text = "# network tweaks\n[network]\ngenerateResolvConf=false"
+
+        self.assertEqual(
+            self.script.with_systemd(text),
+            "# network tweaks\n[network]\ngenerateResolvConf=false\n[boot]\nsystemd=true\n",
+        )
+
+    def test_a_systemd_key_just_before_the_boot_section_is_not_touched(self):
+        text = "[other]\nsystemd=false\n[boot]\ncommand=echo hi\n"
+
+        self.assertEqual(
+            self.script.with_systemd(text),
+            "[other]\nsystemd=false\n[boot]\nsystemd=true\ncommand=echo hi\n",
+        )
+
+    def test_a_systemd_key_in_another_section_does_not_count(self):
+        text = "[other]\nsystemd=true\n"
+
+        self.assertEqual(self.script.with_systemd(text), "[other]\nsystemd=true\n[boot]\nsystemd=true\n")
+
+
 class ListenAddressTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
@@ -145,12 +195,14 @@ class MainTest(unittest.TestCase):
         self.tailscale = (0, "100.64.0.1\n")
         self.provision = (0, b"")
         self.ssh_code = 0
+        self.wsl_conf = "[boot]\nsystemd=true\n"
+        self.conf_writes = []
 
     def fake_run(self, args, **kwargs):
         self.assertTrue(kwargs.get("capture_output"))
         self.commands.append(list(args))
         text = " ".join(args)
-        wants_text = args[0] == "tailscale" or "id -un" in text or "ip -4" in text
+        wants_text = args[0] == "tailscale" or "id -un" in text or "ip -4" in text or "cat /etc/wsl.conf" in text
         self.assertEqual(bool(kwargs.get("text")), wants_text)
         if args[:2] == ["wsl", "-l"]:
             return mock.Mock(returncode=0, stdout=wsl_list("Ubuntu-26.04", "docker-desktop"), stderr=b"")
@@ -158,6 +210,12 @@ class MainTest(unittest.TestCase):
             return mock.Mock(returncode=self.tailscale[0], stdout=self.tailscale[1], stderr="")
         if "id -un" in text:
             return mock.Mock(returncode=0, stdout="alice\n", stderr="")
+        if "cat /etc/wsl.conf" in text:
+            return mock.Mock(returncode=0, stdout=self.wsl_conf, stderr="")
+        if "tee /etc/wsl.conf" in text:
+            self.assertIn("-u root", text)
+            self.conf_writes.append(kwargs["input"])
+            return mock.Mock(returncode=0, stdout=b"", stderr=b"")
         if "ip -4" in text:
             return mock.Mock(returncode=0, stdout="5: eth0    inet 100.64.0.1/32\n", stderr="")
         if "bash -s" in text:
@@ -243,6 +301,21 @@ class MainTest(unittest.TestCase):
                 output, _, _ = self.run_main()
 
                 self.assertIn(verdict, output)
+
+    def test_a_distro_without_systemd_gets_it_enabled_and_a_restart_hint(self):
+        self.wsl_conf = "[user]\ndefault=alice\n"
+
+        output, _, _ = self.run_main()
+
+        self.assertEqual(self.conf_writes, [b"[user]\ndefault=alice\n[boot]\nsystemd=true\n"])
+        self.assertIn("ubuntu-26.04", output.lower())
+        self.assertIn("wsl --terminate Ubuntu-26.04", output)
+
+    def test_a_distro_with_systemd_on_is_not_written(self):
+        output, _, _ = self.run_main()
+
+        self.assertEqual(self.conf_writes, [])
+        self.assertNotIn("wsl --terminate", output)
 
     def test_a_second_run_keeps_the_remembered_port(self):
         with tempfile.TemporaryDirectory() as home:
