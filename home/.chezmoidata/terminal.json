@@ -48,6 +48,12 @@
         "brightWhite": "#f8efff"
       }
     },
-    "profiles": {}
+    "profiles": {
+      "Ubuntu-26.04": {
+        "light": {
+          "name": "VSCode Light Modern"
+        }
+      }
+    }
   }
 }
