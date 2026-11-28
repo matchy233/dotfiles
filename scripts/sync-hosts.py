@@ -3,8 +3,11 @@
 
 Run after pushing to main: `python scripts/sync-hosts.py`. The devices are the
 entries marked `chezmoi` in the encrypted host list. Exits non-zero if any failed.
+Other devices get CHEZMOI_SYNC_REMOTE=1, which lets their scripts stop a running
+Paseo to update it; the device running this never gets it.
 """
 
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -13,29 +16,60 @@ import subprocess
 import sys
 
 HOSTS_FILE = Path(__file__).parents[1] / "home/.encrypted/paseo-hosts.json.age"
-TIMEOUT_SECONDS = 120
+TIMEOUT_SECONDS = 1200
 SSH_UNREACHABLE = 255
 
-# scripts and externals download and install, which can hang a session nobody
-# watches. --no-tty makes a conflicting local edit fail instead of prompt.
-SYNC = (
-    "chezmoi update --apply=false && "
-    "chezmoi apply --no-tty --exclude=scripts,externals"
-)
-LINUX_PATH = 'export PATH="$HOME/.local/bin:$PATH"; '
+# --no-tty skips a file with local edits instead of waiting on a prompt nobody sees.
+SYNC = "chezmoi update --apply=false && chezmoi apply --no-tty"
+
+# Over ssh, Windows cannot run the scripts (scoop and uv junctions do not resolve),
+# so the apply runs as a one-off task in the logged-in session.
+WINDOWS_TASK = r"""
+$name = 'chezmoi-sync-hosts'
+$log = "$env:TEMP\$name.log"
+$done = "$env:TEMP\$name.done"
+$inner = "$env:TEMP\$name.ps1"
+Remove-Item $log, $done -ErrorAction SilentlyContinue
+Set-Content -Encoding utf8 -Path $inner -Value @'
+$env:CHEZMOI_SYNC_REMOTE = '1'
+@SYNC@
+Set-Content -Path "$env:TEMP\chezmoi-sync-hosts.done" -Value $LASTEXITCODE
+'@
+$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c pwsh.exe -NoProfile -File `"$inner`" > `"$log`" 2>&1"
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
+Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Force | Out-Null
+try {
+    Start-ScheduledTask -TaskName $name
+    for ($i = 0; $i -lt @WAIT@ -and -not (Test-Path $done); $i++) { Start-Sleep 1 }
+} finally {
+    Unregister-ScheduledTask -TaskName $name -Confirm:$false
+}
+Get-Content $log -ErrorAction SilentlyContinue
+$code = if (Test-Path $done) { [int](Get-Content $done) } else { 'the task did not finish'; 1 }
+Remove-Item $log, $done, $inner -ErrorAction SilentlyContinue
+exit $code
+"""
 
 Host = tuple[str, list[str]]
 
 
+def remote_command(linux: bool) -> str:
+    if linux:
+        # A login zsh has the PATH (Node for the skills script, npm for Paseo) that scripts need.
+        return f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{SYNC}'"
+    task = WINDOWS_TASK.replace("@SYNC@", SYNC).replace("@WAIT@", str(TIMEOUT_SECONDS - 60))
+    return "pwsh -NoProfile -EncodedCommand " + base64.b64encode(task.encode("utf-16-le")).decode()
+
+
 def command(entry: dict, device: tuple[str, str]) -> list[str]:
     linux = entry["os"] == "linux"
-    script = LINUX_PATH + SYNC if linux else SYNC
     if (entry["machine"].lower(), entry["os"]) != device:
         destination = entry["connection"].partition("?")[0]
         options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
-        return ["ssh", *options, destination, script]
-    shell = ["bash", "-c"] if linux else ["pwsh", "-NoProfile", "-Command"]
-    return [*shell, script]
+        return ["ssh", *options, destination, remote_command(linux)]
+    shell = ["zsh", "-ilc"] if linux else ["pwsh", "-NoProfile", "-Command"]
+    return [*shell, SYNC]
 
 
 def managed_hosts(entries: list[dict]) -> list[Host]:
