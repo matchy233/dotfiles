@@ -346,6 +346,18 @@ Function Remove-DupDownloads {
     }
 }
 
+function Save-TerminalScheme {
+    param (
+        [Parameter(Mandatory)][string]$Mode,
+        [switch]$NoPush
+    )
+
+    $repo = Split-Path (chezmoi source-path)
+    $arguments = @("$repo/scripts/save-terminal-scheme.py", $Mode)
+    if ($NoPush) { $arguments += '--no-push' }
+    python @arguments
+}
+
 ### Starship
 function unzip_custom {
     param (

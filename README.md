@@ -117,15 +117,29 @@ Windows only; WSL reads the fonts from Windows.
 - The bell sound is `~/.local/share/sounds/Iota +4.5 dB.wav`, stored
   age-encrypted because the repository is public. Without the age key, Windows
   Terminal keeps the machine's own bell.
-- `run_after_windows-terminal-settings.py` sets the color scheme, font,
+- `run_after_windows-terminal-settings.py.tmpl` sets the color scheme, font,
   opacity, bell, and Shift+Enter on every apply, and removes per-profile
   overrides of those values. Ubuntu WSL profiles keep the `Ubuntu` scheme
   unless they name another one. Change shared values in the script; changes made
-  in the Terminal UI are overwritten. To preview:
+  in the Terminal UI are overwritten. To preview from the repository root:
 
   ```powershell
-  python home/.chezmoiscripts/run_after_windows-terminal-settings.py --diff
+  Get-Content -Raw home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl |
+      chezmoi execute-template | python - --diff
   ```
+
+- The color scheme follows the Windows mode: `terminalSchemes.light` and
+  `.dark` in `home/.chezmoidata/terminal.json`. An entry with only a `name` is a
+  scheme built into Windows Terminal (or the other mode's); a full entry is
+  written into `settings.json`. To change one, pick the scheme in Windows
+  Terminal (Settings > Defaults > Appearance), then run:
+
+  ```powershell
+  Save-TerminalScheme light    # or dark; -NoPush commits without pushing
+  ```
+
+  It saves the scheme to `terminal.json`, commits only that file on `main`,
+  pushes, and runs `scripts/sync-hosts.py`.
 
 ## Windows Appearance
 

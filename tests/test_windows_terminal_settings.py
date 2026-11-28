@@ -164,6 +164,78 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
         self.assertEqual(result["profiles"]["defaults"]["colorScheme"], "Diwali")
 
 
+CUSTOM_DARK = {"name": "Night", "background": "#000000", "foreground": "#ffffff"}
+TWO_MODES = {"dark": CUSTOM_DARK, "light": {"name": "One Half Light"}}
+
+
+class SchemePerModeTest(unittest.TestCase):
+    def test_light_mode_uses_the_light_scheme_and_keeps_the_dark_one_defined(self) -> None:
+        script = render_script(self, "light", TWO_MODES)
+
+        result = script.merge(LOCAL, SOUND)
+
+        self.assertEqual(result["profiles"]["defaults"]["colorScheme"], "One Half Light")
+        names = [scheme["name"] for scheme in result["schemes"]]
+        self.assertEqual(names, ["Local", "Night"])
+
+    def test_a_mode_without_a_scheme_stops_the_apply(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "sepia"):
+            render_script(self, "sepia", TWO_MODES)
+
+    def test_the_same_custom_scheme_in_both_modes_is_written_once(self) -> None:
+        edited = {**CUSTOM_DARK, "background": "#111111"}
+        script = render_script(self, "light", {"dark": CUSTOM_DARK, "light": edited})
+
+        schemes = script.merge({}, SOUND)["schemes"]
+
+        self.assertEqual(schemes, [edited])
+
+
+class CaptureTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.script = render_script(self, "light", TWO_MODES)
+
+    def settings(self, defaults: str | None = None, *overrides: str) -> dict:
+        profiles = [{"name": f"p{i}", "colorScheme": name} for i, name in enumerate(overrides)]
+        profiles.append({"name": "Ubuntu-26.04", "source": "Microsoft.WSL", "colorScheme": "Ubuntu"})
+        result = {
+            "profiles": {"defaults": {}, "list": profiles},
+            "schemes": [CUSTOM_DARK, {"name": "Mine", "background": "#fafafa"}],
+        }
+        if defaults:
+            result["profiles"]["defaults"]["colorScheme"] = defaults
+        return result
+
+    def test_a_built_in_scheme_picked_in_defaults_is_saved_by_name(self) -> None:
+        picked = self.script.picked_scheme(self.settings("Solarized Light"))
+
+        self.assertEqual(picked, {"name": "Solarized Light"})
+
+    def test_a_custom_scheme_is_saved_with_its_colors(self) -> None:
+        picked = self.script.picked_scheme(self.settings("Mine"))
+
+        self.assertEqual(picked, {"name": "Mine", "background": "#fafafa"})
+
+    def test_a_scheme_picked_on_one_profile_counts_when_defaults_did_not_change(self) -> None:
+        picked = self.script.picked_scheme(self.settings("One Half Light", "Solarized Light"))
+
+        self.assertEqual(picked, {"name": "Solarized Light"})
+
+    def test_two_different_picks_are_refused(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Defaults"):
+            self.script.picked_scheme(self.settings(None, "Solarized Light", "Mine"))
+
+    def test_capture_outside_windows_says_so(self) -> None:
+        with mock.patch("sys.platform", "linux"), mock.patch("sys.argv", ["s", "--capture"]):
+            with self.assertRaisesRegex(SystemExit, "only on Windows"):
+                self.script.main()
+
+    def test_without_a_new_pick_the_current_scheme_is_returned(self) -> None:
+        picked = self.script.picked_scheme(self.settings("One Half Light"))
+
+        self.assertEqual(picked, {"name": "One Half Light"})
+
+
 @unittest.skipUnless(sys.platform == "win32", "Windows Terminal runs on Windows")
 class WindowsTerminalApplyTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -236,6 +308,18 @@ class WindowsTerminalApplyTest(unittest.TestCase):
         self.assertEqual(self.run_script(), "")
         self.assertIn("No Windows Terminal", self.run_script("--diff"))
         self.assertFalse(self.packages.exists())
+
+    def test_capture_prints_the_scheme_picked_in_settings(self) -> None:
+        path = self.settings_path()
+        path.write_text(
+            '{"profiles": {"defaults": {"colorScheme": "Campbell"}}}', encoding="utf-8-sig"
+        )
+
+        self.assertEqual(json.loads(self.run_script("--capture")), {"name": "Campbell"})
+
+    def test_capture_without_windows_terminal_fails(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "No Windows Terminal"):
+            self.run_script("--capture")
 
     def test_two_installs_stop_the_apply(self) -> None:
         self.settings_path("one")

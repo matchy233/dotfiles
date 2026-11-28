@@ -31,8 +31,10 @@ if THEME not in SCHEMES:
 SCHEME = SCHEMES[THEME]
 # A scheme given only by name is built into Windows Terminal or defined by the other
 # mode. Custom ones (Termius' Diwali) are written into settings.json so machines
-# without the app that ships them have them too.
-CUSTOM = [scheme for scheme in SCHEMES.values() if len(scheme) > 1]
+# without the app that ships them have them too. The current mode's copy wins a
+# name clash.
+OTHERS = [scheme for mode, scheme in SCHEMES.items() if mode != THEME]
+CUSTOM = list({s["name"]: s for s in [*OTHERS, SCHEME] if len(s) > 1}.values())
 
 
 def bind_shift_enter(settings: dict) -> None:
@@ -62,6 +64,11 @@ def drop_overrides(profile: dict, keys: list[str]) -> None:
         profile.pop("font", None)
 
 
+def is_ubuntu_wsl(profile: dict) -> bool:
+    is_wsl = profile.get("source") == "Microsoft.WSL"
+    return is_wsl and profile.get("name", "").startswith("Ubuntu")
+
+
 def apply_look(profiles: dict, sound: Path | None) -> None:
     shared = dict(LOOK)
     if sound:
@@ -72,8 +79,7 @@ def apply_look(profiles: dict, sound: Path | None) -> None:
     for profile in profiles.get("list", []):
         drop_overrides(profile, list(shared))
         # profiles.defaults outranks the scheme WSL ships for Ubuntu, so name it here.
-        is_wsl = profile.get("source") == "Microsoft.WSL"
-        if is_wsl and profile.get("name", "").startswith("Ubuntu"):
+        if is_ubuntu_wsl(profile):
             profile.setdefault("colorScheme", "Ubuntu")
 
 
@@ -86,6 +92,29 @@ def merge(settings: dict, sound: Path | None) -> dict:
     result["schemes"] = [*others, *CUSTOM]
     apply_look(result.setdefault("profiles", {}), sound)
     return result
+
+
+def picked_scheme(settings: dict) -> dict:
+    """The scheme picked in the Terminal UI: Defaults first, else one profile's pick."""
+    profiles = settings.get("profiles", {})
+    current = SCHEME["name"]
+    name = profiles.get("defaults", {}).get("colorScheme")
+    if not name or name == current:
+        picks = {
+            profile["colorScheme"]
+            for profile in profiles.get("list", [])
+            if "colorScheme" in profile and not is_ubuntu_wsl(profile)
+        } - {current}
+        if len(picks) > 1:
+            sys.exit(
+                f"Profiles pick different schemes ({', '.join(sorted(picks))}); "
+                "pick one in Settings > Defaults > Appearance instead."
+            )
+        if not picks:
+            return SCHEME
+        name = picks.pop()
+    defined = {scheme.get("name"): scheme for scheme in settings.get("schemes", [])}
+    return defined.get(name, {"name": name})
 
 
 def find_settings() -> Path | None:
@@ -123,9 +152,13 @@ def replace_file(path: Path, content: str) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
-def update(path: Path, diff: bool) -> None:
+def read(path: Path) -> tuple[str, dict]:
     content = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
-    settings = json.loads(content) if content.strip() else {}
+    return content, json.loads(content) if content.strip() else {}
+
+
+def update(path: Path, diff: bool) -> None:
+    content, settings = read(path)
     merged = merge(settings, BELL_SOUND if BELL_SOUND.is_file() else None)
     if merged == settings:
         if diff:
@@ -142,12 +175,23 @@ def update(path: Path, diff: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--diff", action="store_true", help="preview changes")
+    parser.add_argument(
+        "--capture",
+        action="store_true",
+        help="print the scheme picked in Settings as JSON, used by scripts/save-terminal-scheme.py",
+    )
     args = parser.parse_args()
     if sys.platform != "win32":
+        if args.capture:
+            sys.exit("Windows Terminal settings exist only on Windows.")
         return
 
     path = find_settings()
-    if path:
+    if args.capture:
+        if not path:
+            sys.exit("No Windows Terminal Stable package data found.")
+        print(json.dumps(picked_scheme(read(path)[1]), ensure_ascii=False))
+    elif path:
         update(path, args.diff)
     elif args.diff:
         print("No Windows Terminal Stable package data found.")
