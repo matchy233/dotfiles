@@ -191,6 +191,16 @@ class SchemePairTest(unittest.TestCase):
     def test_a_listed_profile_gets_its_pair_with_the_defaults_filling_the_gap(self) -> None:
         self.assertEqual(self.by_name["PowerShell"]["colorScheme"], {"light": "Mine", "dark": "Night"})
 
+    def test_an_ubuntu_profile_falls_back_to_the_ubuntu_scheme(self) -> None:
+        script = render_script(
+            self, {**SCHEMES, "profiles": {"Ubuntu-26.04": {"light": {"name": "VSCode Light Modern"}}}}
+        )
+
+        result = script.merge(LOCAL, SOUND)
+
+        ubuntu = next(p for p in result["profiles"]["list"] if p["name"] == "Ubuntu-26.04")
+        self.assertEqual(ubuntu["colorScheme"], {"light": "VSCode Light Modern", "dark": "Ubuntu"})
+
     def test_unlisted_profiles_keep_following_the_defaults(self) -> None:
         self.assertEqual(self.by_name["Ubuntu-26.04"]["colorScheme"], "Ubuntu")
         self.assertEqual(self.by_name["Ubuntu-custom"]["colorScheme"], "Campbell")

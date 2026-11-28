@@ -43,8 +43,11 @@ CUSTOM = list(
 )
 
 
-def scheme_pair(overrides: dict) -> dict:
-    return {mode: overrides.get(mode, DEFAULTS[mode])["name"] for mode in MODES}
+UBUNTU = {mode: {"name": "Ubuntu"} for mode in MODES}
+
+
+def scheme_pair(overrides: dict, fallback: dict = DEFAULTS) -> dict:
+    return {mode: overrides.get(mode, fallback[mode])["name"] for mode in MODES}
 
 
 def bind_shift_enter(settings: dict) -> None:
@@ -88,9 +91,10 @@ def apply_look(profiles: dict, sound: Path | None) -> None:
     defaults["font"] = {**defaults.get("font", {}), "face": FONT_FACE}
     for profile in profiles.get("list", []):
         drop_overrides(profile, list(shared))
-        if profile.get("name") in PROFILES:
-            profile["colorScheme"] = scheme_pair(PROFILES[profile["name"]])
         # profiles.defaults outranks the scheme WSL ships for Ubuntu, so name it here.
+        fallback = UBUNTU if is_ubuntu_wsl(profile) else DEFAULTS
+        if profile.get("name") in PROFILES:
+            profile["colorScheme"] = scheme_pair(PROFILES[profile["name"]], fallback)
         elif is_ubuntu_wsl(profile):
             profile.setdefault("colorScheme", "Ubuntu")
 
