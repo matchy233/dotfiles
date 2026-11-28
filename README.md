@@ -195,6 +195,10 @@ official CLI, so the app's "Update all hosts" can upgrade them.
   restarts the daemon when the unit changes (agents running in it stop), then
   removes old hand-installed `cli-*` and `node-*` directories. WSL daemons
   listen on 6768 because the Windows daemon uses 6767.
+  Before starting the service, the script checks systemd lingering and tries
+  to enable it without prompting so the daemon keeps running after logout.
+  If authorization is required, the script still starts the service and
+  prints the one-time `sudo loginctl enable-linger "$USER"` command.
 - Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
   the Paseo registry (today the `matchy233/t3-themes` themes) and leaves installed
   ones to `paseo plugin update`. Paseo records them in `~/.paseo/config.json`,

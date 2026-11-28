@@ -9,11 +9,13 @@ the unit changes; the restart ends agents running in the daemon.
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
+from getpass import getuser
+from pathlib import Path
+from shlex import quote
 
 SERVICE = "paseo.service"
 PACKAGE = "@getpaseo/cli@latest"
@@ -21,11 +23,24 @@ START_SECONDS = 30
 
 
 def run(args, env=None):
-    return subprocess.run([str(arg) for arg in args], capture_output=True, text=True, env=env)
+    return subprocess.run([str(arg) for arg in args], capture_output=True, text=True, env=env, check=False)
 
 
 def systemctl(*args):
     return run(["systemctl", "--user", *args])
+
+
+def enable_linger(user):
+    try:
+        status = run(["loginctl", "show-user", user, "-p", "Linger", "--value"])
+        if status.returncode == 0 and status.stdout.strip() == "yes":
+            return
+        enabled = run(["loginctl", "--no-ask-password", "enable-linger", user])
+        if enabled.returncode == 0:
+            return
+    except OSError:
+        pass
+    print(f"paseo: to keep the daemon running after logout, run `sudo loginctl enable-linger {quote(user)}`")
 
 
 def install_cli(prefix, env):
@@ -104,6 +119,7 @@ def main():
     if systemctl("daemon-reload").returncode != 0:
         print("paseo: no user systemd here, so the daemon was not started")
         return 0
+    enable_linger(getuser())
     if not restart_unit(share, home):
         return 1
     if not daemon_running(paseo, home, env):

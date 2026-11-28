@@ -1,18 +1,19 @@
 import contextlib
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.script_loading import load_script
-
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl"
 NEW_UNIT = "ExecStart=%h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo\n"
 OLD_UNIT = "ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'\n"
+SHOW_LINGER = ["loginctl", "show-user", "paseo-user", "-p", "Linger", "--value"]
+ENABLE_LINGER = ["loginctl", "--no-ask-password", "enable-linger", "paseo-user"]
 
 
 class DaemonTest(unittest.TestCase):
@@ -24,6 +25,8 @@ class DaemonTest(unittest.TestCase):
         self.statuses = ["running"]
         self.npm = "/usr/bin/npm"
         self.command_envs = {}
+        self.linger = "yes\n"
+        self.loginctl_available = True
 
     def fake_run(self, args, **kwargs):
         args = [str(arg) for arg in args]
@@ -31,6 +34,10 @@ class DaemonTest(unittest.TestCase):
         self.command_envs[tuple(args)] = kwargs.get("env")
         self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
         failed = any(word in self.failing for word in args)
+        if args[0] == "loginctl" and not self.loginctl_available:
+            raise FileNotFoundError("loginctl")
+        if args == SHOW_LINGER and not failed:
+            return mock.Mock(returncode=0, stdout=self.linger, stderr="")
         if args[:3] == ["systemctl", "--user", "is-active"]:
             return mock.Mock(returncode=0 if self.unit_active else 3, stdout="", stderr="")
         if args[1:3] == ["install", "-g"]:
@@ -59,6 +66,7 @@ class DaemonTest(unittest.TestCase):
             (share / "node-v24.22.3-linux-x64/bin").mkdir(parents=True)
         with contextlib.redirect_stdout(io.StringIO()) as out, \
              mock.patch.object(self.script.sys, "platform", platform), \
+             mock.patch.dict(self.script.os.environ, {"LOGNAME": "paseo-user", "USER": "paseo-user"}), \
              mock.patch.object(self.script.Path, "home", return_value=home), \
              mock.patch.object(self.script.shutil, "which", return_value=self.npm) as self.which, \
              mock.patch.object(self.script.time, "sleep") as self.sleep, \
@@ -152,6 +160,48 @@ class DaemonTest(unittest.TestCase):
             self.assertFalse((share / "cli-0.17.4").exists())
             self.assertFalse((share / "node-v24.22.3-linux-x64").exists())
             self.assertTrue((share / "npm/bin/paseo").exists())
+
+    def test_lingering_is_left_alone_when_already_enabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, output = self.run_main(Path(directory), installed=True)
+
+        self.assertEqual((code, output), (0, ""))
+        self.assertEqual([command for command in self.commands if command[0] == "loginctl"], [SHOW_LINGER])
+
+    def test_lingering_is_enabled_before_the_unit_when_off_or_unknown(self):
+        for failing in (set(), {"show-user"}):
+            with self.subTest(failing=failing), tempfile.TemporaryDirectory() as directory:
+                self.commands.clear()
+                self.failing = failing
+                self.linger = "no\n"
+                code, output = self.run_main(Path(directory), installed=True)
+
+                self.assertEqual((code, output), (0, ""))
+                self.assertLess(self.commands.index(SHOW_LINGER), self.commands.index(ENABLE_LINGER))
+                self.assertLess(
+                    self.commands.index(ENABLE_LINGER),
+                    self.commands.index(["systemctl", "--user", "enable", "paseo.service"]),
+                )
+
+    def test_when_enabling_linger_fails_the_daemon_starts_and_prints_the_sudo_command(self):
+        self.linger = "no\n"
+        self.failing = {"enable-linger"}
+        with tempfile.TemporaryDirectory() as directory:
+            code, output = self.run_main(Path(directory), installed=True)
+
+        self.assertEqual(code, 0)
+        self.assertIn("sudo loginctl enable-linger paseo-user", output)
+        self.assertIn(ENABLE_LINGER, self.commands)
+        self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
+
+    def test_missing_loginctl_does_not_block_starting_the_daemon(self):
+        self.loginctl_available = False
+        with tempfile.TemporaryDirectory() as directory:
+            code, output = self.run_main(Path(directory), installed=True)
+
+        self.assertEqual(code, 0)
+        self.assertIn("sudo loginctl enable-linger paseo-user", output)
+        self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
 
     def test_a_daemon_started_outside_systemd_is_stopped_with_the_old_cli_first(self):
         self.unit_active = False
