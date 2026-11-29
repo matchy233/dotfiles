@@ -51,7 +51,27 @@
     "profiles": {
       "Ubuntu-26.04": {
         "light": {
-          "name": "VSCode Light Modern"
+          "name": "Ubuntu Light",
+          "background": "#DEDBD8",
+          "foreground": "#2C001E",
+          "cursorColor": "#E95420",
+          "selectionBackground": "#F5B29B",
+          "black": "#2C001E",
+          "red": "#A40000",
+          "green": "#3F8A06",
+          "yellow": "#E95420",
+          "blue": "#204A87",
+          "purple": "#77216F",
+          "cyan": "#07898B",
+          "white": "#806678",
+          "brightBlack": "#6B4C61",
+          "brightRed": "#CC0000",
+          "brightGreen": "#4E9A06",
+          "brightYellow": "#D69522",
+          "brightBlue": "#3465A4",
+          "brightPurple": "#924D8B",
+          "brightCyan": "#06989A",
+          "brightWhite": "#957F8E"
         }
       }
     }
