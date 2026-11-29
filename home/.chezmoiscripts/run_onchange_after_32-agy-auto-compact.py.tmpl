@@ -1,0 +1,11 @@
+{{- if eq .chezmoi.os "windows" -}}
+#!/usr/bin/env python3
+"""Set the Antigravity CLI compaction threshold for every new Windows process."""
+
+import subprocess
+
+subprocess.run(
+    ["setx", "AGY_CLI_AUTO_COMPACT_OVERRIDE", "{{ int .autoCompact.tokens }}"],
+    check=True,
+)
+{{ end -}}

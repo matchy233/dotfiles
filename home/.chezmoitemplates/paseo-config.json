@@ -131,7 +131,8 @@
       },
       "antigravity": {
         "env": {
-          "AGY_CLI_DISABLE_AUTO_UPDATE": "true"
+          "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+          "AGY_CLI_AUTO_COMPACT_OVERRIDE": {{ .autoCompact.tokens | toString | toJson }}
         }
       },
       "pi": {
