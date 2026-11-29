@@ -47,6 +47,7 @@ Keep interactive discussion threads on the user's chosen model (typically Claude
 - **UI / frontend implementation** (components, styling, layout, client-side visual polish): `claude-opus-5-5` (`effort: medium`; `high` only for design drafts).
 - **Backend / business logic / scripts / config / tests / mechanical edits**: `codex` (`gpt-6.2-sol`, `reasoningEffort: high` for complex logic, `medium` for scripts/config/tests/glue). Do not spawn Claude Opus subagents for non-UI implementation.
 - **Quick read-only codebase lookups or doc scans**: lightweight/cheap model (`claude-haiku-5-5` or native explore subagent).
+- **Prose deliverables** (PR titles and bodies, issues, discussions, docs): draft with Gemini Argon (`antigravity` / `gemini-4-argon`, thinking `high`) from a brief of verified facts. Show the draft to the user before publishing.
 - **Work the user sends to a new worktree or workspace**: start it as its own Paseo agent there with a self-contained brief and reply with its link. Don't wait on it or relay its messages unless asked.
 - **When delegated work finishes**: say which agents and worktrees are safe to archive (branch merged, nothing uncommitted) and which are not, and why.
 - **Crew runs (`/crew`)**: never run the orchestrator in an Opus discussion thread; hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the discussion thread (unless the user explicitly passes `stay`).
