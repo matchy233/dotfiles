@@ -1,7 +1,7 @@
 {
   "version": 1,
   "settings": {
-    "releaseChannel": "stable",
+    "releaseChannel": "beta",
     "updates": {
       "mode": "automatic"
     },
