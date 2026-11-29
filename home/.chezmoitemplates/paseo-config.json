@@ -104,6 +104,15 @@
         "modeId": "auto-review",
         "thinkingOptionId": "medium",
         "notes": "Fallback model. Use for easy, cheap tasks or when other quotas are exhausted."
+      },
+      {
+        "id": "t3-gemini-argon-prose",
+        "name": "Argon · Prose",
+        "provider": "antigravity",
+        "model": "gemini-4-argon",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "Use for writing text deliverables: PR titles and bodies, issues, discussions, docs. Give it verified facts; it drafts only and never posts."
       }
     ],
     "cors": {
