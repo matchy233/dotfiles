@@ -163,6 +163,18 @@ class MainTest(unittest.TestCase):
         self.assertTrue(self.installed())
         self.assertFalse(self.killed())
 
+    def test_a_fork_newer_than_the_release_is_never_downgraded(self):
+        self.running = True
+        for version in ["0.18.1-matchy.10", "0.19.0-matchy.1", "0.18.1"]:
+            with self.subTest(version=version):
+                self.commands.clear()
+                self.version = version
+
+                code, output = self.run_main(FORK_FEED, remote=True)
+
+                self.assertEqual((code, output), (0, ""))
+                self.assertFalse(self.killed() or self.installed())
+
     def test_a_running_outdated_app_on_this_machine_is_never_killed(self):
         self.running = True
         for feed, version in [(FORK_FEED, "0.18.1-matchy.1"), (OFFICIAL_FEED, "0.18.1")]:

@@ -2,8 +2,8 @@
 """Keep Windows on the latest release of the Paseo fork.
 
 A missing app, the official build (app-update.yml names another repository) or
-an older fork version is replaced with the fork's latest release. A running app
-is only killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
+an older fork version is replaced with the fork's latest release; a newer fork
+version is left alone. A running app is only killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
 scripts/sync-hosts.py), which ends its daemon's agents and starts Paseo again;
 on the machine the user is working on it is left running.
 """
@@ -77,6 +77,21 @@ def run_text(args):
     return subprocess.run([str(arg) for arg in args], capture_output=True, text=True).stdout.strip()
 
 
+def version_key(version):
+    """Semantic version order: a pre-release sorts before its final release."""
+    core, _, pre = version.removeprefix("v").partition("-")
+    identifiers = pre.split(".") if pre else []
+    return (
+        tuple(int(number) for number in core.split(".")),
+        not identifiers,
+        tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in identifiers),
+    )
+
+
+def up_to_date(repository, version, tag):
+    return repository == FORK and bool(version) and version_key(version) >= version_key(tag)
+
+
 def latest_release():
     try:
         with urllib.request.urlopen(RELEASE_API, timeout=30) as response:
@@ -119,9 +134,10 @@ def main():
     release = latest_release()
     if release is None:
         return 0 if feed.exists() else 1
-    have = f"{installed_repository(feed)} {installed_version(app_dir)}"
-    if have == f"{FORK} {release['tag_name'].removeprefix('v')}":
+    repository, version = installed_repository(feed), installed_version(app_dir)
+    if up_to_date(repository, version, release["tag_name"]):
         return 0
+    have = f"{repository} {version}"
     was_running = paseo_running()
     if was_running and os.environ.get("CHEZMOI_SYNC_REMOTE") != "1":
         print(f"paseo: {have} is not {FORK} {release['tag_name']}; quit Paseo and apply again to update")
