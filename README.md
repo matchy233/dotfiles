@@ -302,6 +302,14 @@ with `/model` and no sync overwrites it. Every other key is reset to the shared
 file. `chezmoi re-add` cannot capture a modify template: to change a shared
 setting, edit `home/.chezmoitemplates/claude-settings.json`.
 
+## Antigravity CLI Settings
+
+`~/.gemini/antigravity-cli/settings.json` is a modify template: apply merges the
+shared keys in `home/.chezmoitemplates/agy-settings.json` (such as `colorScheme`)
+over the live file and preserves per-device keys like `model` and
+`trustedWorkspaces`. `chezmoi re-add` cannot capture a modify template: to
+change a shared setting, edit `home/.chezmoitemplates/agy-settings.json`.
+
 ## Codex Configuration
 
 Codex writes project trust into `~/.codex/config.toml`. Chezmoi therefore uses

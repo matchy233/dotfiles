@@ -1,0 +1,8 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Antigravity CLI keeps per-device state here (model, trustedWorkspaces); merge so only keys in agy-settings.json are reset. */ -}}
+{{- /* An unchanged merge returns the live file byte for byte, so key order or formatting alone never rewrites it. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $managed := include ".chezmoitemplates/agy-settings.json" | fromJson -}}
+{{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
+{{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}{{ end -}}
