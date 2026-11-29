@@ -1,0 +1,25 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* pi keeps per-device state here (default provider and model); merge so only the compaction overrides are set. */ -}}
+{{- /* pi compacts above contextWindow - reserveTokens, so each model needs its own reserve; windows come from the model list pi downloads. */ -}}
+{{- /* An unchanged merge returns the live file byte for byte, so key order or formatting alone never rewrites it. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $limit := int .autoCompact.tokens -}}
+{{- $overrides := dict -}}
+{{- $store := joinPath .chezmoi.destDir ".pi/agent/models-store.json" -}}
+{{- if stat $store -}}
+{{-   range $provider, $entry := include $store | fromJson -}}
+{{-     range $entry.models -}}
+{{- /* A window within pi's default 16384 reserve of the limit already compacts early enough. */ -}}
+{{-       $reserve := sub (int .contextWindow) $limit -}}
+{{-       if gt $reserve 16384 -}}
+{{-         $_ := set $overrides (printf "%s/%s" $provider .id) (dict "reserveTokens" $reserve) -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{- $managed := dict -}}
+{{- if $overrides }}{{ $managed = dict "compaction" (dict "modelOverrides" $overrides) }}{{ end -}}
+{{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
+{{- if and .chezmoi.stdin (eq (toJson $merged) (toJson $current)) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
+{{ end -}}
