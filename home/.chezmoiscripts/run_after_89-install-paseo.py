@@ -2,10 +2,12 @@
 """Keep Windows on the latest release of the Paseo fork.
 
 A missing app, the official build (app-update.yml names another repository) or
-an older fork version is replaced with the fork's latest release; a newer fork
-version is left alone. A running app is only killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
-scripts/sync-hosts.py), which ends its daemon's agents and starts Paseo again;
-on the machine the user is working on it is left running.
+an older fork version is replaced with the fork's latest release on the channel
+set in the app (beta includes pre-releases); a newer fork version is left alone.
+A running app is only killed for that during a remote sync
+(CHEZMOI_SYNC_REMOTE=1, set by scripts/sync-hosts.py), which ends its daemon's
+agents and starts Paseo again; on the machine the user is working on it is left
+running.
 """
 
 import json
@@ -21,7 +23,7 @@ import time
 import urllib.request
 
 FORK = "matchy233/paseo"
-RELEASE_API = f"https://api.github.com/repos/{FORK}/releases/latest"
+RELEASES_API = f"https://api.github.com/repos/{FORK}/releases"
 ARCHITECTURES = {"AMD64": "x64", "ARM64": "arm64"}
 EXIT_SECONDS = 10
 
@@ -92,13 +94,29 @@ def up_to_date(repository, version, tag):
     return repository == FORK and bool(version) and version_key(version) >= version_key(tag)
 
 
-def latest_release():
+def release_channel(settings):
     try:
-        with urllib.request.urlopen(RELEASE_API, timeout=30) as response:
-            return json.load(response)
+        return json.loads(settings.read_text(encoding="utf-8"))["settings"]["releaseChannel"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "stable"
+
+
+def latest_release(channel):
+    beta = channel == "beta"
+    # /releases/latest never returns a pre-release.
+    url = f"{RELEASES_API}?per_page=30" if beta else f"{RELEASES_API}/latest"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            found = json.load(response)
     except OSError as error:
         print(f"paseo: cannot read the latest release of {FORK}: {error}")
         return None
+    return newest(found) if beta else found
+
+
+def newest(releases):
+    published = [release for release in releases if not release["draft"]]
+    return max(published, key=lambda release: version_key(release["tag_name"]), default=None)
 
 
 def download(url, destination):
@@ -131,7 +149,8 @@ def main():
         return 0
     app_dir = Path(os.environ["LOCALAPPDATA"]) / "Programs/Paseo"
     feed = app_dir / "resources/app-update.yml"
-    release = latest_release()
+    settings = Path(os.environ["APPDATA"]) / "Paseo/desktop-settings.json"
+    release = latest_release(release_channel(settings))
     if release is None:
         return 0 if feed.exists() else 1
     repository, version = installed_repository(feed), installed_version(app_dir)

@@ -26,6 +26,21 @@ RELEASE = {
 }
 
 
+def listed(version, draft=False):
+    url = f"https://example.test/{version}.exe"
+    asset = {"name": f"Paseo-Setup-{version}-x64.exe", "browser_download_url": url}
+    return {"tag_name": f"v{version}", "draft": draft, "assets": [asset]}
+
+
+# GitHub does not list releases in version order.
+LISTED = [
+    listed("0.18.1-matchy.9"),
+    listed("0.18.1-matchy.10"),
+    listed(LATEST),
+    listed("0.18.1-matchy.11", draft=True),
+]
+
+
 class FeedTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
@@ -39,6 +54,22 @@ class FeedTest(unittest.TestCase):
         self.assertIsNone(self.script.feed_repository("owner: matchy233\n"))
         self.assertIsNone(self.script.feed_repository("repo: paseo\n"))
         self.assertIsNone(self.script.feed_repository(""))
+
+
+class VersionOrderTest(unittest.TestCase):
+    def test_releases_are_ordered_as_semantic_versions(self):
+        ordered = [
+            "0.9.0",
+            "0.18.1-1",
+            "0.18.1-matchy",
+            "0.18.1-matchy.2",
+            "0.18.1-matchy.10",
+            "0.18.1-matchy.rc",
+            "v0.18.1",
+        ]
+        version_key = load_script(SCRIPT).version_key
+
+        self.assertEqual(sorted(reversed(ordered), key=version_key), ordered)
 
 
 class AssetTest(unittest.TestCase):
@@ -64,6 +95,7 @@ class MainTest(unittest.TestCase):
         self.polls_after_kill = 0
         self.exiting = None
         self.release_error = None
+        self.channel = None
 
     def fake_run(self, args, **kwargs):
         args = [str(arg) for arg in args]
@@ -102,13 +134,22 @@ class MainTest(unittest.TestCase):
     def fake_urlopen(self, url, **_):
         if self.release_error:
             raise self.release_error
-        return io.BytesIO(json.dumps(RELEASE).encode("utf-8"))
+        if url.endswith("/releases/latest"):
+            body = RELEASE
+        else:
+            self.assertIn("/releases?", url)
+            body = LISTED
+        return io.BytesIO(json.dumps(body).encode("utf-8"))
 
     def run_main(self, feed_text=None, platform="win32", machine="AMD64", remote=False):
         self.downloads = []
         env = {"CHEZMOI_SYNC_REMOTE": "1"} if remote else {}
         with tempfile.TemporaryDirectory() as local:
-            env["LOCALAPPDATA"] = local
+            env["LOCALAPPDATA"] = env["APPDATA"] = local
+            if self.channel:
+                settings = Path(local) / "Paseo/desktop-settings.json"
+                settings.parent.mkdir()
+                settings.write_text(json.dumps({"settings": {"releaseChannel": self.channel}}), encoding="utf-8")
             self.feed = Path(local) / "Programs/Paseo/resources/app-update.yml"
             if feed_text is not None:
                 self.feed.parent.mkdir(parents=True)
@@ -174,6 +215,31 @@ class MainTest(unittest.TestCase):
 
                 self.assertEqual((code, output), (0, ""))
                 self.assertFalse(self.killed() or self.installed())
+
+    def test_the_beta_channel_installs_the_newest_release_including_pre_releases(self):
+        self.channel = "beta"
+        self.version = LATEST
+
+        code, output = self.run_main(FORK_FEED)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.downloads, ["https://example.test/0.18.1-matchy.10.exe"])
+        self.assertIn("installed v0.18.1-matchy.10", output)
+
+    def test_the_stable_channel_ignores_pre_releases(self):
+        self.channel = "stable"
+
+        code, output = self.run_main(FORK_FEED)
+
+        self.assertEqual((code, output, self.downloads), (0, "", []))
+
+    def test_unreadable_app_settings_mean_the_stable_channel(self):
+        for text in ["", "{}", "[]", "null"]:
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                settings = Path(directory) / "desktop-settings.json"
+                settings.write_text(text, encoding="utf-8")
+
+                self.assertEqual(self.script.release_channel(settings), "stable")
 
     def test_a_running_outdated_app_on_this_machine_is_never_killed(self):
         self.running = True

@@ -182,7 +182,9 @@ The Windows desktop app is the fork `matchy233/paseo`; Linux daemons run the
 official CLI, so the app's "Update all hosts" can upgrade them.
 
 - Windows: `run_after_89-install-paseo.py` installs the fork's latest release
-  when Paseo is missing, is the official build, or is an older version. A
+  when Paseo is missing, is the official build, or is an older version. It
+  follows the release channel in the app's `desktop-settings.json` (`beta`
+  includes pre-releases) and never replaces a newer fork version. A
   running Paseo is only killed for that on hosts that `scripts/sync-hosts.py`
   syncs remotely (their daemon's agents stop, and Paseo starts again); on the
   machine you run apply or the sync from, it asks you to quit Paseo instead.
