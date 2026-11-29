@@ -6,5 +6,7 @@
 {{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
 {{- $result := include ".chezmoitemplates/claude-settings.json" | fromJson -}}
 {{- if hasKey $current "model" }}{{ $_ := set $result "model" (get $current "model") }}{{ end -}}
+{{- /* Claude Code compacts 33000 tokens below autoCompactWindow: 20000 reserved for output plus a 13000 buffer (read from the 2.1.332 binary). */ -}}
+{{- $_ := set $result "autoCompactWindow" (add .autoCompact.tokens 33000) -}}
 {{- if eq (toJson $result) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $result }}
 {{ end -}}
