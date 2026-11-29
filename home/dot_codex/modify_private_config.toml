@@ -4,4 +4,5 @@
 {{-   $current = .chezmoi.stdin | fromToml -}}
 {{- end -}}
 {{- $shared := include "dot_agents/codex/config.shared.toml" | fromToml -}}
+{{- $_ := set $shared "model_auto_compact_token_limit" (int .autoCompact.tokens) -}}
 {{ mergeOverwrite $current $shared | toToml }}
