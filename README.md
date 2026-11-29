@@ -293,6 +293,21 @@ chezmoi apply --dry-run --verbose
 chezmoi apply
 ```
 
+## Auto-compaction
+
+`autoCompact.tokens` in `home/.chezmoidata/agents.yaml` is the context size at
+which every agent compacts:
+
+- Claude Code: `autoCompactWindow`, set 33000 above the threshold.
+- Codex: `model_auto_compact_token_limit` in `~/.codex/config.toml`.
+- Antigravity CLI: `AGY_CLI_AUTO_COMPACT_OVERRIDE`, set in zsh, as a Windows user
+  variable and in Paseo's provider environment.
+- pi: a per-model `reserveTokens` override in `~/.pi/agent/settings.json`, built
+  from the model list pi downloads. Run `chezmoi apply` again after pi adds
+  models.
+
+Running agents and the Paseo daemon pick up a change when they restart.
+
 ## Claude Code Settings
 
 `~/.agents/claude/settings.json` (linked from `~/.claude/` and `~/.claude.tesla/`)
