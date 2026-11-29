@@ -1,6 +1,14 @@
 {
   "version": 2,
   "skills": {
+    "axiomatic-design": {
+      "source": "matchy233/skills",
+      "commit": "cf909094580c88d2cfb25a565e44a464f25e63ac",
+      "sourceType": "github",
+      "skillPath": "skills/axiomatic-design/SKILL.md",
+      "computedHash": "5eb7bdf0a2d00fc8ffa0f7f4a3aae2a184a67bfc2caa5b28643386b824d42dd9",
+      "installMode": "copy"
+    },
     "caveman-commit": {
       "source": "juliusbrussee/caveman",
       "commit": "e74a11ccdb38b98d15c9f9545787c907dd15f0ab",
