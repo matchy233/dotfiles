@@ -207,10 +207,13 @@ The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork
   If authorization is required, the script still starts the service and
   prints the one-time `sudo loginctl enable-linger "$USER"` command.
 - Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
-  the Paseo registry (today the `matchy233/t3-themes` themes) and leaves installed
-  ones to `paseo plugin update`. Paseo records them in `~/.paseo/config.json`,
-  which is a modify template: apply merges the keys in
-  `.chezmoitemplates/paseo-config.json` over the live file and keeps the rest.
+  the Paseo registry and leaves installed ones to `paseo plugin update`: the
+  `matchy233/t3-themes` themes everywhere, plus Chat Polish and Better alerts on
+  Windows. It names every enabled plugin that is not in its list, so a plugin
+  installed by hand shows up on each apply until it is listed. Paseo records
+  installs in `~/.paseo/config.json`, which is a modify template: apply merges
+  the keys in `.chezmoitemplates/paseo-config.json` over the live file and keeps
+  the rest.
 
 On Linux outside WSL, chezmoi prepends a managed nvs block to `~/.profile` and
 `~/.bashrc` and preserves the rest of each file. The block runs before Ubuntu's

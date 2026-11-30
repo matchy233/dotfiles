@@ -20,13 +20,14 @@ class PluginTest(unittest.TestCase):
         self.installed = []
         self.list_code = 0
         self.install_code = 0
+        self.platform = "linux"
         self.paseo = "/home/me/.local/bin/paseo"
 
     def fake_run(self, args, **kwargs):
         self.commands.append(list(args))
         self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
         if args[1:] == ["plugin", "ls", "--json"]:
-            listing = json.dumps([{"id": plugin, "status": "running"} for plugin in self.installed])
+            listing = json.dumps([{"id": plugin, "enabled": True} for plugin in self.installed])
             return mock.Mock(returncode=self.list_code, stdout=listing, stderr="connect ECONNREFUSED")
         if args[1:3] == ["plugin", "install"]:
             self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL)
@@ -35,6 +36,7 @@ class PluginTest(unittest.TestCase):
 
     def run_main(self):
         with contextlib.redirect_stdout(io.StringIO()) as out, \
+             mock.patch.object(self.script.sys, "platform", self.platform), \
              mock.patch.object(self.script.shutil, "which", return_value=self.paseo), \
              mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
             code = self.script.main()
