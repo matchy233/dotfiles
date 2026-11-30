@@ -171,6 +171,58 @@ class SkillInstallerTest(unittest.TestCase):
 
             self.assertEqual(existing.read_text(encoding="utf-8"), "old")
 
+    def test_manual_skills_are_hidden_from_every_agent_menu(self) -> None:
+        installer = load_installer()
+
+        def fake_runner(command: List[str], **kwargs: Any) -> None:
+            stage = Path(kwargs["cwd"])
+            for name in ("alpha", "beta"):
+                skill = stage / ".agents/skills" / name
+                skill.mkdir(parents=True)
+                (skill / "SKILL.md").write_text(
+                    f'---\nname: "{name}"\ndescription: "d"\n---\n\n# {name}\n',
+                    encoding="utf-8",
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, ["alpha", "beta"])
+            (home / ".agents/manual-skills.json").write_text(
+                json.dumps(["alpha"]), encoding="utf-8"
+            )
+
+            for _ in range(2):
+                installer.install_skills(home, npx_path="/fake/npx", runner=fake_runner)
+
+            skills = home / ".agents/skills"
+            alpha = (skills / "alpha/SKILL.md").read_text(encoding="utf-8")
+            self.assertEqual(alpha.count("disable-model-invocation: true"), 1)
+            self.assertTrue(alpha.startswith("---\n"))
+            self.assertIn("# alpha", alpha)
+            self.assertEqual(
+                (skills / "alpha/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy:\n  allow_implicit_invocation: false\n",
+            )
+            self.assertNotIn(
+                "disable-model-invocation",
+                (skills / "beta/SKILL.md").read_text(encoding="utf-8"),
+            )
+            self.assertFalse((skills / "beta/agents").exists())
+
+    def test_manual_skill_missing_from_lock_is_rejected(self) -> None:
+        installer = load_installer()
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, ["alpha"])
+            (home / ".agents/manual-skills.json").write_text(
+                json.dumps(["ghost"]), encoding="utf-8"
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "ghost"):
+                installer.install_skills(
+                    home, npx_path="/fake/npx", runner=lambda *a, **k: None
+                )
+
     def test_loading_installer_does_not_pollute_chezmoi_source(self) -> None:
         cache = INSTALLER_PATH.parent / "__pycache__"
         shutil.rmtree(cache, ignore_errors=True)

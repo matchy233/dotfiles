@@ -26,6 +26,29 @@ def _load_skill_names(lock_path: Path) -> List[str]:
     return names
 
 
+def _load_manual_names(manual_path: Path, declared: List[str]) -> List[str]:
+    if not manual_path.is_file():
+        return []
+    names = json.loads(manual_path.read_text(encoding="utf-8"))
+    unknown = [name for name in names if name not in declared]
+    if unknown:
+        raise RuntimeError(f"manual skills missing from the lock: {', '.join(unknown)}")
+    return names
+
+
+def _hide_from_model(skill: Path) -> None:
+    # Claude Code and pi read the frontmatter flag; Codex reads agents/openai.yaml.
+    skill_file = skill / "SKILL.md"
+    text = skill_file.read_text(encoding="utf-8")
+    flag = "disable-model-invocation: true"
+    if flag not in text:
+        head, separator, rest = text.partition("\n")
+        skill_file.write_text(f"{head}{separator}{flag}\n{rest}", encoding="utf-8")
+    policy = skill / "agents/openai.yaml"
+    policy.parent.mkdir(exist_ok=True)
+    policy.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+
+
 def _remove_path(path: Path) -> None:
     if path.is_symlink() or path.is_file():
         path.unlink()
@@ -69,6 +92,7 @@ def install_skills(
 ) -> None:
     lock_path = home / ".agents/skills-lock.json"
     names = _load_skill_names(lock_path)
+    manual = _load_manual_names(home / ".agents/manual-skills.json", names)
     npx = npx_path or _find_npx()
     if npx is None:
         raise SystemExit("npx is required to install agent skills; run chezmoi apply "
@@ -88,6 +112,9 @@ def install_skills(
         if missing:
             missing_list = ", ".join(missing)
             raise RuntimeError(f"installer did not stage declared skills: {missing_list}")
+
+        for name in manual:
+            _hide_from_model(staged_skills / name)
 
         destination = home / ".agents/skills"
         destination.mkdir(parents=True, exist_ok=True)

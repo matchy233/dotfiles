@@ -85,6 +85,14 @@
       "skillPath": "skills/skill-creator/SKILL.md",
       "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc"
     },
+    "socratic-tutor": {
+      "source": "janestreet/agent_skills",
+      "commit": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+      "sourceType": "github",
+      "skillPath": "socratic-tutor/SKILL.md",
+      "computedHash": "a472e23a8edf96c9a28b6e4ddb07ccab849a223231b05068dd9d276991776fc4",
+      "installMode": "copy"
+    },
     "tdd": {
       "source": "mattpocock/skills",
       "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",

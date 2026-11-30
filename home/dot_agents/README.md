@@ -10,6 +10,7 @@ not a separate Git checkout.
 - `claude/` contains shared Claude Code settings and a credential-free example.
 - `skills/` contains custom and installed skills shared by multiple CLIs.
 - `skills-lock.json` declares reproducible third-party skill versions.
+- `manual-skills.json` lists locked skills that no agent may auto-invoke; the installer hides them from every agent menu, so only an explicit `/name` runs them.
 
 Edit the chezmoi source rather than files in this generated directory:
 
