@@ -17,7 +17,6 @@ class WindowsSetupTest(unittest.TestCase):
             "Test-CommandAvailable",
             "Test-SymbolicLinkCapability",
             "Backup-LegacyAgentsRepository",
-            "Initialize-PrivateDeepSeekSettings",
             "Invoke-DotfilesSetup",
         ]:
             self.assertIn(f"function {function}", content)
@@ -32,9 +31,6 @@ class WindowsSetupTest(unittest.TestCase):
         self.assertIn('git -C $agentsPath fsck --no-progress', content)
         self.assertIn('git -C $backupPath fsck --no-progress', content)
         self.assertIn("apply --dry-run --verbose", content)
-        self.assertIn("ANTHROPIC_AUTH_TOKEN", content)
-        self.assertIn("<your-deepseek-api-key>", content)
-        self.assertNotIn("Write-Output $token", content)
 
     def test_dot_sourcing_does_not_change_the_caller_error_preference(self) -> None:
         content = SETUP.read_text(encoding="utf-8")

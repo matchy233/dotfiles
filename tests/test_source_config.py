@@ -90,7 +90,6 @@ class SourceConfigTest(unittest.TestCase):
         for path in [
             "home/dot_zshrc.local",
             "home/dot_config/powershell/local-profile.ps1",
-            "home/dot_agents/claude/cc-deepseek.settings.json",
             "home/dot_codex/rules/default.rules",
         ]:
             self.assertIn(path, gitignore)

@@ -75,8 +75,6 @@ alias ccusage='pnpm dlx ccusage'
 alias codexusage='pnpm dlx @ccusage/codex@latest'
 
 alias cc='claude'
-alias cc-deepseek='claude --settings ~/.agents/claude/cc-deepseek.settings.json'
-alias deepseek='claude --settings ~/.agents/claude/cc-deepseek.settings.json'
 
 alias ccconfig='code ~/.claude'
 alias codexconfig='code ~/.codex'

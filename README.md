@@ -55,21 +55,6 @@ To apply files without running the installer:
 chezmoi apply --exclude=scripts
 ```
 
-Private Claude settings are intentionally absent. After the first apply,
-create them from the managed example and add credentials locally:
-
-```sh
-cp ~/.agents/claude/cc-deepseek.settings.example.json \
-  ~/.agents/claude/cc-deepseek.settings.json
-chmod 600 ~/.agents/claude/cc-deepseek.settings.json
-```
-
-Do not add the private file to this repository.
-
-The Windows bootstrap restores this file from a legacy agents backup when
-available. Otherwise it copies the example and warns when the token is absent
-or still set to `<your-deepseek-api-key>`; it never prints the token.
-
 ## Linux Packages
 
 `home/.chezmoidata/packages.yaml` lists the Ubuntu packages and official

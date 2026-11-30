@@ -123,66 +123,6 @@ function Backup-LegacyAgentsRepository {
     return $backupPath
 }
 
-function Initialize-PrivateDeepSeekSettings {
-    param(
-        [AllowNull()]
-        [string]$AgentsBackupPath
-    )
-
-    $privatePath = Join-Path `
-        $HOME `
-        ".agents/claude/cc-deepseek.settings.json"
-    $examplePath = Join-Path `
-        $HOME `
-        ".agents/claude/cc-deepseek.settings.example.json"
-
-    if (-not (Test-Path -LiteralPath $privatePath)) {
-        $backupPrivatePath = $null
-        if ($AgentsBackupPath) {
-            $backupPrivatePath = Join-Path `
-                $AgentsBackupPath `
-                "claude/cc-deepseek.settings.json"
-        }
-
-        if (
-            $backupPrivatePath -and
-            (Test-Path -LiteralPath $backupPrivatePath)
-        ) {
-            Copy-Item -LiteralPath $backupPrivatePath -Destination $privatePath
-            Write-Host "Restored the private DeepSeek settings from backup."
-        }
-        elseif (Test-Path -LiteralPath $examplePath) {
-            Copy-Item -LiteralPath $examplePath -Destination $privatePath
-            Write-Warning (
-                "Created the private DeepSeek settings from the example. " +
-                "Add the API token before using it."
-            )
-        }
-        else {
-            Write-Warning "Private DeepSeek settings are missing."
-            return
-        }
-    }
-
-    try {
-        $settings = Get-Content -LiteralPath $privatePath -Raw |
-            ConvertFrom-Json
-        $token = $settings.env.ANTHROPIC_AUTH_TOKEN
-        if (
-            [string]::IsNullOrWhiteSpace($token) -or
-            $token -eq "<your-deepseek-api-key>"
-        ) {
-            Write-Warning (
-                "The private DeepSeek token is missing or still uses the " +
-                "placeholder. Edit $privatePath locally; do not add it to Git."
-            )
-        }
-    }
-    catch {
-        throw "Unable to parse the private DeepSeek settings: $privatePath"
-    }
-}
-
 function Invoke-DotfilesSetup {
     $ErrorActionPreference = "Stop"
 
@@ -218,10 +158,8 @@ function Invoke-DotfilesSetup {
         return
     }
 
-    $agentsBackupPath = Backup-LegacyAgentsRepository
+    $null = Backup-LegacyAgentsRepository
     Invoke-CheckedCommand -Name "chezmoi" -Arguments @("apply")
-    Initialize-PrivateDeepSeekSettings `
-        -AgentsBackupPath $agentsBackupPath
 
     Write-Host "Chezmoi setup finished. Run 'chezmoi status' to verify it."
 }

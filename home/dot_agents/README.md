@@ -19,6 +19,4 @@ chezmoi cd
 chezmoi diff
 ```
 
-Codex project trust remains device-local in `~/.codex/config.toml`. Private
-Claude credentials belong in `~/.agents/claude/cc-deepseek.settings.json`,
-which chezmoi does not manage.
+Codex project trust remains device-local in `~/.codex/config.toml`.
