@@ -51,15 +51,19 @@ def run_installer(url: str, args: list[str], **env: str) -> None:
         subprocess.run(["sh", str(script), *args], env=os.environ | env, check=True)
 
 
-def install_pnpm(bin_dir: Path, staging: Path) -> None:
-    arch = {"x86_64": "x64", "aarch64": "arm64"}[platform.machine()]
-    executable = staging / "pnpm"
-    download(
-        f"https://github.com/pnpm/pnpm/releases/latest/download/pnpm-linux-{arch}",
-        executable,
-    )
-    executable.chmod(0o755)
-    executable.replace(bin_dir / "pnpm")
+def install_pnpm(home: Path, bin_dir: Path) -> None:
+    pnpm_home = home / ".local/share/pnpm"
+    executable = pnpm_home / "bin/pnpm"
+    if not executable.is_file():
+        run_installer(
+            "https://get.pnpm.io/install.sh",
+            [],
+            PNPM_HOME=str(pnpm_home),
+            PNPM_NO_MODIFY_PATH="1",
+        )
+    if not executable.is_file():
+        raise FileNotFoundError(executable)
+    link_executable(bin_dir / "pnpm", executable)
 
 
 def install_typst(bin_dir: Path, staging: Path) -> None:
@@ -137,7 +141,10 @@ def install_user_tool(tool: str, home: Path) -> None:
             UV_NO_MODIFY_PATH="1",
         )
     elif tool == "rustup":
-        run_installer("https://sh.rustup.rs", ["-y", "--no-modify-path"])
+        run_installer(
+            "https://sh.rustup.rs",
+            ["-y", "--no-modify-path", "--no-update-default-toolchain"],
+        )
     elif tool == "pixi":
         run_installer(
             "https://pixi.sh/install.sh",
@@ -145,9 +152,10 @@ def install_user_tool(tool: str, home: Path) -> None:
             PIXI_BIN_DIR=str(bin_dir),
             PIXI_NO_PATH_UPDATE="1",
         )
+    elif tool == "pnpm":
+        install_pnpm(home, bin_dir)
     else:
         installers = {
-            "pnpm": install_pnpm,
             "typst": install_typst,
             "quarto": install_quarto,
             "1password-cli": install_1password,
