@@ -10,6 +10,8 @@ Documents
 !.config/fontconfig/**
 !.config/git
 !.config/git/**
+!.config/tmux
+!.config/tmux/**
 {{- if includeTemplate "nvs-native-linux" . }}
 !.config/environment.d
 !.config/environment.d/zz-nvs.conf
@@ -20,6 +22,7 @@ Documents
 .local/share/sounds
 {{- else }}
 .config/systemd
+.config/tmux
 {{- end }}
 {{- if and (eq .chezmoi.os "linux") (or (eq $role "dev") (eq $role "desktop")) }}
 !.config/systemd
