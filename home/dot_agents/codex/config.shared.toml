@@ -1,6 +1,47 @@
+sandbox_mode = "workspace-write"
+web_search = "live"
+
+[features]
+chronicle = false
+memories = true
+
+[memories]
+generate_memories = true
+use_memories = true
+
 [tui]
 status_line = ["model-with-reasoning", "current-dir", "five-hour-limit", "weekly-limit", "git-branch", "branch-changes", "permissions", "context-used", "used-tokens"]
 status_line_use_colors = true
 
 [notice]
 hide_rate_limit_model_nudge = true
+
+# Codex desktop UI preferences. Shell, WSL and notification-sound keys stay per device.
+[desktop]
+agent-usage-reset-enabled = false
+ambient-suggestions-enabled = false
+appearanceLightCodeThemeId = "codex"
+avatar-overlay-pet-visible = false
+browser-show-full-url = false
+codeFontSize = 14
+sansFontSize = 16
+conversationDetailMode = "STEPS_PROSE"
+followUpQueueMode = "steer"
+open-link-in-target-preference = "external-browser"
+open-local-url-in-target-preference = "external-browser"
+
+[desktop.appearanceDarkChromeTheme]
+accent = "#a67df2"
+accentSource = "custom"
+contrast = 60
+ink = "#ffffff"
+opaqueWindows = false
+surface = "#181818"
+
+[desktop.appearanceDarkChromeTheme.fonts]
+ui = "\"Inter\""
+
+[desktop.appearanceDarkChromeTheme.semanticColors]
+diffAdded = "#40c977"
+diffRemoved = "#fa423e"
+skill = "#ad7bf9"
