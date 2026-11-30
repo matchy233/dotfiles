@@ -34,6 +34,13 @@ packages:
     - {name: ripgrep, scoop: ripgrep, apt: ripgrep}
     - {name: fd, scoop: fd, apt: fd-find, apt_executable: fdfind}
     - {name: bat, scoop: bat, apt: bat, apt_executable: batcat}
+    - {name: jq, scoop: jq, apt: jq}
+    # Git's pager (dot_config/git/config).
+    - {name: delta, scoop: delta, apt: git-delta}
+    - {name: lazygit, scoop: extras/lazygit, apt: lazygit}
+    - {name: btop, scoop: btop, apt: btop}
+    # Linux only; config in dot_config/tmux.
+    - {name: tmux, apt: tmux}
     # PowerShell's ls (shared-profile.ps1); zsh keeps GNU ls.
     - {name: eza, scoop: eza}
     # The chezmoi repo's pre-push hook refuses to push without it.
