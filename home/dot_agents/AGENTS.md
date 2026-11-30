@@ -42,10 +42,13 @@
 
 ## Subagent Model Routing (Paseo)
 
-Keep interactive discussion threads on the user's chosen model (typically Claude Opus 5.5). When delegating subagents or child tasks, route strictly by task type so Claude Opus quota is reserved for UI and design work:
+Keep interactive discussion threads on the user's chosen model (typically Claude Opus 5.5). When delegating subagents or child tasks, route strictly by task type and pick the cheapest target that can do the job; Claude Opus is reserved for UI and design work:
 
 - **UI / frontend implementation** (components, styling, layout, client-side visual polish): `claude-opus-5-5` (`effort: medium`; `high` only for design drafts).
-- **Backend / business logic / scripts / config / tests / mechanical edits**: `codex` (`gpt-6.2-sol`, `reasoningEffort: high` for complex logic, `medium` for scripts/config/tests/glue). Do not spawn Claude Opus subagents for non-UI implementation.
+- **General execution** (backend, business logic, refactors, bug fixes; anything non-UI that needs judgment): rotate Claude Sonnet 5.5 (`effort: high`), Gemini Hydrogen (`antigravity` / `gemini-4-hydrogen`, thinking `high`) and Codex Sol (`gpt-6.2-sol`, `reasoningEffort: high`) across tasks to spread quota. Logic and architecture design goes to Sonnet, not Sol; give Sol a written spec. Do not spawn Claude Opus subagents for non-UI implementation.
+- **Simple execution** (scripts, config, docs edits, mechanical refactors, straightforward tests): Pi with Kimi (`pi` / `moonshotai-cn/kimi-k2.7-code`, thinking `medium`). Hand it exact steps.
+- **Automation** (running checks and test suites, git chores, batch edits, scheduled jobs): Pi with DeepSeek Flash (`pi` / `deepseek/deepseek-flash`). Use no other DeepSeek model.
+- **Claude Fable 5.2 and GPT Astra**: expensive. Use them only for unattended runs (`/crew autopilot`, or when the user says they won't handle the implementation phase) or when the user asks, and only to read and review with a short verdict (pass/block and at most 3 blocking points). Never ask them to write code, write plans or produce long output.
 - **Quick read-only codebase lookups or doc scans**: lightweight/cheap model (`claude-haiku-5-5` or native explore subagent).
 - **Prose deliverables** (PR titles and bodies, issues, discussions, docs): draft with Gemini Argon (`antigravity` / `gemini-4-argon`, thinking `high`) from a brief of verified facts. Show the draft to the user before publishing.
 - **Work the user sends to a new worktree or workspace**: start it as its own Paseo agent there with a self-contained brief and reply with its link. Don't wait on it or relay its messages unless asked.
