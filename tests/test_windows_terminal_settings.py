@@ -114,9 +114,32 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
             [
                 {"id": "Terminal.CopyToClipboard", "keys": "ctrl+c"},
                 {"id": "User.claudeShiftEnterNewline", "keys": "shift+enter"},
+                {"id": "Terminal.TogglePaneZoom", "keys": "alt+shift+z"},
             ],
         )
         self.assertEqual(result["actions"][-1]["command"]["input"], "\x1b\r")
+
+    def test_alt_shift_z_zooms_the_pane_in_place_of_a_local_binding(self) -> None:
+        local = {
+            "keybindings": [
+                {"id": "User.mine", "keys": "alt+shift+z"},
+                {"id": "Terminal.TogglePaneZoom", "keys": "ctrl+z"},
+            ]
+        }
+
+        result = self.script.merge(local, SOUND)
+
+        self.assertNotIn({"id": "User.mine", "keys": "alt+shift+z"}, result["keybindings"])
+        self.assertIn({"id": "Terminal.TogglePaneZoom", "keys": "ctrl+z"}, result["keybindings"])
+        self.assertIn({"id": "Terminal.TogglePaneZoom", "keys": "alt+shift+z"}, result["keybindings"])
+
+    def test_selecting_text_copies_it_as_plain_text(self) -> None:
+        local = {**LOCAL, "copyOnSelect": False, "copyFormatting": "all"}
+
+        result = self.script.merge(local, SOUND)
+
+        self.assertIs(result["copyOnSelect"], True)
+        self.assertEqual(result["copyFormatting"], "none")
 
     def test_an_earlier_shift_enter_action_is_replaced_not_duplicated(self) -> None:
         old = {"id": "User.claudeShiftEnterNewline", "command": {"action": "sendInput", "input": "\n"}}

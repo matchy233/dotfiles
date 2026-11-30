@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Apply the shared Windows Terminal settings.
 
-Covers the color scheme, font, opacity, bell sound and a Shift+Enter binding that
-inserts a newline in the coding agents. Everything else stays as this machine has it.
+Covers the color scheme, font, opacity, bell sound, copy on select as plain text, a
+Shift+Enter binding that inserts a newline in the coding agents, and Alt+Shift+Z to
+zoom a pane. Everything else stays as this machine has it.
 
 Run this file with --diff to preview the settings changes without writing.
 """
@@ -17,7 +18,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ACTION_ID = "User.claudeShiftEnterNewline"
-KEYS = "shift+enter"
+# Panes already move with alt+arrows and resize with alt+shift+arrows by default.
+KEYBINDINGS = {"shift+enter": ACTION_ID, "alt+shift+z": "Terminal.TogglePaneZoom"}
+COPY = {"copyOnSelect": True, "copyFormatting": "none"}
 # Installed by .chezmoidata/fonts.yaml.
 FONT_FACE = "Xiaolai Mono Nerd Font"
 BELL_SOUND = Path.home() / ".local/share/sounds/Iota +4.5 dB.wav"
@@ -50,7 +53,7 @@ def scheme_pair(overrides: dict, fallback: dict = DEFAULTS) -> dict:
     return {mode: overrides.get(mode, fallback[mode])["name"] for mode in MODES}
 
 
-def bind_shift_enter(settings: dict) -> None:
+def bind_keys(settings: dict) -> None:
     actions = [
         action
         for action in settings.get("actions", [])
@@ -62,9 +65,9 @@ def bind_shift_enter(settings: dict) -> None:
     keybindings = [
         binding
         for binding in settings.get("keybindings", [])
-        if binding.get("id") != ACTION_ID and binding.get("keys") != KEYS
+        if binding.get("id") != ACTION_ID and binding.get("keys") not in KEYBINDINGS
     ]
-    keybindings.append({"id": ACTION_ID, "keys": KEYS})
+    keybindings += [{"id": action, "keys": keys} for keys, action in KEYBINDINGS.items()]
     settings.update(actions=actions, keybindings=keybindings)
 
 
@@ -102,7 +105,8 @@ def apply_look(profiles: dict, sound: Path | None) -> None:
 def merge(settings: dict, sound: Path | None) -> dict:
     """Return the settings with the shared values; sound=None keeps the local bell."""
     result = copy.deepcopy(settings)
-    bind_shift_enter(result)
+    bind_keys(result)
+    result.update(COPY)
     names = {scheme["name"] for scheme in CUSTOM}
     others = [s for s in result.get("schemes", []) if s.get("name") not in names]
     result["schemes"] = [*others, *CUSTOM]
