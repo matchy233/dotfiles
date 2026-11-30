@@ -265,8 +265,10 @@ This repository is public. `.githooks/pre-push` refuses a push whose unpublished
 commits add a device name, an ssh login or a tailnet address to a file, a file
 name or a commit message. It takes the names from the encrypted Paseo host list
 (including `privateNames`), `~/.ssh` and the local hostname, and refuses the push
-when it cannot read them. Every apply turns it on for the chezmoi clone. In tests,
-use made-up names and addresses from `100.64.0.0/24`.
+when it cannot read them. It also runs `gitleaks` over the same commits and
+refuses the push when gitleaks finds a secret, is missing, or fails. Every apply
+turns it on for the chezmoi clone. In tests, use made-up names and addresses from
+`100.64.0.0/24`, and build any secret-shaped string at run time.
 
 ## Daily Workflow
 

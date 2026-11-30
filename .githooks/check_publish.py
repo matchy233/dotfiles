@@ -1,4 +1,4 @@
-"""Refuse a push that would publish a device name, ssh login or tailnet address.
+"""Refuse a push that would publish a device name, ssh login, tailnet address or secret.
 
 The names come from the encrypted host list and ~/.ssh, so none are written here.
 git passes the remote name as the first argument and one
@@ -148,6 +148,41 @@ def findings(commit: str, wanted: list[re.Pattern[str]]) -> list[str]:
     )
 
 
+GITLEAKS = "gitleaks"
+# gitleaks exits 1 on its own errors too, so leaks get a code of their own.
+LEAKS_FOUND = 42
+GITLEAKS_ERROR = re.compile(r"^\S+ (ERR|FTL) ", re.MULTILINE)
+
+
+def secret_findings(commits: list[str]) -> list[str]:
+    """Return gitleaks' redacted report lines for secrets added by these commits."""
+    # `detect --log-opts` is the form both Ubuntu's gitleaks 8.16 and current releases accept.
+    done = subprocess.run(
+        [
+            GITLEAKS,
+            "detect",
+            "--no-banner",
+            "--redact",
+            "--verbose",
+            f"--exit-code={LEAKS_FOUND}",
+            "--log-opts",
+            " ".join(["--no-walk", *commits]),
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    if done.returncode == LEAKS_FOUND:
+        return [line for line in done.stdout.splitlines() if line.strip()]
+    # When git fails, gitleaks logs ERR, scans nothing and still exits 0.
+    if done.returncode or GITLEAKS_ERROR.search(done.stderr):
+        raise subprocess.CalledProcessError(
+            done.returncode, done.args, done.stdout, done.stderr
+        )
+    return []
+
+
 def outgoing(remote: str, updates: TextIO) -> list[str]:
     commits: list[str] = []
     for update in updates:
@@ -169,8 +204,15 @@ def main(argv: list[str], updates: TextIO) -> int:
         detail = getattr(error, "stderr", None) or error
         print(f"pre-push: cannot read the private names, refusing to push: {detail}")
         return 1
+    try:
+        leaks = secret_findings(commits)
+    except (OSError, subprocess.CalledProcessError) as error:
+        detail = getattr(error, "stderr", None) or error
+        print(f"pre-push: cannot scan for secrets with gitleaks, refusing to push: {detail}")
+        return 1
     wanted = patterns(terms, run("git", "config", "user.name").strip())
     problems = [line for commit in commits for line in findings(commit, wanted)]
+    problems += leaks
     for line in problems:
         print(f"pre-push: {line}")
     if problems:

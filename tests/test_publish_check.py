@@ -3,6 +3,8 @@ import io
 import json
 import os
 from pathlib import Path
+import secrets
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -54,6 +56,7 @@ class PublishCheckTest(unittest.TestCase):
             "[user]\n\tname = Sam\n\temail = sam@example.org\n", encoding="utf-8"
         )
         self.decrypt_fails = False
+        self.leaks: list[str] = []
         real_run = self.script.run
 
         def run(*args: str) -> str:
@@ -72,6 +75,9 @@ class PublishCheckTest(unittest.TestCase):
                 },
             ),
             mock.patch.object(self.script, "run", run),
+            mock.patch.object(
+                self.script, "secret_findings", lambda commits: self.leaks
+            ),
             mock.patch.object(self.script.Path, "home", return_value=root),
             mock.patch.object(
                 self.script.socket, "gethostname", return_value="DEV-LAPTOP"
@@ -227,6 +233,78 @@ class PublishCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("cannot read the private names", output)
         self.assertIn("no identity", output)
+
+    def test_secrets_found_by_gitleaks_are_refused(self) -> None:
+        self.commit("add token", {"a.txt": "hello\n"})
+        self.leaks = ["Finding: token=REDACTED"]
+
+        code, output = self.push()
+
+        self.assertEqual(code, 1)
+        self.assertIn("pre-push: Finding: token=REDACTED", output)
+
+    def test_push_is_refused_when_gitleaks_cannot_run(self) -> None:
+        missing = FileNotFoundError("gitleaks not found")
+
+        with mock.patch.object(self.script, "secret_findings", side_effect=missing):
+            code, output = self.push()
+
+        self.assertEqual(code, 1)
+        self.assertIn("cannot scan for secrets", output)
+        self.assertIn("gitleaks not found", output)
+
+
+@unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
+class GitleaksTest(unittest.TestCase):
+    """Runs the real gitleaks over commits in a scratch repository."""
+
+    def setUp(self) -> None:
+        self.script = load_script(SCRIPT)
+        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temporary.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(temporary.name)
+        isolated = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        patcher = mock.patch.dict(os.environ, isolated)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for args in (
+            ("init", "-q", "-b", "main"),
+            ("config", "user.name", "Sam"),
+            ("config", "user.email", "sam@example.org"),
+        ):
+            subprocess.run(["git", *args], check=True)
+
+    def commit(self, text: str) -> str:
+        Path("a.txt").write_text(text, encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "change"], check=True)
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def test_only_the_given_commits_are_scanned(self) -> None:
+        # Built at run time so this file holds nothing gitleaks would flag.
+        token = "ghp_" + secrets.token_hex(18)
+        leaked = self.commit(f"token = {token}\n")
+        removed = self.commit("token removed\n")
+
+        found = self.script.secret_findings([leaked])
+
+        self.assertTrue(any(leaked in line for line in found), found)
+        self.assertFalse(any(token in line for line in found), found)
+        self.assertEqual(self.script.secret_findings([removed]), [])
+
+    def test_gitleaks_failing_on_its_own_is_not_a_clean_scan(self) -> None:
+        self.commit("hello\n")
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.script.secret_findings(["deadbeef" * 5])
+
+    def test_missing_gitleaks_stops_the_push(self) -> None:
+        with mock.patch.object(self.script, "GITLEAKS", "no-such-gitleaks"):
+            with self.assertRaises(FileNotFoundError):
+                self.script.secret_findings([self.commit("hello\n")])
 
 
 if __name__ == "__main__":

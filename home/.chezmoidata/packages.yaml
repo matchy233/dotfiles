@@ -34,6 +34,8 @@ packages:
     - {name: ripgrep, scoop: ripgrep, apt: ripgrep}
     - {name: fd, scoop: fd, apt: fd-find, apt_executable: fdfind}
     - {name: bat, scoop: bat, apt: bat, apt_executable: batcat}
+    # The chezmoi repo's pre-push hook refuses to push without it.
+    - {name: gitleaks, scoop: gitleaks, apt: gitleaks}
   dev:
     - {name: rustup, scoop: rustup, installer: rustup}
     # Per-project conda-forge/bioconda environments; conda and mamba are not used.
