@@ -74,7 +74,8 @@ alias la='ls -a --color=auto'
 alias ccusage='pnpm dlx ccusage'
 alias codexusage='pnpm dlx @ccusage/codex@latest'
 
-alias cc='claude'
+# Not `cc`: that is the C compiler name build scripts and cargo's cc crate call.
+alias cld='claude'
 # Connectors (Finances, Gmail, Drive) are for Codex desktop, which shares config.toml; keep them out of CLI sessions.
 codex() { command codex -c features.apps=false "$@"; }
 
