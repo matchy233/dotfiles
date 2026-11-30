@@ -35,7 +35,7 @@ packages:
     - {name: fd, scoop: fd, apt: fd-find, apt_executable: fdfind}
     - {name: bat, scoop: bat, apt: bat, apt_executable: batcat}
     - {name: jq, scoop: jq, apt: jq}
-    # Git's pager (dot_config/git/config).
+    # Git's pager (dot_config/git/config.tmpl).
     - {name: delta, scoop: delta, apt: git-delta}
     - {name: lazygit, scoop: extras/lazygit, apt: lazygit}
     - {name: btop, scoop: btop, apt: btop}
