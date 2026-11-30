@@ -1,0 +1,30 @@
+# Destructive commands managed by chezmoi. The strictest matching rule wins, so
+# prompt here still asks when default.rules allows the same prefix.
+# Rules match prefixes only: `git push origin main --force` is not caught.
+prefix_rule(
+    pattern=["git", "push", ["--force", "-f"]],
+    decision="forbidden",
+    justification="Rewrites remote history. Use --force-with-lease (git.rules makes every push ask).",
+    match=["git push --force", "git push -f origin main"],
+    not_match=["git push --force-with-lease"],
+)
+prefix_rule(
+    pattern=["git", "reset", "--hard"],
+    decision="prompt",
+    justification="Discards uncommitted work.",
+)
+prefix_rule(
+    pattern=["git", "clean"],
+    decision="prompt",
+    justification="Deletes untracked files.",
+)
+prefix_rule(
+    pattern=["git", "checkout", "--"],
+    decision="prompt",
+    justification="Discards uncommitted changes.",
+)
+prefix_rule(
+    pattern=["rm", ["-rf", "-fr", "-r", "-R"]],
+    decision="prompt",
+    justification="Recursive delete.",
+)
