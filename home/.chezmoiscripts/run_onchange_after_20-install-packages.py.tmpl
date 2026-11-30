@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 # Install this machine's CLI and dev packages from .chezmoidata/packages.yaml.
 # Windows: scoop + winget via ~/.local/bin/install-packages.py (GUI apps are left for --desktop).
-# Linux: home-manager switch. Installing Nix itself needs sudo, so it is left to you.
+{{- if eq .chezmoi.os "linux" }}
+# Linux: apt and official user-level installers.
+{{- end }}
 # Re-runs when the package list or the machine role changes.
 # packages-sha256: {{ .packages | toJson | sha256sum }}
 # role: {{ dig "role" "server" . }}
-{{- if eq .chezmoi.os "linux" }}
-# flake-sha256: {{ include "dot_config/home-manager/flake.nix.tmpl" | sha256sum }}
-# lock-sha256: {{ include "dot_config/home-manager/flake.lock" | sha256sum }}
-{{- end }}
 
+{{ if eq .chezmoi.os "windows" -}}
 import os
 import shutil
 import subprocess
@@ -19,36 +18,18 @@ from pathlib import Path
 HOME = Path({{ .chezmoi.homeDir | quote }})
 ROLE = {{ dig "role" "server" . | quote }}
 
-{{ if eq .chezmoi.os "windows" -}}
 sys.exit(subprocess.run([sys.executable, str(HOME / ".local/bin/install-packages.py")]).returncode)
 {{- else if eq .chezmoi.os "linux" -}}
-FLAKE = f"{HOME / '.config/home-manager'}#default"
-NIX_BIN = Path("/nix/var/nix/profiles/default/bin")
+{{ include ".chezmoitemplates/install-linux-packages.py" }}
+{{- $role := dig "role" "server" . }}
+{{- $packages := .packages.base }}
+{{- if or (eq $role "dev") (eq $role "desktop") }}
+{{- $packages = concat $packages .packages.dev }}
+{{- end }}
 
-# A shell opened before Nix was installed lacks NIX_BIN, and home-manager runs `nix` by name.
-if NIX_BIN.is_dir():
-    os.environ["PATH"] = f"{NIX_BIN}:{os.environ.get('PATH', '')}"
-
-
-def home_manager() -> list[str] | None:
-    if found := shutil.which("home-manager"):
-        return [found]
-    nix = shutil.which("nix")
-    if not nix:
-        return None
-    return [nix, "--extra-experimental-features", "nix-command flakes",
-            "run", "home-manager/master", "--"]
-
-
-command = home_manager()
-if command is None:
-    print("Nix is not installed, so the package list was skipped. Install it (asks for sudo),\n"
-          "open a new shell, then run `chezmoi apply` again:\n"
-          "  curl -fsSL https://install.determinate.systems/nix | sh -s -- install")
-    sys.exit(0)
-subprocess.run([*command, "switch", "--flake", FLAKE], check=True)
-
-if ROLE in ("dev", "desktop") and not shutil.which("cc"):
-    print("No C/C++ compiler found. Rust and C++ builds need one:\n"
-          "  sudo apt install build-essential")
+if __name__ == "__main__":
+    install_linux_packages(
+        Path({{ .chezmoi.homeDir | quote }}), {{ $role | quote }},
+        json.loads({{ $packages | toJson | quote }}),
+    )
 {{- end }}
