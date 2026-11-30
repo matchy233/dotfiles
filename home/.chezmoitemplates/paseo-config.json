@@ -26,12 +26,12 @@
       },
       {
         "id": "t3-opus-tesla-design",
-        "name": "Opus 5.5 · Design draft",
+        "name": "Opus 5.5 · Plans & design",
         "provider": "claude-tesla",
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Use only for UI design drafts that need deeper thinking. Normal UI implementation uses 'Opus 5.5 · UI work'."
+        "notes": "Use for writing plans (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
       },
       {
         "id": "t3-sonnet-general",
@@ -40,7 +40,7 @@
         "model": "claude-sonnet-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design. Preferred for logic design and planning (also the /crew planner)."
+        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design."
       },
       {
         "id": "t3-gemini-hydrogen-general",
@@ -49,24 +49,24 @@
         "model": "gemini-4-hydrogen",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design."
+        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design."
       },
       {
         "id": "t3-codex-sol-high",
         "name": "Sol · General",
         "provider": "codex",
         "model": "gpt-6.2-sol",
-        "modeId": "auto-review",
+        "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design. Give it a written spec; don't use it to design logic or architecture."
+        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design. Needs a written spec; never for logic design or human-facing text (docs, READMEs, PR text)."
       },
       {
         "id": "t3-pi-kimi-exec",
         "name": "Pi Kimi · Execution",
         "provider": "pi",
-        "model": "moonshotai-cn/kimi-k2.7-code",
-        "thinkingOptionId": "medium",
-        "notes": "Cheap execution of simple, well-specified tasks: scripts, config, docs edits, mechanical refactors, straightforward tests, crew 'other' lanes. Hand it exact steps; escalate to the general pool if it struggles."
+        "model": "moonshotai-cn/kimi-k3.1-pro",
+        "thinkingOptionId": "high",
+        "notes": "Cheap execution of simple, well-specified tasks: scripts, config, mechanical refactors, straightforward tests, crew 'other' lanes. Hand it exact steps; escalate to the general pool if it struggles. Docs go to Gemini or Claude."
       },
       {
         "id": "t3-pi-deepseek-flash",
@@ -108,7 +108,7 @@
         "name": "Astra · Short verdict",
         "provider": "codex",
         "model": "gpt-6.2-astra",
-        "modeId": "auto-review",
+        "modeId": "full-access",
         "thinkingOptionId": "high",
         "options": {
           "plan_mode": true
@@ -129,7 +129,7 @@
         "name": "Terra · Visual / computer use",
         "provider": "codex",
         "model": "gpt-6.1-terra",
-        "modeId": "auto-review",
+        "modeId": "full-access",
         "thinkingOptionId": "medium",
         "notes": "Use for tasks needing visual understanding (screenshots) or computer/browser use."
       },
@@ -138,7 +138,7 @@
         "name": "Luna · Easy tasks",
         "provider": "codex",
         "model": "gpt-6-luna",
-        "modeId": "auto-review",
+        "modeId": "full-access",
         "thinkingOptionId": "medium",
         "notes": "Fallback for easy tasks when Pi is unavailable or out of quota."
       },
@@ -149,7 +149,7 @@
         "model": "gemini-4-argon",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Use for writing text deliverables: PR titles and bodies, issues, discussions, docs. Give it verified facts; it drafts only and never posts. Also the /crew plan critic and final reviewer."
+        "notes": "Use for writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also the /crew plan critic and final reviewer."
       }
     ],
     "cors": {
