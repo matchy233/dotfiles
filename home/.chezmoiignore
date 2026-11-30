@@ -19,6 +19,7 @@ Documents
 .local/bin/install-packages.py
 .local/bin/install-fonts.py
 .local/bin/paseo.cmd
+.paseo/plugin-settings
 .local/share/sounds
 {{- else }}
 .config/systemd

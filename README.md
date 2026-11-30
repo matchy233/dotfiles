@@ -214,6 +214,15 @@ The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork
   installs in `~/.paseo/config.json`, which is a modify template: apply merges
   the keys in `.chezmoitemplates/paseo-config.json` over the live file and keeps
   the rest.
+- Plugin settings (Windows only): the files under
+  `~/.paseo/plugin-settings/` that chezmoi manages (today Chat Polish's
+  `timeline.json`). After changing a setting in the app, capture it with
+  `chezmoi re-add <file>`, then commit, push and sync. Until then apply keeps the
+  device's edit and reports the file. The first apply on a device replaces the
+  settings it already had. A running plugin is not told about a file written by
+  apply; `paseo plugin reload <id>` makes it read the file again. Check a new
+  settings file for local paths and project names before adding it: this
+  repository is public.
 
 On Linux outside WSL, chezmoi prepends a managed nvs block to `~/.profile` and
 `~/.bashrc` and preserves the rest of each file. The block runs before Ubuntu's
