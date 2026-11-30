@@ -178,8 +178,7 @@ python home/.chezmoiscripts/run_after_windows-appearance.py --diff
 
 ## Paseo Hosts
 
-The Windows desktop app is the fork `matchy233/paseo`; Linux daemons run the
-official CLI, so the app's "Update all hosts" can upgrade them.
+The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork.
 
 - Windows: `run_after_89-install-paseo.py` installs the fork's latest release
   when Paseo is missing, is the official build, or is an older version. It
@@ -189,13 +188,18 @@ official CLI, so the app's "Update all hosts" can upgrade them.
   syncs remotely (their daemon's agents stop, and Paseo starts again); on the
   machine you run apply or the sync from, it asks you to quit Paseo instead.
   `~/.local/bin/paseo.cmd` puts the app's bundled CLI on PATH.
-- Linux (`dev` and `desktop` roles): `run_onchange_after_25-paseo-daemon.py` installs `@getpaseo/cli` with
-  npm into `~/.local/share/paseo/npm` only when it is missing; upgrades come from
-  "Update all hosts", which reinstalls into that prefix. `~/.config/systemd/user/paseo.service`
+- Linux (`dev` and `desktop` roles): `run_onchange_after_25-paseo-daemon.py`
+  installs the stable fork's `paseo-cli.tgz` into `~/.local/share/paseo/npm`
+  when the CLI is missing or reports a version without `-matchy.`. The npm
+  flags `--allow-remote=all` and `--allow-scripts=esbuild,node-pty,msgpackr-extract`
+  allow the release tarball dependencies and required native build scripts.
+  "Update all hosts" upgrades an existing fork installation in the same prefix.
+  `~/.config/systemd/user/paseo.service`
   starts the CLI directly and includes `~/.nvs/default/bin` and `~/.local/bin` on
   PATH so the updater can find npm and agents can find their CLIs. The script
-  restarts the daemon when the unit changes (agents running in it stop), then
-  removes old hand-installed `cli-*` and `node-*` directories. WSL daemons
+  restarts the daemon after an install or a unit change (agents running in it
+  stop). Once the daemon reports the installed fork version, the script removes
+  old hand-installed `cli-*` and `node-*` directories. WSL daemons
   listen on 6768 because the Windows daemon uses 6767.
   Before starting the service, the script checks systemd lingering and tries
   to enable it without prompting so the daemon keeps running after logout.

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Install the official Paseo CLI when missing and run its daemon under systemd.
+"""Install the stable Paseo fork and run its daemon under user systemd.
 
-Versions are not pinned and nothing is reinstalled: the app's "Update all hosts"
-upgrades the npm install in place, and chezmoi must not undo that. Re-runs when
-the unit changes; the restart ends agents running in the daemon.
+The app's "Update all hosts" owns upgrades after the fork is installed.
+Restarting for a migration or unit change ends agents running in the daemon.
 """
 # unit-sha256: {{ include "dot_config/private_systemd/private_user/paseo.service" | sha256sum }}
 
@@ -18,7 +17,7 @@ from pathlib import Path
 from shlex import quote
 
 SERVICE = "paseo.service"
-PACKAGE = "@getpaseo/cli@latest"
+PACKAGE = "https://github.com/matchy233/paseo/releases/latest/download/paseo-cli.tgz"
 START_SECONDS = 30
 
 
@@ -49,10 +48,42 @@ def install_cli(prefix, env):
         print("paseo: npm not found; install Node and apply again")
         return False
     # The daemon's updater derives this prefix from <prefix>/lib/node_modules and reinstalls there.
-    done = run([npm, "install", "-g", "--prefix", prefix, PACKAGE], env=env)
+    done = run(
+        [
+            npm, "install", "-g", "--prefix", prefix, "--allow-remote=all",
+            "--allow-scripts=esbuild,node-pty,msgpackr-extract", PACKAGE,
+        ],
+        env=env,
+    )
     if done.returncode != 0:
         print(f"paseo: npm install failed: {done.stderr.strip()}")
     return done.returncode == 0
+
+
+def cli_version(paseo, env):
+    try:
+        done = run([paseo, "--version"], env=env)
+    except OSError:
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def ensure_fork(paseo, prefix, pending, env):
+    if paseo.exists():
+        version = cli_version(paseo, env)
+        if not version:
+            print("paseo: cannot determine the installed CLI version")
+            return ""
+        if "-matchy." in version:
+            return version
+    if not install_cli(prefix, env):
+        return ""
+    version = cli_version(paseo, env)
+    if "-matchy." not in version:
+        print("paseo: the npm install did not provide a working fork CLI")
+        return ""
+    pending.touch()
+    return version
 
 
 def unit_updated(home):
@@ -80,11 +111,12 @@ def stop_unmanaged_daemon(share, home):
     run([cli, "daemon", "stop", "--home", home / ".paseo"], env=env)
 
 
-def daemon_running(paseo, home, env):
+def daemon_running(paseo, home, version, env):
     for _ in range(START_SECONDS):
         status = run([paseo, "daemon", "status", "--json", "--home", home / ".paseo"], env=env)
         try:
-            if json.loads(status.stdout).get("localDaemon") == "running":
+            info = json.loads(status.stdout)
+            if info.get("localDaemon") == "running" and info.get("daemonVersion") == version:
                 return True
         except ValueError:
             pass
@@ -103,31 +135,48 @@ def restart_unit(share, home):
     return True
 
 
-def main():
-    if sys.platform != "linux":
+def reconcile_service(share, home, paseo, version, pending, env):
+    reload = systemctl("show", SERVICE, "-p", "NeedDaemonReload", "--value")
+    if reload.returncode != 0:
+        print("paseo: no user systemd here, so the daemon was not started")
         return 0
-    home = Path.home()
-    share = home / ".local/share/paseo"
-    paseo = share / "npm/bin/paseo"
-    path = os.pathsep.join([str(home / ".nvs/default/bin"), str(home / ".local/bin"), *os.get_exec_path()])
-    env = {**os.environ, "PATH": path}
-    if not paseo.exists() and not install_cli(share / "npm", env):
-        return 1
-    if not unit_updated(home):
-        print("paseo: the unit was not updated; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
-        return 1
+    if reload.stdout.strip() == "yes":
+        # daemon-reload clears NeedDaemonReload even if the subsequent restart fails.
+        pending.touch()
+    if not pending.exists():
+        return 0
     if systemctl("daemon-reload").returncode != 0:
         print("paseo: no user systemd here, so the daemon was not started")
         return 0
     enable_linger(getuser())
     if not restart_unit(share, home):
         return 1
-    if not daemon_running(paseo, home, env):
-        print("paseo: the daemon did not start; see ~/.paseo/service.log")
+    if not daemon_running(paseo, home, version, env):
+        print(f"paseo: the daemon did not report version {version}; see ~/.paseo/service.log")
         return 1
     for path in old_installs(share):
         shutil.rmtree(path)
+    pending.unlink(missing_ok=True)
     return 0
+
+
+def main():
+    if sys.platform != "linux":
+        return 0
+    home = Path.home()
+    if not unit_updated(home):
+        print("paseo: the unit was not updated; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
+        return 1
+    share = home / ".local/share/paseo"
+    prefix = share / "npm"
+    paseo = prefix / "bin/paseo"
+    pending = share / ".chezmoi-restart-pending"
+    path = os.pathsep.join([str(home / ".nvs/default/bin"), str(home / ".local/bin"), *os.get_exec_path()])
+    env = {**os.environ, "PATH": path}
+    version = ensure_fork(paseo, prefix, pending, env)
+    if not version:
+        return 1
+    return reconcile_service(share, home, paseo, version, pending, env)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,8 @@
 #   nvs         Linux: git checkout at ~/.nvs (see .chezmoiexternal.toml.tmpl)
 #   python      managed by uv
 #   Paseo       Windows: the matchy233/paseo fork (run_after_89-install-paseo)
-#               Linux dev/desktop: npm @getpaseo/cli, upgraded by the app (run_onchange_after_25-paseo-daemon)
+#               Linux dev/desktop: stable fork CLI tarball via npm (run_onchange_after_25-paseo-daemon),
+#               with subsequent upgrades handled by the app
 #   C++ on Linux: system compiler from apt (build-essential); the script only checks it
 packages:
   base:
