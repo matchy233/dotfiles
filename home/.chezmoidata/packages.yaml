@@ -45,7 +45,7 @@ packages:
     - {name: typst, scoop: typst, installer: typst}
     - {name: quarto, scoop: extras/quarto, installer: quarto}
     - {name: ffmpeg, scoop: ffmpeg, apt: ffmpeg}
-    - {name: 7zip, scoop: 7zip, apt: 7zip}
+    - {name: 7zip, scoop: 7zip, apt: 7zip-standalone}
   desktop:
     - {name: VS Code, winget: Microsoft.VisualStudioCode}
     - {name: Winc, winget: DEEIX-AI.Winc, login: true}
