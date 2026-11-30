@@ -37,10 +37,6 @@ function Get-CommandPath {
     $commands.Source
 }
 
-# function fn_showconfig {
-#     python $HOME\.local\bin\sshconfig.py $args
-# }
-
 function Test-FullWidth {
     param (
         [char]$Char
@@ -360,7 +356,6 @@ function Save-TerminalScheme {
     python @arguments
 }
 
-### Starship
 function unzip_custom {
     param (
         [Parameter(Mandatory = $true, Position = 0)]
@@ -397,10 +392,6 @@ if ($isInteractiveShell) {
     if (Get-Command zoxide -ErrorAction SilentlyContinue) {
         Invoke-Expression (& { (zoxide init powershell | Out-String) })
     }
-    # Get-ChildItem "$PROFILE\..\Completions\" | ForEach-Object {
-    #     . $_.FullName
-    # }
-
     # InlinePrediction needs PSReadLine 2.1+; Windows PowerShell ships 2.0.
     if ((Get-Module PSReadLine).Version -ge [version]'2.1') {
         set-psreadlineoption -colors @{ "InlinePrediction" = "#838383" }
@@ -416,7 +407,6 @@ function codex {
 ### Alias
 set-alias -Name touch -Value New-Item
 set-alias -Name rmdup -Value Remove-DupDownloads -Option AllScope
-set-alias -Name sshconfig -Value fn_showconfig
 set-alias -Name cd -Value cd_custom -Option AllScope
 set-alias -Name ls -Value ls_custom -Option AllScope
 set-alias -Name which -Value Get-CommandPath

@@ -96,28 +96,10 @@ function cd {
 
 ###
 
-export PATH="$HOME/.local/bin:$PATH"
-
-[[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
-export PATH="$HOME/.cargo/bin:$PATH"
-
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
-
-if [ -d "/mnt/c/Program Files/Sublime Text" ]; then
-    export PATH="/mnt/c/Program Files/Sublime Text:$PATH"
-fi
-
-if [ -d "/mnt/c/Program Files (x86)/Sublime Text" ]; then
-    export PATH="/mnt/c/Program Files (x86)/Sublime Text:$PATH"
-fi
-alias subl="subl.exe"
 
 export NVS_HOME="$HOME/.nvs"
 [ -s "$NVS_HOME/nvs.sh" ] && . "$NVS_HOME/nvs.sh"
-
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 # Shared WSL-specific settings are managed separately.
 if [[ -r "$HOME/.zshrc.wsl" ]]; then
