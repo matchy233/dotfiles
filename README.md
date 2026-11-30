@@ -189,7 +189,7 @@ official CLI, so the app's "Update all hosts" can upgrade them.
   syncs remotely (their daemon's agents stop, and Paseo starts again); on the
   machine you run apply or the sync from, it asks you to quit Paseo instead.
   `~/.local/bin/paseo.cmd` puts the app's bundled CLI on PATH.
-- Linux: `run_onchange_after_25-paseo-daemon.py` installs `@getpaseo/cli` with
+- Linux (`dev` and `desktop` roles): `run_onchange_after_25-paseo-daemon.py` installs `@getpaseo/cli` with
   npm into `~/.local/share/paseo/npm` only when it is missing; upgrades come from
   "Update all hosts", which reinstalls into that prefix. `~/.config/systemd/user/paseo.service`
   starts the CLI directly and includes `~/.nvs/default/bin` and `~/.local/bin` on

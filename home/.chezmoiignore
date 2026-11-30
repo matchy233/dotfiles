@@ -1,3 +1,4 @@
+{{- $role := dig "role" "server" . }}
 {{- if ne .chezmoi.os "windows" }}
 AppData
 Documents
@@ -15,8 +16,6 @@ Documents
 {{- end }}
 !.config/home-manager
 !.config/home-manager/**
-!.config/systemd
-!.config/systemd/**
 .local/bin/install-packages.py
 .local/bin/install-fonts.py
 .local/bin/paseo.cmd
@@ -24,6 +23,13 @@ Documents
 {{- else }}
 .config/home-manager
 .config/systemd
+{{- end }}
+{{- if and (eq .chezmoi.os "linux") (or (eq $role "dev") (eq $role "desktop")) }}
+!.config/systemd
+!.config/systemd/user
+!.config/systemd/user/paseo.service
+{{- else }}
+.chezmoiscripts/25-paseo-daemon.py
 .local/bin/paseo
 {{- end }}
 {{- if not (includeTemplate "nvs-native-linux" .) }}
