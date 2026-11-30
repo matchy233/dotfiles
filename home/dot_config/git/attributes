@@ -1,0 +1,7 @@
+# Shared Git attributes managed by chezmoi. Repo .gitattributes files take precedence.
+# Files are LF in the working tree on every OS, so a checkout shared with WSL, Linux or
+# macOS never sees CRLF. Windows-only script formats are the exception.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=lf
