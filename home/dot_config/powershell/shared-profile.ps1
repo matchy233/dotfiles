@@ -56,37 +56,22 @@ function ls_custom {
     eza --group-directories-first @arguments
 }
 
-Function cd_custom {
-    if ($Args) {
-        if (test-path -Path $Args -PathType Container) {
-            set-location @Args
-            $numObj = 0
-            $regex_opts = ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::Compiled)
-            $hidden = New-Object System.Text.RegularExpressions.Regex('^\.', $regex_opts)
-
-            try {
-                get-childitem -n -erroraction Stop | foreach-object { if (!($hidden.IsMatch($_))) { $numObj++ } }
-                if ( $numObj -le 30 ) {
-                    ls
-                }
-                else {
-                    Write-Output "There are a total of $numObj entries in $((Get-Location).path)"
-                }
-            }
-            catch {
-                $_
-            }
-
-        }
-        elseif (test-path -Path $Args -PathType Leaf) {
-            Write-Host -ForegroundColor Red "ERROR: Destination directory is a file"
-        }
-        else {
-            Write-Host -ForegroundColor Red "ERROR: Destination directory does not exist"
-        }
+function cd_custom {
+    $target = @(if ($args) { $args } else { $HOME })
+    try {
+        Set-Location @target -ErrorAction Stop
+    }
+    catch {
+        Write-Error $_ -ErrorAction Continue
+        return
+    }
+    if (-not $isInteractiveShell) { return }
+    $count = @(Get-ChildItem -Name | Where-Object { -not $_.StartsWith('.') }).Count
+    if ($count -le 50) {
+        ls
     }
     else {
-        set-location $(get-location)
+        "There are $count entries in $((Get-Location).Path)"
     }
 }
 
