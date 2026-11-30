@@ -1,6 +1,8 @@
 ### ENV VARS ###
 $env:STARSHIP_CONFIG = "$HOME\.config\starship.toml"
-$env:Path += ";$HOME\.local\bin"
+if (($env:Path -split ';') -notcontains "$HOME\.local\bin") {
+    $env:Path += ";$HOME\.local\bin"
+}
 
 ### GLOBAL SETTINGS ###
 # Non-interactive runs (`powershell -c ...`, `-File`, as used by `codex update`)
@@ -356,6 +358,17 @@ function Save-TerminalScheme {
     python @arguments
 }
 
+function touch_custom {
+    foreach ($path in $args) {
+        if (Test-Path -LiteralPath $path) {
+            (Get-Item -LiteralPath $path).LastWriteTime = Get-Date
+        }
+        else {
+            $null = New-Item -ItemType File -Path $path
+        }
+    }
+}
+
 function unzip_custom {
     param (
         [Parameter(Mandatory = $true, Position = 0)]
@@ -405,7 +418,7 @@ function codex {
 }
 
 ### Alias
-set-alias -Name touch -Value New-Item
+set-alias -Name touch -Value touch_custom
 set-alias -Name rmdup -Value Remove-DupDownloads -Option AllScope
 set-alias -Name cd -Value cd_custom -Option AllScope
 set-alias -Name ls -Value ls_custom -Option AllScope
