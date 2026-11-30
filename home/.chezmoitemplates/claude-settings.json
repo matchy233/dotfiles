@@ -10,7 +10,32 @@
       "PowerShell(chezmoi *)",
       "mcp__paseo__create_agent"
     ],
-    "deny": [],
+    "ask": [
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git checkout -- *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "PowerShell(Remove-Item * -Recurse *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push * --force)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git push * -f)",
+      "Read(~/age-key.txt)",
+      "Read(~/.ssh/id_*)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(**/.env)"
+    ],
     "defaultMode": "auto"
   },
   "hooks": {
