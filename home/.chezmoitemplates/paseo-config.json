@@ -34,22 +34,47 @@
         "notes": "Use only for UI design drafts that need deeper thinking. Normal UI implementation uses 'Opus 5.5 · UI work'."
       },
       {
-        "id": "t3-codex-sol-high",
-        "name": "Sol · Complex logic",
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
-        "modeId": "full-access",
+        "id": "t3-sonnet-general",
+        "name": "Sonnet 5.5 · General",
+        "provider": "claude-tesla",
+        "model": "claude-sonnet-5-5",
+        "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Use for backend / business logic / complex non-UI implementation. Do not use Claude Opus for non-UI implementation."
+        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design. Preferred for logic design and planning (also the /crew planner)."
       },
       {
-        "id": "t3-codex-sol-medium",
-        "name": "Sol · Scripts & tests",
+        "id": "t3-gemini-hydrogen-general",
+        "name": "Hydrogen · General",
+        "provider": "antigravity",
+        "model": "gemini-4-hydrogen",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design."
+      },
+      {
+        "id": "t3-codex-sol-high",
+        "name": "Sol · General",
         "provider": "codex",
         "model": "gpt-6.2-sol",
-        "modeId": "full-access",
+        "modeId": "auto-review",
+        "thinkingOptionId": "high",
+        "notes": "General execution (non-UI): backend, business logic from a clear spec, refactors, bug fixes, tests that need judgment. Rotate Sonnet, Hydrogen and Sol across tasks to spread quota; never for UI/UX design. Give it a written spec; don't use it to design logic or architecture."
+      },
+      {
+        "id": "t3-pi-kimi-exec",
+        "name": "Pi Kimi · Execution",
+        "provider": "pi",
+        "model": "moonshotai-cn/kimi-k2.7-code",
         "thinkingOptionId": "medium",
-        "notes": "Use for scripts, config, tests, glue code and mechanical edits."
+        "notes": "Cheap execution of simple, well-specified tasks: scripts, config, docs edits, mechanical refactors, straightforward tests, crew 'other' lanes. Hand it exact steps; escalate to the general pool if it struggles."
+      },
+      {
+        "id": "t3-pi-deepseek-flash",
+        "name": "Pi DeepSeek Flash · Automation",
+        "provider": "pi",
+        "model": "deepseek/deepseek-flash",
+        "thinkingOptionId": "high",
+        "notes": "Cheapest agent for automation: running checks and test suites, git chores (rebase/integrate per instructions), batch renames, data shuffling, scheduled jobs, crew integrator. No design decisions."
       },
       {
         "id": "t3-haiku-lookup",
@@ -67,16 +92,28 @@
         "model": "claude-sonnet-5-5",
         "modeId": "auto",
         "thinkingOptionId": "medium",
-        "notes": "Use as the /crew orchestrator thread (never run crew in an Opus discussion thread). Also fine for general everyday tasks."
+        "notes": "Use as the /crew orchestrator thread (never run crew in an Opus discussion thread). Also fine for light everyday tasks."
       },
       {
-        "id": "t3-fable-plan",
-        "name": "Fable 5.2 · Planning",
+        "id": "t3-fable-verdict",
+        "name": "Fable 5.2 · Short verdict",
         "provider": "claude-tesla",
         "model": "claude-fable-5-2",
-        "modeId": "auto",
+        "modeId": "plan",
         "thinkingOptionId": "high",
-        "notes": "Use for writing plans, architecture, and splitting work into lanes (crew planner). Most powerful model; use sparingly."
+        "notes": "Expensive. Use only in /crew autopilot runs or when the user asks. Read and review only, reply with a short verdict (pass/block + at most 3 blocking points, 15 lines max). Never ask it to write code, plans or long text."
+      },
+      {
+        "id": "t3-codex-astra-verdict",
+        "name": "Astra · Short verdict",
+        "provider": "codex",
+        "model": "gpt-6.2-astra",
+        "modeId": "auto-review",
+        "thinkingOptionId": "high",
+        "options": {
+          "plan_mode": true
+        },
+        "notes": "Expensive. Use only in /crew autopilot runs or when the user asks. Read and review only, reply with a short verdict (pass/block + at most 3 blocking points, 15 lines max). Never ask it to write code, plans or long text."
       },
       {
         "id": "t3-opus-personal",
@@ -92,7 +129,7 @@
         "name": "Terra · Visual / computer use",
         "provider": "codex",
         "model": "gpt-6.1-terra",
-        "modeId": "full-access",
+        "modeId": "auto-review",
         "thinkingOptionId": "medium",
         "notes": "Use for tasks needing visual understanding (screenshots) or computer/browser use."
       },
@@ -103,7 +140,7 @@
         "model": "gpt-6-luna",
         "modeId": "auto-review",
         "thinkingOptionId": "medium",
-        "notes": "Fallback model. Use for easy, cheap tasks or when other quotas are exhausted."
+        "notes": "Fallback for easy tasks when Pi is unavailable or out of quota."
       },
       {
         "id": "t3-gemini-argon-prose",
@@ -112,7 +149,7 @@
         "model": "gemini-4-argon",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Use for writing text deliverables: PR titles and bodies, issues, discussions, docs. Give it verified facts; it drafts only and never posts."
+        "notes": "Use for writing text deliverables: PR titles and bodies, issues, discussions, docs. Give it verified facts; it drafts only and never posts. Also the /crew plan critic and final reviewer."
       }
     ],
     "cors": {
