@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 
@@ -85,6 +86,22 @@ def _find_npx() -> Optional[str]:
     return shutil.which("npx", path=path)
 
 
+ATTEMPTS = 3
+RETRY_DELAY_SECONDS = 60
+
+
+def _run_with_retry(runner: Runner, command: List[str], stage: Path) -> None:
+    # The skills CLI clones a repo once per skill, so GitHub answers 429 on big installs.
+    for attempt in range(ATTEMPTS):
+        try:
+            runner(command, cwd=stage, check=True)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == ATTEMPTS - 1:
+                raise
+            time.sleep(RETRY_DELAY_SECONDS)
+
+
 def install_skills(
     home: Path,
     npx_path: Optional[str] = None,
@@ -101,11 +118,7 @@ def install_skills(
     with tempfile.TemporaryDirectory(prefix="agent-skills-") as directory:
         stage = Path(directory)
         shutil.copy2(lock_path, stage / "skills-lock.json")
-        runner(
-            [npx, "--yes", "skills", "experimental_install"],
-            cwd=stage,
-            check=True,
-        )
+        _run_with_retry(runner, [npx, "--yes", "skills", "experimental_install"], stage)
 
         staged_skills = stage / ".agents/skills"
         missing = [name for name in names if not (staged_skills / name).is_dir()]

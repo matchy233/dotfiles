@@ -223,6 +223,47 @@ class SkillInstallerTest(unittest.TestCase):
                     home, npx_path="/fake/npx", runner=lambda *a, **k: None
                 )
 
+    def test_rate_limited_install_is_retried(self) -> None:
+        installer = load_installer()
+        attempts: List[int] = []
+
+        def flaky_runner(command: List[str], **kwargs: Any) -> None:
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise installer.subprocess.CalledProcessError(1, command)
+            skill = Path(kwargs["cwd"]) / ".agents/skills/alpha"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("alpha", encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, ["alpha"])
+            with mock.patch.object(installer.time, "sleep") as sleep:
+                installer.install_skills(home, npx_path="/fake/npx", runner=flaky_runner)
+
+            self.assertEqual(len(attempts), 3)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertTrue((home / ".agents/skills/alpha/SKILL.md").is_file())
+
+    def test_install_gives_up_after_three_attempts(self) -> None:
+        installer = load_installer()
+        attempts: List[int] = []
+
+        def failing_runner(command: List[str], **kwargs: Any) -> None:
+            attempts.append(1)
+            raise installer.subprocess.CalledProcessError(1, command)
+
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, ["alpha"])
+            with mock.patch.object(installer.time, "sleep"):
+                with self.assertRaises(installer.subprocess.CalledProcessError):
+                    installer.install_skills(
+                        home, npx_path="/fake/npx", runner=failing_runner
+                    )
+
+        self.assertEqual(len(attempts), 3)
+
     def test_loading_installer_does_not_pollute_chezmoi_source(self) -> None:
         cache = INSTALLER_PATH.parent / "__pycache__"
         shutil.rmtree(cache, ignore_errors=True)

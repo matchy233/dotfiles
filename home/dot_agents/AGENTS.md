@@ -34,6 +34,11 @@
 - On Windows, run commands in PowerShell, not Git Bash: Git Bash expands `$VAR` and rewrites `/mnt/c/...` paths before they reach `wsl`. For a WSL script, write it to a file and run `wsl bash <path>`.
 - A toolchain only one repo needs stays in that repo, not in chezmoi `packages.yaml`: pin it with the language's own file (`.python-version` for uv, `rust-toolchain.toml` for rustup, `.node-version` for nvs, the `toolchain` line in `go.mod`), or `pixi.toml` only when the repo needs conda-forge/bioconda packages. Ask before adding anything every machine installs.
 
+## Skills Hub
+
+- Every skill added to `home/dot_agents/skills-lock.json` is also added to `home/dot_agents/manual-skills.json` (hidden from every agent's menu, run only by an explicit `/name`), unless the user says it should auto-trigger.
+- Never install a skill that duplicates one already in the lock, or one that configures its own plugin.
+
 ## Environment & Boundaries
 
 - Never infer the user's timezone, location or locale from the language they write in. Read it from the machine or ask; if a placeholder is unavoidable, use UTC and say so.
