@@ -399,12 +399,38 @@ function Invoke-Starship-PreCommand {
     $host.ui.Write($prompt)
 }
 
-if ($isInteractiveShell) {
-    Invoke-Expression (&starship init powershell)
-    # After starship: zoxide wraps the prompt function to record directories.
-    if (Get-Command zoxide -ErrorAction SilentlyContinue) {
-        Invoke-Expression (& { (zoxide init powershell | Out-String) })
+# Returns the path of a cached copy of a tool's init script, or nothing when the tool is
+# missing or fails. The cache key is the real binary's size and write time, matched exactly:
+# scoop shims never change, and scoop keeps the release mtime, which can be older than the cache.
+function Get-CachedInit {
+    param([string]$Name, [string[]]$Arguments)
+    $exe = Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $exe) { return }
+    $binary = $exe.Source
+    $shim = [IO.Path]::ChangeExtension($binary, '.shim')
+    if (Test-Path -LiteralPath $shim) {
+        $binary = (Get-Content -LiteralPath $shim -TotalCount 1) -replace '^path\s*=\s*"?([^"]*)"?\s*$', '$1'
     }
+    $item = Get-Item -LiteralPath $binary -ErrorAction SilentlyContinue
+    if (-not $item) { return }
+    $key = "# $($item.FullName):$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
+    $cache = Join-Path $HOME ".cache\powershell\$Name-init.ps1"
+    if ((Get-Content -LiteralPath $cache -TotalCount 1 -ErrorAction SilentlyContinue) -ne $key) {
+        $body = & $exe.Source @Arguments | Out-String
+        if ($LASTEXITCODE -ne 0) { return }
+        $null = New-Item -ItemType Directory -Force (Split-Path $cache)
+        Set-Content -LiteralPath $cache -Value "$key`n$body" -Encoding utf8
+    }
+    $cache
+}
+
+if ($isInteractiveShell) {
+    $init = Get-CachedInit starship init, powershell, --print-full-init
+    if ($init) { . $init }
+    # After starship: zoxide wraps the prompt function to record directories.
+    $init = Get-CachedInit zoxide init, powershell
+    if ($init) { . $init }
+    Remove-Variable init
     # InlinePrediction needs PSReadLine 2.1+; Windows PowerShell ships 2.0.
     if ((Get-Module PSReadLine).Version -ge [version]'2.1') {
         set-psreadlineoption -colors @{ "InlinePrediction" = "#838383" }
