@@ -75,6 +75,8 @@ alias ccusage='pnpm dlx ccusage'
 alias codexusage='pnpm dlx @ccusage/codex@latest'
 
 alias cc='claude'
+# Connectors (Finances, Gmail, Drive) are for Codex desktop, which shares config.toml; keep them out of CLI sessions.
+codex() { command codex -c features.apps=false "$@"; }
 
 alias ccconfig='code ~/.claude'
 alias codexconfig='code ~/.codex'

@@ -407,6 +407,12 @@ if ($isInteractiveShell) {
     }
 }
 
+# Connectors (Finances, Gmail, Drive) are for Codex desktop, which shares config.toml; keep them out of CLI sessions.
+function codex {
+    $exe = Get-Command codex -CommandType Application, ExternalScript | Select-Object -First 1
+    & $exe.Source -c features.apps=false @args
+}
+
 ### Alias
 set-alias -Name touch -Value New-Item
 set-alias -Name rmdup -Value Remove-DupDownloads -Option AllScope
