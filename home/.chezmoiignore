@@ -14,14 +14,11 @@ Documents
 !.config/environment.d
 !.config/environment.d/zz-nvs.conf
 {{- end }}
-!.config/home-manager
-!.config/home-manager/**
 .local/bin/install-packages.py
 .local/bin/install-fonts.py
 .local/bin/paseo.cmd
 .local/share/sounds
 {{- else }}
-.config/home-manager
 .config/systemd
 {{- end }}
 {{- if and (eq .chezmoi.os "linux") (or (eq $role "dev") (eq $role "desktop")) }}

@@ -99,7 +99,7 @@ function cd {
 export PATH="$HOME/.local/bin:$PATH"
 
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
-export PATH="$HOME/.cargo/bin:$PATH"  # rustup from nix has no ~/.cargo/env
+export PATH="$HOME/.cargo/bin:$PATH"
 
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 

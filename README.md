@@ -70,6 +70,22 @@ The Windows bootstrap restores this file from a legacy agents backup when
 available. Otherwise it copies the example and warns when the token is absent
 or still set to `<your-deepseek-api-key>`; it never prints the token.
 
+## Linux Packages
+
+`home/.chezmoidata/packages.yaml` lists the Ubuntu packages and official
+user-level installers for each tier. The server role gets base packages.
+The dev and desktop roles also get dev packages and `build-essential`.
+
+During `chezmoi apply`, an interactive terminal can prompt for sudo to install
+missing apt packages. With no terminal, apply prints the exact
+`sudo apt-get install -y …` command. The user-level installers run only for
+missing tools. `fd` and `bat` use links in `~/.local/bin` to Ubuntu's
+`fdfind` and `batcat`.
+
+Use `sudo apt update` and `sudo apt upgrade` for Ubuntu packages. Update
+user-installed tools through their upstream releases. On WSL, the shell
+uses Windows's `op.exe` for 1Password.
+
 ## Local Shell Overrides
 
 Chezmoi replaces the synchronized shell entrypoints on apply. Put settings
