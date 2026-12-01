@@ -1,11 +1,9 @@
 import importlib.util
-import io
 import json
 import os
 from pathlib import Path
 import shutil
 import sys
-import tarfile
 import tempfile
 from types import ModuleType
 from typing import Any, List, Optional
@@ -63,15 +61,13 @@ class SkillInstallerTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def make_tarball(self, files: dict) -> bytes:
-        buffer = io.BytesIO()
-        with tarfile.open(fileobj=buffer, mode="w:gz") as tarball:
-            for name, text in files.items():
-                data = text.encode("utf-8")
-                info = tarfile.TarInfo(name)
-                info.size = len(data)
-                tarball.addfile(info, io.BytesIO(data))
-        return buffer.getvalue()
+    def make_skill(self, stage: Path, name: str, body: str) -> None:
+        skill = stage / ".agents/skills" / name
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            f'---\nname: "{name}"\ndescription: "d"\n---\n\n{body}\n',
+            encoding="utf-8",
+        )
 
     def test_missing_npx_exits_before_installing(self) -> None:
         installer = load_installer()
@@ -284,28 +280,18 @@ class SkillInstallerTest(unittest.TestCase):
 
     def test_installs_docs_that_skills_link_to(self) -> None:
         installer = load_installer()
-        downloaded: List[str] = []
+        fetched: List[Any] = []
 
         def fake_runner(command: List[str], **kwargs: Any) -> None:
-            skill = Path(kwargs["cwd"]) / ".agents/skills/alpha"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(
-                "---\nname: alpha\ndescription: d\n---\n\n"
-                "Read [the adapter](../../docs/harness/claude-code.md).\n",
-                encoding="utf-8",
+            self.make_skill(
+                Path(kwargs["cwd"]),
+                "alpha",
+                "Read [the adapter](../../docs/harness/claude-code.md).",
             )
 
-        def fake_fetch(url: str, destination: Path) -> None:
-            downloaded.append(url)
-            destination.write_bytes(
-                self.make_tarball(
-                    {
-                        "repository-test-commit/docs/harness/claude-code.md": "adapter",
-                        "repository-test-commit/docs/guide/01-setup.md": "setup",
-                        "repository-test-commit/skills/alpha/SKILL.md": "ignored",
-                    }
-                )
-            )
+        def fake_fetch(source: str, commit: str, path: str) -> bytes:
+            fetched.append((source, commit, path))
+            return b"adapter"
 
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -316,34 +302,25 @@ class SkillInstallerTest(unittest.TestCase):
             )
 
             self.assertEqual(
-                downloaded,
-                ["https://codeload.github.com/owner/repository/tar.gz/test-commit"],
-            )
-            docs = home / ".agents/docs"
-            self.assertEqual(
-                (docs / "harness/claude-code.md").read_text(encoding="utf-8"),
-                "adapter",
+                fetched,
+                [("owner/repository", "test-commit", "docs/harness/claude-code.md")],
             )
             self.assertEqual(
-                (docs / "guide/01-setup.md").read_text(encoding="utf-8"), "setup"
+                (home / ".agents/docs/harness/claude-code.md").read_bytes(),
+                b"adapter",
             )
-            self.assertFalse((docs / "skills").exists())
 
     def test_self_contained_skills_do_not_fetch_docs(self) -> None:
         installer = load_installer()
-        fetched: List[str] = []
+        fetched: List[Any] = []
 
         def fake_runner(command: List[str], **kwargs: Any) -> None:
-            skill = Path(kwargs["cwd"]) / ".agents/skills/alpha"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(
-                "---\nname: alpha\ndescription: d\n---\n\n"
-                "Read [the notes](references/notes.md).\n",
-                encoding="utf-8",
+            self.make_skill(
+                Path(kwargs["cwd"]), "alpha", "Read [notes](references/notes.md)."
             )
 
-        def fake_fetch(url: str, destination: Path) -> None:
-            fetched.append(url)
+        def fake_fetch(source: str, commit: str, path: str) -> bytes:
+            fetched.append(path)
             raise AssertionError("docs must not be fetched")
 
         with tempfile.TemporaryDirectory() as directory:
@@ -357,49 +334,39 @@ class SkillInstallerTest(unittest.TestCase):
         self.assertEqual(fetched, [])
         self.assertFalse((home / ".agents/docs").exists())
 
-    def test_unsafe_docs_archive_path_is_rejected(self) -> None:
+    def test_link_escaping_the_config_dir_is_rejected(self) -> None:
         installer = load_installer()
 
         def fake_runner(command: List[str], **kwargs: Any) -> None:
-            skill = Path(kwargs["cwd"]) / ".agents/skills/alpha"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(
-                "---\nname: alpha\ndescription: d\n---\n\n"
-                "Read [the adapter](../../docs/harness/claude-code.md).\n",
-                encoding="utf-8",
-            )
-
-        def fake_fetch(url: str, destination: Path) -> None:
-            destination.write_bytes(
-                self.make_tarball(
-                    {"repository-test-commit/docs/../../escaped.md": "escaped"}
-                )
+            self.make_skill(
+                Path(kwargs["cwd"]), "alpha", "Read [outside](../../../outside.md)."
             )
 
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             self.write_lock(home, ["alpha"])
 
-            with self.assertRaisesRegex(RuntimeError, "unsafe"):
+            with self.assertRaisesRegex(RuntimeError, "escapes"):
                 installer.install_skills(
-                    home, npx_path="/fake/npx", runner=fake_runner, fetch=fake_fetch
+                    home,
+                    npx_path="/fake/npx",
+                    runner=fake_runner,
+                    fetch=lambda *args: b"",
                 )
 
-        self.assertFalse((home / ".agents/docs").exists())
+        self.assertFalse((home / "outside.md").exists())
 
     def test_failed_docs_install_keeps_existing_skills(self) -> None:
         installer = load_installer()
 
         def fake_runner(command: List[str], **kwargs: Any) -> None:
-            skill = Path(kwargs["cwd"]) / ".agents/skills/alpha"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(
-                "---\nname: alpha\ndescription: d\n---\n\n"
-                "Read [the adapter](../../docs/harness/claude-code.md).\n",
-                encoding="utf-8",
+            self.make_skill(
+                Path(kwargs["cwd"]),
+                "alpha",
+                "Read [the adapter](../../docs/harness/claude-code.md).",
             )
 
-        def fake_fetch(url: str, destination: Path) -> None:
+        def fake_fetch(source: str, commit: str, path: str) -> bytes:
             raise RuntimeError("network down")
 
         with tempfile.TemporaryDirectory() as directory:
