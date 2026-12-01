@@ -198,14 +198,6 @@
       "computedHash": "f3479cfe3a44633cf6973aa33810bd52c72ce0aada00bff9aaaef512c67245c0",
       "installMode": "copy"
     },
-    "poteto-help": {
-      "source": "cursor/plugins",
-      "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
-      "sourceType": "github",
-      "skillPath": "harness/pstack/claude-code/skills/poteto-help/SKILL.md",
-      "computedHash": "d334079ea36dc9d28d1022b7d3076d95a6bad672c09b07f6ca73152a0343a47b",
-      "installMode": "copy"
-    },
     "poteto-mode": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
