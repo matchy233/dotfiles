@@ -3,15 +3,27 @@
 import json
 import os
 from pathlib import Path
+import posixpath
+import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
+import urllib.request
 
 
 Runner = Callable[..., Any]
+Fetcher = Callable[[str, Path], None]
+
+# Skills installed from the same package share its docs/ tree, and their
+# SKILL.md files link into it, for example ../../docs/harness/claude-code.md.
+# Only the skills/ directory is installed by the CLI, so those links break
+# unless the docs tree comes along.
+LINK_TARGET = re.compile(r"\]\((\.[^)\s#]+)")
+INTERNET_TIMEOUT_SECONDS = 300
 
 
 def _load_skill_names(lock_path: Path) -> List[str]:
@@ -78,6 +90,103 @@ def _replace_directory(source: Path, target: Path) -> None:
     _remove_path(backup)
 
 
+def _links_to_docs(skill_dir: Path, upstream_dir: str, root: str) -> bool:
+    for markdown in skill_dir.rglob("*.md"):
+        relative = markdown.relative_to(skill_dir).as_posix()
+        source_dir = posixpath.join(upstream_dir, posixpath.dirname(relative))
+        text = markdown.read_text(encoding="utf-8", errors="replace")
+        for link in LINK_TARGET.findall(text):
+            if not link.startswith("../"):
+                continue
+            target = posixpath.normpath(posixpath.join(source_dir, link))
+            inside = target[len(root) + 1:] if root else target
+            if inside.startswith("docs/"):
+                return True
+    return False
+
+
+def _skill_packages(
+    lock_path: Path, staged: Path, names: List[str]
+) -> List[Tuple[str, str, str]]:
+    """Return (repository, commit, package root) for skills that link to docs."""
+    data: Dict[str, Any] = json.loads(lock_path.read_text(encoding="utf-8"))
+    skills = data.get("skills")
+    if not isinstance(skills, dict):
+        raise RuntimeError(f"invalid skills lock: {lock_path}")
+
+    packages: List[Tuple[str, str, str]] = []
+    for name in names:
+        entry = skills[name]
+        skill_path = entry.get("skillPath") or ""
+        parts = skill_path.split("/")
+        source = entry.get("source") or ""
+        commit = entry.get("commit") or ""
+        if "skills" not in parts or "/" not in source or not commit:
+            continue
+        root = "/".join(parts[:parts.index("skills")])
+        if not _links_to_docs(staged / name, posixpath.dirname(skill_path), root):
+            continue
+        package = (source, commit, root)
+        if package not in packages:
+            packages.append(package)
+    return packages
+
+
+def _archive_relative_path(name: str, prefix: str) -> Optional[str]:
+    # codeload tarballs nest everything under <repository>-<commit>/.
+    parts = name.split("/")
+    if len(parts) < 2:
+        return None
+    rest = "/".join(parts[1:])
+    if not rest.startswith(prefix):
+        return None
+    relative = posixpath.normpath(rest[len(prefix):])
+    if relative in {"", "."} or relative.startswith("../") or relative.startswith("/"):
+        raise RuntimeError(f"unsafe docs path in {name!r}")
+    return relative
+
+
+def _download(url: str, destination: Path) -> None:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "chezmoi-agent-skills"}
+    )
+    with urllib.request.urlopen(request, timeout=INTERNET_TIMEOUT_SECONDS) as response:
+        with open(destination, "wb") as archive:
+            shutil.copyfileobj(response, archive)
+
+
+def _stage_docs(
+    packages: List[Tuple[str, str, str]],
+    staging: Path,
+    workdir: Path,
+    fetch: Fetcher,
+) -> None:
+    owners: Dict[str, str] = {}
+    for source, commit, root in packages:
+        archive = workdir / f"{source.replace('/', '-')}-{commit}.tar.gz"
+        fetch(f"https://codeload.github.com/{source}/tar.gz/{commit}", archive)
+        prefix = f"{root}/docs/" if root else "docs/"
+        owner = f"{source}@{commit}"
+        with tarfile.open(archive, "r:gz") as tarball:
+            for member in tarball:
+                if not member.isfile():
+                    continue
+                relative = _archive_relative_path(member.name, prefix)
+                if relative is None:
+                    continue
+                if owners.get(relative, owner) != owner:
+                    raise RuntimeError(
+                        f"docs conflict at {relative}: {owners[relative]} and {owner}"
+                    )
+                owners[relative] = owner
+                content = tarball.extractfile(member)
+                if content is None:
+                    continue
+                target = staging / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content.read())
+
+
 def _find_npx() -> Optional[str]:
     path = os.environ.get("PATH", "")
     if sys.platform != "win32":
@@ -106,6 +215,7 @@ def install_skills(
     home: Path,
     npx_path: Optional[str] = None,
     runner: Runner = subprocess.run,
+    fetch: Fetcher = _download,
 ) -> None:
     lock_path = home / ".agents/skills-lock.json"
     names = _load_skill_names(lock_path)
@@ -129,10 +239,17 @@ def install_skills(
         for name in manual:
             _hide_from_model(staged_skills / name)
 
+        staged_docs = stage / ".agents/docs"
+        _stage_docs(
+            _skill_packages(lock_path, staged_skills, names), staged_docs, stage, fetch
+        )
+
         destination = home / ".agents/skills"
         destination.mkdir(parents=True, exist_ok=True)
         for name in names:
             _replace_directory(staged_skills / name, destination / name)
+        if staged_docs.is_dir():
+            _replace_directory(staged_docs, home / ".agents/docs")
 
 
 if __name__ == "__main__":

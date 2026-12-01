@@ -375,6 +375,12 @@ The script stages the install in a temporary directory, validates that every
 declared skill exists, and then replaces only declared skill directories under
 `~/.agents/skills`. Undeclared local skills are left in place.
 
+Skills that link into their package's `docs/` tree, such as the pstack skills
+from `harness/pstack/claude-code/`, get that tree installed to `~/.agents/docs`
+at the commit pinned in the lock. `~/.claude`, `~/.claude.tesla`, and
+`~/.gemini/config` link `docs` to it, so a relative link such as
+`../../docs/harness/claude-code.md` resolves from every config directory.
+
 To add a third-party skill, update a temporary copy with the CLI and move the
 generated project lock back into the source. This keeps the CLI-generated
 `computedHash` instead of writing it manually. For example:
