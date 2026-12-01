@@ -16,7 +16,7 @@
 - The message states what changed and why, with the background a future reader cannot recover from the diff.
 - Never add `Co-Authored-By` or other AI attribution lines.
 - Keep history linear: rebase or fast-forward; never create merge commits.
-- Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval.
+- Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval. The same goes for issues, comments, discussions and releases. A correction, or an answer about a different item, is not approval to post; when the user answers a numbered list, each answer approves only its own item.
 - Match `git log`'s existing style. No history yet? Use **Conventional Commits**:
     ```
     feat: add user authentication module

@@ -1,0 +1,19 @@
+# Public GitHub posts managed by chezmoi. Anything these create is public at once
+# (a draft PR included), so each one waits for the user's explicit yes.
+prefix_rule(
+    pattern=["gh", ["pr", "issue"], ["create", "comment", "edit", "review"]],
+    decision="prompt",
+    justification="Posts public text on GitHub. Show the title and body and wait for an explicit yes.",
+    match=["gh pr create --draft", "gh issue comment 12 --body x"],
+    not_match=["gh pr view 12", "gh issue list"],
+)
+prefix_rule(
+    pattern=["gh", "release", "create"],
+    decision="prompt",
+    justification="Publishes a release.",
+)
+prefix_rule(
+    pattern=["gh", "api", "graphql"],
+    decision="prompt",
+    justification="GraphQL calls can post discussions and comments.",
+)
