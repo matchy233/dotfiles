@@ -143,10 +143,10 @@
         "notes": "Fallback for easy tasks when Pi is unavailable or out of quota."
       },
       {
-        "id": "t3-gemini-argon-prose",
-        "name": "Argon · Prose",
+        "id": "t3-gemini-neon-prose",
+        "name": "Neon · Prose",
         "provider": "antigravity",
-        "model": "gemini-4-argon",
+        "model": "gemini-4-neon",
         "modeId": "auto",
         "thinkingOptionId": "high",
         "notes": "Use for writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also the /crew plan critic and final reviewer."
