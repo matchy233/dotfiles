@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -86,7 +87,7 @@ class SyncHostsTest(unittest.TestCase):
             mock.patch.object(self.script.sys, "platform", platform),
             contextlib.redirect_stdout(output),
         ):
-            code = self.script.main()
+            code = self.script.main([])
         return code, output.getvalue()
 
     def command_for(self, destination: str) -> list[str]:
@@ -195,6 +196,33 @@ class SyncHostsTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn(expected, output)
                 self.assertIn("desk: ok", output)
+
+    def test_help_and_unknown_arguments_never_touch_a_device(self) -> None:
+        for argument, expected_code, expected_text in (
+            ("--help", 0, "apply it on every managed device"),
+            ("-h", 0, "apply it on every managed device"),
+            ("--dry-run", 2, "unrecognized arguments"),
+            ("desk", 2, "unrecognized arguments"),
+        ):
+            with self.subTest(argument):
+                code, output = self.run_command_line(argument)
+
+                self.assertEqual(code, expected_code)
+                self.assertIn(expected_text, output)
+                self.assertEqual(self.commands, [])
+
+    def run_command_line(self, *arguments: str) -> tuple[object, str]:
+        """Run the file as a script, with every external command replaced."""
+        output = io.StringIO()
+        with (
+            mock.patch.object(subprocess, "run", self.fake_run),
+            mock.patch.object(sys, "argv", [str(SCRIPT), *arguments]),
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(output),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        return stopped.exception.code, output.getvalue()
 
     def test_nothing_is_synced_when_the_host_list_cannot_be_read(self) -> None:
         self.decrypt_code = 1

@@ -7,6 +7,7 @@ Other devices get CHEZMOI_SYNC_REMOTE=1, which lets their scripts stop a running
 Paseo to update it; the device running this never gets it.
 """
 
+import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -118,7 +119,10 @@ def sync(host: Host) -> tuple[str, str]:
     return name, f"{reason}: {(done.stdout + done.stderr).strip()[-300:]}"
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args(argv)
     listed = subprocess.run(
         ["chezmoi", "decrypt", str(HOSTS_FILE)], capture_output=True, text=True
     )
@@ -137,4 +141,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
