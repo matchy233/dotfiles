@@ -11,5 +11,9 @@ umask = 0o022
     identity = "~/age-key.txt"
     recipient = "age192vgp83xfaq9747jsjyndd758qchfyy7f8h4vjn73nqhj36tt5pssavthr"
 
+[cd]
+    command = "pwsh"
+    args = ["-NoLogo"]
+
 [data]
     role = {{ $role | quote }}
