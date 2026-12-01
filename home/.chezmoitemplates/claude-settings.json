@@ -67,6 +67,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ~/.agents/hooks/reply-language.py claude",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
