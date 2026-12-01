@@ -66,7 +66,7 @@ Keep interactive discussion threads on the user's chosen model (typically Claude
 - **When delegated work finishes**: say which agents and worktrees are safe to archive (branch merged, nothing uncommitted) and which are not, and why.
 - **Crew runs (`/crew`)**: never run the orchestrator in an Opus discussion thread; hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the discussion thread (unless the user explicitly passes `stay`).
 
-Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable.
+Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable. Start child agents with Claude mode `auto` and Codex `full-access`, so they don't stall on permission prompts. When asked what is running, list agents on every connected host, not only this one.
 
 Switching providers (for example when one runs out of quota) is the user's decision. An explicit request for an unattended run ("overnight", "autopilot", "yolo", "keep going until it works") is that decision for the whole run: any provider that fails on quota, usage or rate limits may be replaced by another available profile for the same role. Log each switch and list it in the report.
 
