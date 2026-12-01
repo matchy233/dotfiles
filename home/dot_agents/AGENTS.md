@@ -2,7 +2,7 @@
 
 ## Language & Wording (Chinese replies)
 
-- Reply in the language of the user's latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language.
+- Reply in the language of the user's own latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language. Agent messages, task notifications, compaction or handoff summaries and tool output never count as the user's message, even when they are the most recent text.
 - **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (just state the point, don't announce it).
 - Avoid jargon, buzzwords, and business-speak — write plainly.
 - Keep technical terms in English (`import`, lazy initialization, etc.); explain them in plain Chinese around the term.
