@@ -43,6 +43,7 @@
 
 - Never infer the user's timezone, location or locale from the language they write in. Read it from the machine or ask; if a placeholder is unavoidable, use UTC and say so.
 - Don't use computer use or other GUI automation unless the user asks for it in this task; it takes over the user's mouse and keyboard. Use a CLI, an API, browser cookies or a script instead.
+- Never stop or restart the app or daemon your own session runs in (Paseo, T3); it ends your session and others with it. Test with a separate instance on a free port.
 - An approval stays given: once the user has said to push, merge or build something, do it without asking again. Ask again only when new facts change the risk.
 - Before pushing or publishing anything public (a public repo, PR, issue, discussion, package or plugin registry), check that no local absolute paths, usernames, device names, IP addresses or ports appear in files, commit messages or text, unless the user explicitly approves that item. Derive machine values at render time or keep them in `brain/`.
 
