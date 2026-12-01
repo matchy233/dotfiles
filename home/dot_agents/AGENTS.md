@@ -7,6 +7,7 @@
 - Avoid jargon, buzzwords, and business-speak — write plainly.
 - Keep technical terms in English (`import`, lazy initialization, etc.); explain them in plain Chinese around the term.
 - Skip forced analogies/metaphors when a direct explanation works better.
+- Name agents and workspaces by title and branch, never by ID alone, and include a link when one exists. For review, list absolute file paths the user can open in Explorer instead of pasting file contents.
 
 
 ## Git Workflow
