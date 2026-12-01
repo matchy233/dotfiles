@@ -162,7 +162,7 @@ def codex(event: dict) -> dict | None:
 
 
 def agy(event: dict) -> dict | None:
-    if event.get("continuationActive"):
+    if event.get("continuationActive") or event.get("terminationReason", "NO_TOOL_CALL") != "NO_TOOL_CALL":
         return None
     turns = agy_turns(read_jsonl(event.get("transcriptPath")))
     if decide(turns, None):
