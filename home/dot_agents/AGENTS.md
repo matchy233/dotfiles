@@ -68,6 +68,7 @@ Switching providers (for example when one runs out of quota) is the user's decis
 ## Writing Code (ub-mode)
 
 - Before writing or changing code, load the `ub-mode` skill and follow it: First Make it Work, Then Make it Right, Practice. This applies to code in any repo, not only when the user types `/ub-mode`. Config files, docs and one-off shell commands are exempt.
+- Before reading or changing `.ts` or `.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` and follow it. Like `ub-mode`, this applies in any repo, not only when the user types `/typescript-best-practices`. Read the file rather than calling it through the Skill tool: that skill is manual-only, so the Skill tool refuses it.
 - Run `crapper`, `dryer` and `mutator` on the changed code when the repo has tests and its language is supported (Clojure, Java, Go, TypeScript, Rust, Python). If you skip a tool, say which and why in the final report.
 - When told to follow or copy a reference implementation, cover everything the reference supports. List any part you leave out instead of skipping it silently.
 - Where ub-mode conflicts with this file, this file wins:
