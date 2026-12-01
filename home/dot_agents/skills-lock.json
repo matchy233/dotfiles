@@ -166,6 +166,14 @@
       "computedHash": "2cf5134c32cd8dd4d76f4c69bc0fc2036254cd77f6de1b6ec440ce8653fdd6be",
       "installMode": "copy"
     },
+    "logo-design": {
+      "source": "kaankiziltug/logo-design-skill",
+      "commit": "e9eaddc07895575253d6663320354a708f53e955",
+      "sourceType": "github",
+      "skillPath": "skills/logo-design/SKILL.md",
+      "computedHash": "1e43981509936ee4ba378f9cff590f5e547a6ed3d8b9a65ece6a43473b671ed1",
+      "installMode": "copy"
+    },
     "maintain-formal-verification-skill": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
