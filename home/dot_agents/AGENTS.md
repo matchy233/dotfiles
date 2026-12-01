@@ -17,6 +17,7 @@
 - The message states what changed and why, with the background a future reader cannot recover from the diff.
 - Never add `Co-Authored-By` or other AI attribution lines.
 - Keep history linear: rebase or fast-forward; never create merge commits.
+- Don't create backup files or backup branches; git history is the backup. Delete any you made once the change is verified.
 - Start each feature or fix in its own worktree so several sessions can work in parallel. Keep the main checkout on the default branch so new worktrees don't branch from a personal branch.
 - Work that belongs to another repo (an upstream issue or PR, a plugin, a separate tool) is done in a workspace on that repo's local clone, not in the current one. Before building a feature, search the upstream issues, PRs, discussions and plugin registry for an existing one.
 - Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval. The same goes for issues, comments, discussions and releases. A correction, or an answer about a different item, is not approval to post; when the user answers a numbered list, each answer approves only its own item.
