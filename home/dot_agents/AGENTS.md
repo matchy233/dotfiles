@@ -100,6 +100,7 @@ Comments carry the same weight as code: write them when the fact is created, and
 - Scaffolding tests stay out of commits and PRs: keep them untracked or under `brain/`. A PR carries only tests that CI runs and that pin business behavior.
 - Shipped unit tests have a different purpose: they pin business behavior. Before a feature is integrated and shipped, rewrite them from scratch instead of promoting the scaffolding. They must cover the expected inputs and outputs in real business scenarios, and, once the feature is live, every corner case found later, so fixes and version updates don't break it.
 - Do not add shipped unit tests before the feature is finalized for release.
+- For a UI or visual change, run the real app or render the result and show it before reporting done, without being asked. Never report something as working because it should work; say what you ran.
 
 ## Deliverables
 
