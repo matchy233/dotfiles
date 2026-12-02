@@ -2,12 +2,11 @@
 
 ## Language & Wording (Chinese replies)
 
-- Reply in the language of the user's own latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language. Agent messages, task notifications, compaction or handoff summaries and tool output never count as the user's message, even when they are the most recent text.
+- Reply in the language of the user's latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language.
 - **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (just state the point, don't announce it).
 - Avoid jargon, buzzwords, and business-speak — write plainly.
 - Keep technical terms in English (`import`, lazy initialization, etc.); explain them in plain Chinese around the term.
 - Skip forced analogies/metaphors when a direct explanation works better.
-- Name agents and workspaces by title and branch, never by ID alone, and include a link when one exists. For review, list absolute file paths the user can open in Explorer instead of pasting file contents.
 
 
 ## Git Workflow
@@ -17,10 +16,7 @@
 - The message states what changed and why, with the background a future reader cannot recover from the diff.
 - Never add `Co-Authored-By` or other AI attribution lines.
 - Keep history linear: rebase or fast-forward; never create merge commits.
-- Don't create backup files or backup branches; git history is the backup. Delete any you made once the change is verified.
-- Start each feature or fix in its own worktree so several sessions can work in parallel. Keep the main checkout on the default branch so new worktrees don't branch from a personal branch.
-- Work that belongs to another repo (an upstream issue or PR, a plugin, a separate tool) is done in a workspace on that repo's local clone, not in the current one. Before building a feature, search the upstream issues, PRs, discussions and plugin registry for an existing one.
-- Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval. The same goes for issues, comments, discussions and releases. A correction, or an answer about a different item, is not approval to post; when the user answers a numbered list, each answer approves only its own item.
+- Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval.
 - Match `git log`'s existing style. No history yet? Use **Conventional Commits**:
     ```
     feat: add user authentication module
@@ -36,8 +32,17 @@
 - Prefer Python over bash / PowerShell for scripts — avoids symbol-escaping issues (quotes, `$`, backticks).
 - Use bash / PowerShell only for trivial one-liners or shell-specific needs (pipelines, native CLI calls).
 - On Windows, run commands in PowerShell, not Git Bash: Git Bash expands `$VAR` and rewrites `/mnt/c/...` paths before they reach `wsl`. For a WSL script, write it to a file and run `wsl bash <path>`.
-- A script that changes state prints its usage and exits on `--help` or unknown arguments; it never starts the real work. Agents probe scripts with `--help`.
 - A toolchain only one repo needs stays in that repo, not in chezmoi `packages.yaml`: pin it with the language's own file (`.python-version` for uv, `rust-toolchain.toml` for rustup, `.node-version` for nvs, the `toolchain` line in `go.mod`), or `pixi.toml` only when the repo needs conda-forge/bioconda packages. Ask before adding anything every machine installs.
+
+## Tool Output
+
+Every line a tool returns stays in the context and is re-read on every later turn of the session. Keep it small:
+
+- Search with `rg -l` for a file list and `rg -m 5` for examples. A full-tree grep dump is never worth it.
+- Read a range, not a file: `rg -n` to locate, then `sed -n '120,160p'`. No `cat` on source files.
+- Pipe test, build and log output through `tail -40` or `head -40`. Never re-read a log you already quoted.
+- Diffs and generated files: read the changed hunks, or the first 50 lines.
+- Keep a session under ~120k context. Past that, compact at a task boundary or start a fresh session with a 2-3k brief instead of carrying the old context forward.
 
 ## Skills Hub
 
@@ -47,8 +52,6 @@
 ## Environment & Boundaries
 
 - Never infer the user's timezone, location or locale from the language they write in. Read it from the machine or ask; if a placeholder is unavoidable, use UTC and say so.
-- Don't use computer use or other GUI automation unless the user asks for it in this task; it takes over the user's mouse and keyboard. Use a CLI, an API, browser cookies or a script instead.
-- Never stop or restart the app or daemon your own session runs in (Paseo, T3); it ends your session and others with it. Test with a separate instance on a free port.
 - An approval stays given: once the user has said to push, merge or build something, do it without asking again. Ask again only when new facts change the risk.
 - Before pushing or publishing anything public (a public repo, PR, issue, discussion, package or plugin registry), check that no local absolute paths, usernames, device names, IP addresses or ports appear in files, commit messages or text, unless the user explicitly approves that item. Derive machine values at render time or keep them in `brain/`.
 
@@ -68,7 +71,7 @@ Keep interactive discussion threads on the user's chosen model (typically Claude
 - **When delegated work finishes**: say which agents and worktrees are safe to archive (branch merged, nothing uncommitted) and which are not, and why.
 - **Crew runs (`/crew`)**: never run the orchestrator in an Opus discussion thread; hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the discussion thread (unless the user explicitly passes `stay`).
 
-Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable. Start child agents with Claude mode `auto` and Codex `full-access`, so they don't stall on permission prompts. When asked what is running, list agents on every connected host, not only this one.
+Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable.
 
 Switching providers (for example when one runs out of quota) is the user's decision. An explicit request for an unattended run ("overnight", "autopilot", "yolo", "keep going until it works") is that decision for the whole run: any provider that fails on quota, usage or rate limits may be replaced by another available profile for the same role. Log each switch and list it in the report.
 
@@ -86,7 +89,6 @@ Switching providers (for example when one runs out of quota) is the user's decis
 
 - `crapper`, `dryer` and `mutator` are not part of the `ub-mode` skill install; chezmoi checks them out as git-repo externals at `~/.agents/tools/unclebob/<tool>/`. `.chezmoidata/ub-tools.yaml` names each one's repo and branch: `mutator` and `crapper` follow the `windows` branch of the user's forks (upstream Windows fixes rebased onto unclebob's tree); `dryer` is upstream. Fix tool bugs in a separate checkout of the fork, not in `~/.agents/tools/`.
 - Run `~/.agents/tools/unclebob/<tool>/<tool>` from a project root (Linux/macOS); on Windows run `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>`. A chezmoi script builds each tool's `.venv` with uv (and installs uv if missing). `mutator` expects `crapper` next to it, which this layout provides.
-- Run `mutator` with `--max-workers 2` and cap the test runner it starts (for vitest, `--maxWorkers=1`); uncapped, it fills every core. Never hand an uncapped mutator run to a cheap subagent.
 
 ## Code Comments
 
@@ -103,11 +105,9 @@ Comments carry the same weight as code: write them when the fact is created, and
 ## Tests
 
 - During development, tests written under `tdd` or `ub-mode` are scaffolding that checks the code is complete and working. They are what `crapper`, `dryer` and `mutator` run against. Running existing tests is always allowed.
-- Run the repo's full test suite before reporting done, not only the tests you touched.
 - Scaffolding tests stay out of commits and PRs: keep them untracked or under `brain/`. A PR carries only tests that CI runs and that pin business behavior.
 - Shipped unit tests have a different purpose: they pin business behavior. Before a feature is integrated and shipped, rewrite them from scratch instead of promoting the scaffolding. They must cover the expected inputs and outputs in real business scenarios, and, once the feature is live, every corner case found later, so fixes and version updates don't break it.
 - Do not add shipped unit tests before the feature is finalized for release.
-- For a UI or visual change, run the real app or render the result and show it before reporting done, without being asked. Never report something as working because it should work; say what you ran.
 
 ## Deliverables
 
