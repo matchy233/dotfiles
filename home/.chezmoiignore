@@ -21,6 +21,9 @@ Documents
 .local/bin/paseo.cmd
 .paseo/plugin-settings
 .local/share/sounds
+{{- if ne .chezmoi.os "darwin" }}
+.local/share/cursors
+{{- end }}
 {{- else }}
 .config/systemd
 .config/tmux
