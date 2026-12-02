@@ -76,7 +76,7 @@ def texts(content) -> Iterator[str]:
         yield content
         return
     for part in content or []:
-        if isinstance(part, dict) and part.get("type") in ("text", "input_text", "output_text"):
+        if part.get("type") in ("text", "input_text", "output_text"):
             yield part.get("text", "")
 
 
@@ -106,7 +106,6 @@ def claude_turns(entries: list[dict]) -> tuple[list[str], str]:
                 reply = text
         elif entry.get("type") == "user" and not (
             entry.get("isMeta") or entry.get("isCompactSummary") or entry.get("toolUseResult") is not None
-            or entry.get("isSidechain")
         ):
             users.append("\n".join(texts(message.get("content"))))
     return users, reply
@@ -121,8 +120,6 @@ def codex_turns(entries: list[dict]) -> tuple[list[str], str]:
         item = payload.get("item") or {}
         if payload.get("type") == "item_completed" and item.get("type") == "UserMessage":
             users.append("\n".join(texts(item.get("content"))))
-        elif payload.get("type") == "user_message":
-            users.append(payload.get("message") or "")
     return users, ""
 
 
@@ -133,7 +130,7 @@ def agy_turns(entries: list[dict]) -> tuple[list[str], str]:
     users, reply = [], ""
     for entry in entries:
         content = entry.get("content") or ""
-        if entry.get("type") == "USER_INPUT" and entry.get("source") == "USER_EXPLICIT":
+        if entry.get("type") == "USER_INPUT":
             users.append(" ".join(USER_REQUEST.findall(content)) or content)
         elif entry.get("type") == "PLANNER_RESPONSE" and content.strip():
             reply = content
