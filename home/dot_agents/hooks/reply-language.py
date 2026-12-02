@@ -16,7 +16,10 @@ from pathlib import Path
 import re
 import sys
 
-REASON = "用户最近的消息是中文，用中文重写这条回复（技术名词可以保留英文）。"
+REASON = (
+    "用户最近的消息是中文，用中文重写这条回复（技术名词可以保留英文）。"
+    "如果用户要的成品本身就是英文（英文的 PR、邮件、文档等），成品保持英文，只把说明部分改成中文。"
+)
 
 MACHINE_BLOCK = re.compile(
     r"<(system-reminder|paseo-system|task-notification|chat-history-summary|"
