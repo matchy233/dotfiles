@@ -78,6 +78,7 @@ class TargetLayoutTest(unittest.TestCase):
                 ".claude.tesla/settings.json": ".agents/claude/settings.json",
                 ".claude.tesla/keybindings.json": ".agents/claude/keybindings.json",
                 ".gemini/AGENTS.md": ".agents/AGENTS.md",
+                ".pi/agent/AGENTS.md": ".agents/AGENTS.md",
             }
             for link_name, target_name in links.items():
                 link = home / link_name
