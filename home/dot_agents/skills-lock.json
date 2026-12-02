@@ -97,10 +97,10 @@
     },
     "crew": {
       "source": "matchy233/skills",
-      "commit": "8a34e90ffd308bee71c0df8c11696bbb55eaf8b1",
+      "commit": "5db9bdc61c810feb966acc04f0486c1f4c955486",
       "sourceType": "github",
       "skillPath": "skills/crew/SKILL.md",
-      "computedHash": "007a205dc24c16950ee118454c470dbfa834369344d78e834d32621557a3510a",
+      "computedHash": "2a83bbda71927f8fe7178ed965a959a59a8903384b80454c8550e3756af3cf0f",
       "installMode": "copy"
     },
     "figure-it-out": {
