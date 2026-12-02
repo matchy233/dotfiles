@@ -190,7 +190,7 @@ def main(argv: list[str]) -> int:
     except Exception:
         return 0
     if output is not None:
-        sys.stdout.write(json.dumps(output, ensure_ascii=False))
+        sys.stdout.write(json.dumps(output))
     return 0
 
 
