@@ -54,6 +54,9 @@ source "${ZINIT_HOME}/zinit.zsh"
 
 typeset -gA HSMW_HIGHLIGHT_STYLES
 HSMW_HIGHLIGHT_STYLES[path]="fg=#3a96dd"
+# Ctrl+R highlight bar: standout (reverse video) adapts to light/dark terminal themes
+# (plugin default bg=17 dark blue is unreadable on light backgrounds)
+zstyle ':history-search-multi-word' highlight-color "standout"
 zinit ice wait lucid
 zinit light zdharma-continuum/history-search-multi-word
 
