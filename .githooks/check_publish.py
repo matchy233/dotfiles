@@ -151,6 +151,7 @@ def findings(commit: str, wanted: list[re.Pattern[str]]) -> list[str]:
 GITLEAKS = "gitleaks"
 # gitleaks exits 1 on its own errors too, so leaks get a code of their own.
 LEAKS_FOUND = 42
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 GITLEAKS_ERROR = re.compile(r"^\S+ (ERR|FTL) ", re.MULTILINE)
 
 
@@ -176,7 +177,7 @@ def secret_findings(commits: list[str]) -> list[str]:
     if done.returncode == LEAKS_FOUND:
         return [line for line in done.stdout.splitlines() if line.strip()]
     # When git fails, gitleaks logs ERR, scans nothing and still exits 0.
-    if done.returncode or GITLEAKS_ERROR.search(done.stderr):
+    if done.returncode or GITLEAKS_ERROR.search(ANSI.sub("", done.stderr)):
         raise subprocess.CalledProcessError(
             done.returncode, done.args, done.stdout, done.stderr
         )
