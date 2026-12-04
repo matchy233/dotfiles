@@ -36,6 +36,9 @@ class DarwinPackagesTest(unittest.TestCase):
             if command[:3] == ["/opt/zerobrew/prefix/bin/zb", "install", "unusual-formula"]:
                 self.assertFalse(kwargs.get("check", True))
                 return subprocess.CompletedProcess(command, 1, stdout="", stderr="unsupported")
+            if command[:3] == ["/opt/zerobrew/prefix/bin/zb", "install", "unusual-cask"]:
+                self.assertFalse(kwargs.get("check", True))
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="unsupported")
             if command[:3] == ["/opt/homebrew/bin/brew", "list", "--formula"]:
                 self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
                 return subprocess.CompletedProcess(command, 0, stdout="git\n", stderr="")
@@ -51,6 +54,7 @@ class DarwinPackagesTest(unittest.TestCase):
             {"name": "mise", "brew": "mise"},
             {"name": "unusual", "brew": "unusual-formula"},
             {"name": "1password-cli", "cask": "1password-cli"},
+            {"name": "unusual-cask", "cask": "unusual-cask"},
             {"name": "already-cask", "cask": "already-cask"},
             {"name": "rustup", "installer": "rustup"},
         ]
@@ -68,9 +72,11 @@ class DarwinPackagesTest(unittest.TestCase):
         self.assertIn(["/opt/zerobrew/prefix/bin/zb", "install", "mise"], commands)
         self.assertNotIn(["/opt/zerobrew/prefix/bin/zb", "install", "starship"], commands)
         self.assertIn(["/opt/homebrew/bin/brew", "install", "unusual-formula"], commands)
-        self.assertIn(["/opt/homebrew/bin/brew", "install", "--cask", "1password-cli"], commands)
+        self.assertIn(["/opt/zerobrew/prefix/bin/zb", "install", "1password-cli"], commands)
+        self.assertIn(["/opt/homebrew/bin/brew", "install", "--cask", "unusual-cask"], commands)
+        self.assertNotIn(["/opt/homebrew/bin/brew", "install", "--cask", "already-cask"], commands)
 
-    def test_zerobrew_only_prints_pending_casks_without_failing(self) -> None:
+    def test_zerobrew_only_installs_casks_without_printing_brew_prompt(self) -> None:
         module = load_script(TEMPLATE)
         commands = []
 
@@ -95,7 +101,8 @@ class DarwinPackagesTest(unittest.TestCase):
                 module.install_darwin_packages(Path(directory), "base", packages)
 
         self.assertIn(["/opt/zerobrew/prefix/bin/zb", "install", "mise"], commands)
-        self.assertIn("brew install --cask 1password-cli", stdout.getvalue())
+        self.assertIn(["/opt/zerobrew/prefix/bin/zb", "install", "1password-cli"], commands)
+        self.assertNotIn("brew install --cask", stdout.getvalue())
 
     def test_missing_managers_prints_install_hint_and_runs_standalone_installer(self) -> None:
         module = load_script(TEMPLATE)
@@ -181,9 +188,22 @@ class DarwinPackagesTest(unittest.TestCase):
             with mock.patch.object(module.shutil, "which", side_effect=fake_which), \
                  mock.patch.object(module.subprocess, "run", side_effect=fake_run), \
                  contextlib.redirect_stderr(stderr):
-                module.install_darwin_packages(Path(directory), "base", [{"name": "x", "brew": "weird-pkg"}])
+                module.install_darwin_packages(
+                    Path(directory),
+                    "base",
+                    [
+                        {"name": "x", "brew": "weird-pkg"},
+                        {"name": "y", "cask": "weird-cask"},
+                    ],
+                )
 
-        self.assertIn("weird-pkg", stderr.getvalue())
+        self.assertIn("formulas manually: weird-pkg", stderr.getvalue())
+        self.assertIn("casks manually: weird-cask", stderr.getvalue())
+
+    def test_zshrc_aliases_app_store_tailscale_and_zerobrew_on_darwin(self) -> None:
+        zshrc = (ROOT / "home/dot_zshrc").read_text(encoding="utf-8")
+        self.assertIn("alias brew='zb'", zshrc)
+        self.assertIn("alias tailscale='/Applications/Tailscale.app/Contents/MacOS/Tailscale'", zshrc)
 
 
 if __name__ == "__main__":

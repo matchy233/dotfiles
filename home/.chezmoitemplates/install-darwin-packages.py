@@ -62,31 +62,30 @@ def _zb_install_missing(zb: str, missing: list[str]) -> list[str]:
     return fallback
 
 
-def _missing_formulas(formulas: list[str], zb: str | None, brew: str | None) -> list[str]:
+def _missing_packages(
+    packages: list[str], zb: str | None, brew: str | None, brew_flag: str
+) -> list[str]:
     installed_zb = _installed_packages([zb, "list"]) if zb else set()
-    installed_brew = _installed_packages([brew, "list", "--formula"]) if brew else set()
-    return [pkg for pkg in formulas if pkg not in installed_zb and pkg not in installed_brew]
+    installed_brew = _installed_packages([brew, "list", brew_flag]) if brew else set()
+    return [pkg for pkg in packages if pkg not in installed_zb and pkg not in installed_brew]
 
 
-def _install_formulas(formulas: list[str], zb: str | None, brew: str | None) -> None:
-    missing = _missing_formulas(formulas, zb, brew)
+def _install_packages(
+    packages: list[str], zb: str | None, brew: str | None, *, cask: bool = False
+) -> None:
+    brew_flag = "--cask" if cask else "--formula"
+    missing = _missing_packages(packages, zb, brew, brew_flag)
     if not missing:
         return
     fallback = _zb_install_missing(zb, missing) if zb else missing
-    if fallback and brew:
-        subprocess.run([brew, "install", *fallback], check=True)
-    elif fallback:
-        print(f"Install remaining formulas manually: {shlex.join(fallback)}", file=sys.stderr)
-
-
-def _install_casks(casks: list[str], brew: str | None) -> None:
-    if not brew:
-        print(f"brew install --cask {shlex.join(casks)}", flush=True)
+    if not fallback:
         return
-    installed = _installed_packages([brew, "list", "--cask"])
-    missing = [cask for cask in casks if cask not in installed]
-    if missing:
-        subprocess.run([brew, "install", "--cask", *missing], check=True)
+    if brew:
+        brew_args = ["install", "--cask"] if cask else ["install"]
+        subprocess.run([brew, *brew_args, *fallback], check=True)
+        return
+    kind = "casks" if cask else "formulas"
+    print(f"Install remaining {kind} manually: {shlex.join(fallback)}", file=sys.stderr)
 
 
 def _run_unix_installer(tool: str, home: Path) -> None:
@@ -121,7 +120,7 @@ def install_darwin_packages(home: Path, role: str, packages: list[dict]) -> None
         formulas = [e["brew"] for e in packages if e.get("brew")]
         casks = [e["cask"] for e in packages if e.get("cask")]
         if formulas:
-            _install_formulas(formulas, zb, brew)
+            _install_packages(formulas, zb, brew)
         if casks:
-            _install_casks(casks, brew)
+            _install_packages(casks, zb, brew, cask=True)
     _install_standalone_tools(home, packages)
