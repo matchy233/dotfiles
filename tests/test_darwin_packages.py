@@ -229,6 +229,8 @@ class DarwinPackagesTest(unittest.TestCase):
             "home/.chezmoiscripts/run_after_windows-appearance.py.tmpl",
             "home/.chezmoiscripts/run_after_windows-cursors.py",
             "home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl",
+            "home/dot_agents/hooks/reply-language.py",
+            "home/dot_claude/hooks/fxtwitter-webfetch.py",
         ):
             text = (ROOT / rel).read_text(encoding="utf-8")
             self.assertIn("from __future__ import annotations", text, rel)
