@@ -1,0 +1,37 @@
+{{- $mode := dig "windowsTheme" "light" . -}}
+# Generated from .chezmoidata/themes.yaml (active mode: {{ $mode }}).
+command_timeout = 3000
+palette = "{{ $mode }}"
+{{- range $name, $theme := .themes }}
+
+[palettes.{{ $name }}]
+{{- range $role, $color := $theme.palette }}
+{{ $role }} = "{{ $color }}"
+{{- end }}
+{{- end }}
+
+[directory]
+style = "accent bold"
+read_only_style = "danger"
+
+[git_branch]
+style = "accent2"
+
+[git_status]
+style = "warn"
+
+[git_state]
+style = "danger"
+
+[character]
+success_symbol = "[❯](accent2)"
+error_symbol = "[❯](danger)"
+
+[status]
+style = "danger"
+
+[cmd_duration]
+style = "muted"
+
+[jobs]
+style = "accent2"

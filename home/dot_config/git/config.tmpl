@@ -16,4 +16,11 @@
 	diffFilter = delta --color-only
 [delta]
 	navigate = true
+	line-numbers = true
+{{- $mode := dig "windowsTheme" "light" . }}
+	light = {{ eq $mode "light" }}
+{{- $palette := (index .themes $mode).palette }}
+{{- range $key, $spec := .themeRoles.delta }}
+	{{ $key }} = "{{ template "theme-spec" (dict "palette" $palette "spec" $spec) }}"
+{{- end }}
 {{- end }}

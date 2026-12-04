@@ -1,4 +1,4 @@
-# Shared tmux settings for Linux and WSL; tmux 3.1+ reads ~/.config/tmux/tmux.conf.
+# Shared tmux settings for Linux, macOS, and WSL; tmux 3.1+ reads ~/.config/tmux/tmux.conf.
 # The prefix stays C-b: C-a is beginning-of-line in zsh's emacs mode.
 
 set -g default-terminal "tmux-256color"
@@ -26,3 +26,14 @@ bind r source-file ~/.config/tmux/tmux.conf \; display-message "tmux.conf reload
 set -g @continuum-restore on
 run-shell ~/.local/share/tmux/plugins/tmux-resurrect/resurrect.tmux
 run-shell ~/.local/share/tmux/plugins/tmux-continuum/continuum.tmux
+
+{{- $mode := dig "windowsTheme" "light" . }}
+{{- $p := (index .themes $mode).palette }}
+# Colors from .chezmoidata/themes.yaml ({{ $mode }}), set after plugins.
+set -g status-style "bg={{ $p.bg }},fg={{ $p.subtle }}"
+set -g window-status-style "fg={{ $p.muted }}"
+set -g window-status-current-style "fg={{ $p.accent }},bold"
+set -g pane-border-style "fg={{ $p.faint }}"
+set -g pane-active-border-style "fg={{ $p.accent }}"
+set -g message-style "bg={{ $p.selection }},fg={{ $p.fg }}"
+set -g mode-style "bg={{ $p.accent }},fg={{ $p.bg }}"

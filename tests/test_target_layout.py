@@ -65,6 +65,7 @@ class TargetLayoutTest(unittest.TestCase):
                 ".config/fsh/overlay.ini",
                 ".config/mise/config.toml",
                 ".config/starship.toml",
+                ".config/zsh/theme.zsh",
             ]:
                 self.assertTrue((home / relative).is_file(), relative)
             # conda is not used; pixi manages scientific packages per project.

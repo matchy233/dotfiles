@@ -1,0 +1,19 @@
+{{- /*
+Resolves a role value (such as "bold accent" or "fg:bg bg:accent") against a palette.
+Usage: {{ template "theme-spec" (dict "palette" $palette "spec" $value) }}
+*/ -}}
+{{- $palette := .palette -}}
+{{- range $i, $word := splitList " " .spec -}}
+{{- if $i }} {{ end -}}
+{{- $layer := "" -}}
+{{- $name := $word -}}
+{{- if hasPrefix "fg:" $word -}}
+{{- $layer = "fg:" -}}
+{{- $name = trimPrefix "fg:" $word -}}
+{{- else if hasPrefix "bg:" $word -}}
+{{- $layer = "bg:" -}}
+{{- $name = trimPrefix "bg:" $word -}}
+{{- end -}}
+{{- $layer -}}
+{{- if hasKey $palette $name -}}{{- index $palette $name -}}{{- else -}}{{- $name -}}{{- end -}}
+{{- end -}}

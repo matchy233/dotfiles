@@ -10,10 +10,14 @@ Documents
 !.config/fontconfig/**
 !.config/git
 !.config/git/**
+!.config/lazygit
+!.config/lazygit/**
 !.config/mise
 !.config/mise/**
 !.config/tmux
 !.config/tmux/**
+!.config/zsh
+!.config/zsh/**
 {{- if includeTemplate "mise-native-linux" . }}
 !.config/environment.d
 !.config/environment.d/zz-mise.conf

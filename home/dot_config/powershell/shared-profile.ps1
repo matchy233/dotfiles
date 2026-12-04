@@ -188,10 +188,9 @@ if ($isInteractiveShell) {
     $init = Get-CachedInit zoxide init, powershell
     if ($init) { . $init }
     Remove-Variable init
-    # InlinePrediction needs PSReadLine 2.1+; Windows PowerShell ships 2.0.
-    if ((Get-Module PSReadLine).Version -ge [version]'2.1') {
-        set-psreadlineoption -colors @{ "InlinePrediction" = "#838383" }
-    }
+    $themeProfile = Join-Path $HOME ".config\powershell\theme.ps1"
+    if (Test-Path -LiteralPath $themeProfile) { . $themeProfile }
+    Remove-Variable themeProfile
 }
 
 # Connectors (Finances, Gmail, Drive) are for Codex desktop, which shares config.toml; keep them out of CLI sessions.

@@ -1,0 +1,30 @@
+{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $palette := (index .themes $mode).palette -}}
+# Generated from .chezmoidata/themes.yaml ({{ $mode }}).
+$env:FZF_DEFAULT_OPTS = '--color={{ range $i, $role := keys .themeRoles.fzf | sortAlpha }}{{ if $i }},{{ end }}{{ $role }}:{{ template "theme-spec" (dict "palette" $palette "spec" (index $.themeRoles.fzf $role)) }}{{ end }} --layout=reverse --height=40% --border=rounded --info=inline-right'
+
+if ((Get-Module PSReadLine).Version -ge [version]'2.1') {
+    $psrlColors = @{
+{{- range $role, $spec := .themeRoles.psreadline }}
+        '{{ $role }}' = '{{ template "theme-spec" (dict "palette" $palette "spec" $spec) }}'
+{{- end }}
+    }
+    $resolved = @{}
+    foreach ($entry in $psrlColors.GetEnumerator()) {
+        $codes = foreach ($word in $entry.Value -split ' ') {
+            if ($word -match '^(?:(fg|bg):)?#([0-9a-fA-F]{6})$') {
+                $rgb = [Convert]::ToInt32($Matches[2], 16)
+                '{0};2;{1};{2};{3}' -f $(if ($Matches[1] -eq 'bg') { 48 } else { 38 }), (($rgb -shr 16) -band 255), (($rgb -shr 8) -band 255), ($rgb -band 255)
+            } else {
+                switch ($word) {
+                    'bold' { 1 }
+                    'dim' { 2 }
+                    'italic' { 3 }
+                    'underline' { 4 }
+                }
+            }
+        }
+        if ($codes) { $resolved[$entry.Key] = "`e[$($codes -join ';')m" }
+    }
+    Set-PSReadLineOption -Colors $resolved
+}

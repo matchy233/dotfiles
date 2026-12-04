@@ -1,0 +1,14 @@
+{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $palette := (index .themes $mode).palette -}}
+gui:
+  theme:
+{{- range $key, $spec := .themeRoles.lazygit }}
+    {{ $key }}:
+{{- range splitList " " $spec }}
+      - "{{ index $palette . | default . }}"
+{{- end }}
+{{- end }}
+git:
+  pagers:
+    - colorArg: always
+      pager: delta --{{ $mode }} --paging=never
