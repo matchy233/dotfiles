@@ -10,6 +10,8 @@
 # packages-sha256: {{ .packages | toJson | sha256sum }}
 # role: {{ dig "role" "server" . }}
 
+from __future__ import annotations
+
 {{ if eq .chezmoi.os "windows" -}}
 import os
 import shutil

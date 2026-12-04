@@ -205,6 +205,16 @@ class DarwinPackagesTest(unittest.TestCase):
         self.assertIn("alias brew='zb'", zshrc)
         self.assertIn("alias tailscale='/Applications/Tailscale.app/Contents/MacOS/Tailscale'", zshrc)
 
+    def test_cross_platform_scripts_defer_annotations_for_macos_python39(self) -> None:
+        for rel in (
+            "home/.chezmoiscripts/run_onchange_after_20-install-packages.py.tmpl",
+            "home/.chezmoiscripts/run_after_windows-appearance.py.tmpl",
+            "home/.chezmoiscripts/run_after_windows-cursors.py",
+            "home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl",
+        ):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("from __future__ import annotations", text, rel)
+
 
 if __name__ == "__main__":
     unittest.main()
