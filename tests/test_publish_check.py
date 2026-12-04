@@ -253,6 +253,18 @@ class PublishCheckTest(unittest.TestCase):
         self.assertIn("cannot scan for secrets", output)
         self.assertIn("gitleaks not found", output)
 
+    def test_interactive_stdin_or_missing_remote_fails_fast_without_blocking(self) -> None:
+        tty = mock.Mock()
+        tty.isatty.return_value = True
+        tty.__iter__ = mock.Mock(side_effect=AssertionError("must not read interactive stdin"))
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            self.assertEqual(self.script.main(["origin"], tty), 2)
+            self.assertEqual(self.script.main([], io.StringIO("")), 2)
+            self.assertEqual(self.script.main(["origin", "url", "extra"], io.StringIO("")), 2)
+            self.assertEqual(self.script.main(["origin/main..HEAD"], io.StringIO("")), 2)
+        self.assertIn("stdin", stderr.getvalue())
+
 
 @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
 class GitleaksTest(unittest.TestCase):

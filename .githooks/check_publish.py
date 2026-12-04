@@ -193,7 +193,17 @@ def outgoing(remote: str, updates: TextIO) -> list[str]:
     return list(dict.fromkeys(commits))
 
 
+def _valid_invocation(argv: list[str], updates: TextIO) -> bool:
+    return bool(argv) and len(argv) <= 2 and ".." not in argv[0] and not updates.isatty()
+
+
 def main(argv: list[str], updates: TextIO) -> int:
+    if not _valid_invocation(argv, updates):
+        print(
+            "usage: check_publish.py <remote> [<url>]  (reads '<local-ref> <local-sha> <remote-ref> <remote-sha>' from stdin)",
+            file=sys.stderr,
+        )
+        return 2
     commits = outgoing(argv[0], updates)
     if not commits:
         return 0
