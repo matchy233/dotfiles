@@ -1,0 +1,25 @@
+{{- /* Encrypted because this repository is public. Signing is on only where the
+       secret key is imported; elsewhere every commit would fail. */ -}}
+{{- if stat (joinPath .chezmoi.homeDir "age-key.txt") }}
+{{- $id := include ".encrypted/git-identity.json.age" | decrypt | fromJson }}
+[user]
+	name = {{ $id.name | quote }}
+	email = {{ $id.email | quote }}
+	signingkey = {{ $id.signingkey }}
+{{- $gpg := lookPath "gpg" }}
+{{- /* Without this, Git for Windows signs with its bundled gpg and keyring. */}}
+{{- if eq .chezmoi.os "windows" }}
+{{- $scoop := joinPath .chezmoi.homeDir "scoop/apps/gpg/current/bin/gpg.exe" }}
+{{- if stat $scoop }}
+{{- $gpg = $scoop }}
+[gpg "openpgp"]
+	program = {{ $scoop | replace "\\" "/" | quote }}
+{{- end }}
+{{- end }}
+{{- if $gpg }}
+{{- if contains $id.signingkey (output $gpg "--batch" "--with-colons" "--list-secret-keys") }}
+[commit]
+	gpgsign = true
+{{- end }}
+{{- end }}
+{{- end }}

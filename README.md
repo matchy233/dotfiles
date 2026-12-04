@@ -75,6 +75,22 @@ and desktop machines, and `delta`, `gitleaks`, `lazygit`, `pnpm`, `starship`,
 `pixi` and `typst` on Linux. Windows takes all of them from scoop. On WSL, the
 shell uses Windows's `op.exe` for 1Password.
 
+## Git Identity and Signing
+
+`~/.config/git/config` sets the user name, email and signing key on every
+machine that has the age key. They are stored in
+`home/.encrypted/git-identity.json.age` (fields `name`, `email`, `signingkey`);
+edit it with:
+
+```sh
+chezmoi edit-encrypted "$(chezmoi source-path)/.encrypted/git-identity.json.age"
+```
+
+`commit.gpgsign` is turned on only where the secret key is already imported. On
+a new machine, import the private key from 1Password into `gpg`, then run
+`chezmoi apply` again. On Windows the config also points Git at scoop's `gpg`.
+Values in `~/.gitconfig` override these.
+
 ## Local Shell Overrides
 
 Chezmoi replaces the synchronized shell entrypoints on apply. Put settings
