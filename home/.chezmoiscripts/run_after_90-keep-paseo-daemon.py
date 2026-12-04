@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Keep the Windows Paseo daemon reachable from other hosts after logon.
+
+Paseo starts at logon and its daemon keeps running after the window closes.
+Desktop stays the daemon's manager: it replaces only daemons it launched when
+the app updates, so a `paseo daemon start` daemon would stay on the old version.
+"""
+
+import json
+import os
+from pathlib import Path
+import sys
+
+try:
+    import winreg
+except ImportError:
+    winreg = None
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def start_at_logon(app):
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "Paseo", 0, winreg.REG_SZ, f'"{app}"')
+
+
+def keeps_daemon_after_quit(settings_file):
+    if not settings_file.is_file():
+        return False
+    document = json.loads(settings_file.read_text(encoding="utf-8"))
+    return document["settings"]["daemon"].get("keepRunningAfterQuit") is True
+
+
+def main():
+    if sys.platform != "win32":
+        return 0
+    app = Path(os.environ["LOCALAPPDATA"]) / "Programs/Paseo/Paseo.exe"
+    settings_file = Path(os.environ["APPDATA"]) / "Paseo/desktop-settings.json"
+    if not app.is_file():
+        return 0
+    start_at_logon(app)
+    # Desktop caches its settings and writes them back, so the user flips this one in the app.
+    if not keeps_daemon_after_quit(settings_file):
+        print("paseo: turn on Settings > Daemon > Keep daemon running after quit")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

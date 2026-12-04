@@ -193,6 +193,12 @@ The Windows desktop app and the Linux and macOS daemons all use the `matchy233/p
   syncs remotely (their daemon's agents stop, and Paseo starts again); on the
   machine you run apply or the sync from, it asks you to quit Paseo instead.
   `~/.local/bin/paseo.cmd` puts the app's bundled CLI on PATH.
+  `run_after_90-keep-paseo-daemon.py` starts Paseo at logon (the `Paseo` value
+  under `HKCU\...\CurrentVersion\Run`) so other hosts can reach its daemon, and
+  reminds you to turn on Settings > Daemon > Keep daemon running after quit,
+  which keeps the daemon up after you close the window. Desktop stays the
+  daemon's manager, so an app update also replaces the daemon; a daemon from
+  `paseo daemon start` would stay on the old version.
 - Linux (`dev` and `desktop` roles): `run_onchange_after_25-paseo-daemon.py`
   installs the stable fork's `paseo-cli.tgz` into `~/.local/share/paseo/npm`
   when the CLI is missing or reports a version without `-matchy.`. The npm

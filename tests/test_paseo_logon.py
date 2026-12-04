@@ -1,0 +1,96 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from tests.script_loading import load_script
+
+
+ROOT = Path(__file__).absolute().parents[1]
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_90-keep-paseo-daemon.py"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def desktop_settings(keep_running):
+    return {
+        "version": 3,
+        "settings": {
+            "releaseChannel": "beta",
+            "daemon": {"manageBuiltInDaemon": True, "keepRunningAfterQuit": keep_running},
+        },
+        "migrations": {"legacy": True},
+    }
+
+
+class FakeRegistry:
+    HKEY_CURRENT_USER = "HKCU"
+    KEY_SET_VALUE = 2
+    REG_SZ = 1
+
+    def __init__(self):
+        self.values = {}
+
+    @contextlib.contextmanager
+    def OpenKey(self, root, path, reserved, access):
+        assert (root, reserved, access) == ("HKCU", 0, 2)
+        yield path
+
+    def SetValueEx(self, key, name, reserved, kind, value):
+        assert (reserved, kind) == (0, 1)
+        self.values[(key, name)] = value
+
+
+class KeepPaseoDaemonTest(unittest.TestCase):
+    def setUp(self):
+        self.script = load_script(SCRIPT)
+        self.registry = FakeRegistry()
+
+    def run_main(self, settings=None, installed=True, platform="win32"):
+        settings = desktop_settings(False) if settings is None else settings
+        with tempfile.TemporaryDirectory() as directory:
+            local, roaming = Path(directory, "Local"), Path(directory, "Roaming")
+            self.app = local / "Programs/Paseo/Paseo.exe"
+            settings_file = roaming / "Paseo/desktop-settings.json"
+            if installed:
+                self.app.parent.mkdir(parents=True)
+                self.app.write_bytes(b"")
+            if settings:
+                settings_file.parent.mkdir(parents=True)
+                settings_file.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+            env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming)}
+            with contextlib.redirect_stdout(io.StringIO()) as out, \
+                 mock.patch.dict(self.script.os.environ, env, clear=True), \
+                 mock.patch.object(self.script.sys, "platform", platform), \
+                 mock.patch.object(self.script, "winreg", self.registry):
+                code = self.script.main()
+            saved = json.loads(settings_file.read_text(encoding="utf-8")) if settings else None
+        return code, out.getvalue(), saved
+
+    def test_paseo_starts_at_logon_and_its_settings_are_left_to_the_app(self):
+        code, _, saved = self.run_main()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.registry.values, {(RUN_KEY, "Paseo"): f'"{self.app}"'})
+        self.assertEqual(saved, desktop_settings(False))
+
+    def test_the_user_is_told_to_keep_the_daemon_after_quit_until_it_is_on(self):
+        cases = (("off", desktop_settings(False), True), ("never ran", {}, True), ("on", desktop_settings(True), False))
+        for name, settings, told in cases:
+            with self.subTest(name):
+                _, output, _ = self.run_main(settings)
+
+                self.assertEqual("Keep daemon running after quit" in output, told)
+
+    def test_nothing_happens_without_the_app_or_off_windows(self):
+        for name, options in (("no app", {"installed": False}), ("linux", {"platform": "linux"})):
+            with self.subTest(name):
+                code, output, _ = self.run_main(**options)
+
+                self.assertEqual((code, output, self.registry.values), (0, "", {}))
+
+
+if __name__ == "__main__":
+    unittest.main()
