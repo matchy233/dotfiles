@@ -23,8 +23,8 @@ packages:
     - {name: git, winget: Git.Git, apt: git, brew: git}
     - {name: gh, scoop: gh, apt: gh, brew: gh}
     - {name: chezmoi, scoop: chezmoi, brew: chezmoi, installer: chezmoi}
-    # WSL calls the Windows op.exe (see dot_zshrc.wsl.tmpl), so skip it there.
-    - {name: 1password-cli, scoop: 1password-cli, cask: 1password-cli, installer: 1password-cli, skip_wsl: true}
+    # macOS and Linux take op from mise (dot_config/mise/config.toml.tmpl).
+    - {name: 1password-cli, scoop: 1password-cli}
     - {name: gpg, scoop: gpg, apt: gnupg, brew: gnupg}
     - {name: starship, scoop: starship, apt: starship, brew: starship}
     - {name: vim, scoop: vim, apt: vim, brew: vim}

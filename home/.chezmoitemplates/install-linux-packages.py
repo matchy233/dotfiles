@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
 
@@ -112,23 +111,6 @@ def extract_quarto(staging: Path, quarto: Path) -> None:
         extracted.rename(quarto)
 
 
-def install_1password(bin_dir: Path, staging: Path) -> None:
-    release = staging / "release.json"
-    download("https://app-updates.agilebits.com/check/1/0/CLI2/en/2.0.0/N", release)
-    version = json.loads(release.read_text(encoding="utf-8"))["version"]
-    arch = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
-    archive = staging / "op.zip"
-    download(
-        f"https://cache.agilebits.com/dist/1P/op2/pkg/v{version}/op_linux_{arch}_v{version}.zip",
-        archive,
-    )
-    executable = staging / "op"
-    with zipfile.ZipFile(archive) as source:
-        source.extract("op", staging)
-    executable.chmod(0o755)
-    executable.replace(bin_dir / "op")
-
-
 def install_user_tool(tool: str, home: Path) -> None:
     bin_dir = home / ".local/bin"
     if tool == "chezmoi":
@@ -165,7 +147,6 @@ def install_user_tool(tool: str, home: Path) -> None:
         installers = {
             "typst": install_typst,
             "quarto": install_quarto,
-            "1password-cli": install_1password,
         }
         with tempfile.TemporaryDirectory(dir=bin_dir) as directory:
             installers[tool](bin_dir, Path(directory))
@@ -187,9 +168,8 @@ def use_system_path(home: Path) -> None:
 
 
 def user_tool_exists(tool: str) -> bool:
-    executable = "op" if tool == "1password-cli" else tool
     return any(
-        (found := shutil.which(executable, path=path))
+        (found := shutil.which(tool, path=path))
         and not Path(found).resolve().is_relative_to("/nix")
         for path in os.get_exec_path()
     )
@@ -199,8 +179,6 @@ def install_linux_packages(home: Path, role: str, packages: list[dict]) -> None:
     use_system_path(home)
     bin_dir = home / ".local/bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    wsl = "microsoft" in platform.release().lower()
-    packages = [entry for entry in packages if not (wsl and entry.get("skip_wsl"))]
     apt = [entry["apt"] for entry in packages if "apt" in entry]
     if role in ("dev", "desktop"):
         apt.append("build-essential")

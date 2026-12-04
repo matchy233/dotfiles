@@ -1,5 +1,9 @@
 [tools]
 node = "lts"
+{{- if or (eq .chezmoi.os "darwin") (eq (includeTemplate "mise-native-linux" .) "true") }}
+# Windows takes op from scoop; WSL calls the Windows op.exe (dot_zshrc.wsl.tmpl).
+op = "latest"
+{{- end }}
 {{- if and (ne .chezmoi.os "windows") (has (dig "role" "server" .) (list "dev" "desktop")) }}
 # Windows takes codex from scoop (.chezmoidata/packages.yaml).
 codex = "latest"

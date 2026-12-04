@@ -68,8 +68,10 @@ missing tools. `fd` and `bat` use links in `~/.local/bin` to Ubuntu's
 `fdfind` and `batcat`.
 
 Use `sudo apt update` and `sudo apt upgrade` for Ubuntu packages. Update
-user-installed tools through their upstream releases. On WSL, the shell
-uses Windows's `op.exe` for 1Password.
+user-installed tools through their upstream releases. On macOS and Linux,
+mise installs `op` (1Password CLI) and, on dev and desktop machines, `codex`
+from `dot_config/mise/config.toml.tmpl`; update them with `mise up`. Windows
+takes both from scoop. On WSL, the shell uses Windows's `op.exe` for 1Password.
 
 ## Local Shell Overrides
 

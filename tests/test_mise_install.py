@@ -49,6 +49,17 @@ class MiseConfigTest(unittest.TestCase):
                 self.assertNotIn("codex", mise_tools(os_name, role))
 
 
+    def test_macos_and_native_linux_get_op_from_mise(self) -> None:
+        for os_name in ("darwin", "linux"):
+            for role in ("server", "desktop"):
+                with self.subTest(os=os_name, role=role):
+                    self.assertEqual(mise_tools(os_name, role)["op"], "latest")
+
+    def test_windows_and_wsl_get_no_op_from_mise(self) -> None:
+        self.assertNotIn("op", mise_tools("windows", "desktop"))
+        self.assertNotIn("op", mise_tools("linux", "dev", "microsoft-standard-WSL2"))
+
+
 class MiseInstallTest(unittest.TestCase):
     def test_skips_cleanly_when_mise_is_missing(self) -> None:
         script = load_script(SCRIPT)
