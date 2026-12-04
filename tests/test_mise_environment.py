@@ -70,6 +70,8 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertIn("/opt/zerobrew/prefix/bin", darwin)
         self.assertIn("/opt/zerobrew/bin", darwin)
         self.assertIn("/opt/homebrew/bin", darwin)
+        self.assertIn("ZEROBREW_ROOT", darwin)
+        self.assertIn("ZEROBREW_PREFIX", darwin)
         self.assertIn('"$HOME/.local/share/mise/shims"', darwin)
         self.assertNotIn("mise/shims", windows)
         self.assertIn('export PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$PATH"', windows)

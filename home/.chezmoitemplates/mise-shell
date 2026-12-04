@@ -1,5 +1,14 @@
 {{- if eq .chezmoi.os "darwin" -}}
-for _dir in /opt/homebrew/bin /opt/zerobrew/bin /opt/zerobrew/prefix/bin "$HOME/.local/share/mise/shims"; do
+export ZEROBREW_DIR="${ZEROBREW_DIR:-$HOME/.zerobrew}"
+export ZEROBREW_BIN="${ZEROBREW_BIN:-$HOME/.zerobrew/bin}"
+export ZEROBREW_ROOT="${ZEROBREW_ROOT:-/opt/zerobrew}"
+export ZEROBREW_PREFIX="${ZEROBREW_PREFIX:-/opt/zerobrew}"
+export PKG_CONFIG_PATH="$ZEROBREW_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+if [ -z "${SSL_CERT_FILE:-}" ] && [ -f "$ZEROBREW_PREFIX/opt/ca-certificates/share/ca-certificates/cacert.pem" ]; then
+    export SSL_CERT_FILE="$ZEROBREW_PREFIX/opt/ca-certificates/share/ca-certificates/cacert.pem"
+    export CURL_CA_BUNDLE="${CURL_CA_BUNDLE:-$SSL_CERT_FILE}"
+fi
+for _dir in /opt/homebrew/bin "$ZEROBREW_BIN" /opt/zerobrew/bin /opt/zerobrew/prefix/bin "$HOME/.local/share/mise/shims"; do
 {{- else -}}
 for _dir in "$HOME/.local/share/mise/shims"; do
 {{- end }}
