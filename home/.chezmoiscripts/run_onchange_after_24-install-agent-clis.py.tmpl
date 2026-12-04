@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# Install missing coding agent CLIs (claude, codex, pi, agy) for dev and desktop roles.
+# Runs after 22-mise-install so npm is available for @openai/codex; never runs login.
+# agents: claude,codex,pi,agy
+# role: {{ dig "role" "server" . }}
+
+import sys
+from pathlib import Path
+
+{{ include ".chezmoitemplates/install-agent-clis.py" }}
+
+if __name__ == "__main__":
+    sys.exit(install_agent_clis(Path.home(), {{ dig "role" "server" . | quote }}))

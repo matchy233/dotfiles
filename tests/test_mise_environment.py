@@ -72,7 +72,7 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertIn("/opt/homebrew/bin", darwin)
         self.assertIn('"$HOME/.local/share/mise/shims"', darwin)
         self.assertNotIn("mise/shims", windows)
-        self.assertIn('export PATH="$HOME/.local/bin:$PATH"', windows)
+        self.assertIn('export PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$PATH"', windows)
 
     @unittest.skipUnless(shutil.which("sh"), "runs a POSIX shell")
     def test_startup_exports_mise_shims_before_noninteractive_bashrc_returns(self) -> None:
