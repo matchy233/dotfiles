@@ -4,6 +4,8 @@
 #   apt: Ubuntu package; apt_executable: its executable if it needs a local alias
 #   brew / cask: macOS formula (zerobrew or Homebrew) / Homebrew cask
 #   installer: official user-level Unix installer
+# Linux also takes delta, gitleaks, lazygit, pnpm, starship, pixi and typst from mise
+# (dot_config/mise/config.toml.tmpl), so their entries have no apt or installer field.
 # Tiers by machine role (.chezmoi.toml.tmpl):
 #   base    -> every machine           (installed by chezmoi apply)
 #   dev     -> dev and desktop roles   (installed by chezmoi apply)
@@ -26,11 +28,11 @@ packages:
     # macOS and Linux take op from mise (dot_config/mise/config.toml.tmpl).
     - {name: 1password-cli, scoop: 1password-cli}
     - {name: gpg, scoop: gpg, apt: gnupg, brew: gnupg}
-    - {name: starship, scoop: starship, apt: starship, brew: starship}
+    - {name: starship, scoop: starship, brew: starship}
     - {name: vim, scoop: vim, apt: vim, brew: vim}
     - {name: uv, brew: uv, installer: uv}
     - {name: mise, scoop: mise, brew: mise, installer: mise}
-    - {name: pnpm, scoop: pnpm, brew: pnpm, installer: pnpm}
+    - {name: pnpm, scoop: pnpm, brew: pnpm}
     - {name: zoxide, scoop: zoxide, apt: zoxide, brew: zoxide}
     - {name: fzf, scoop: fzf, apt: fzf, brew: fzf}
     - {name: ripgrep, scoop: ripgrep, apt: ripgrep, brew: ripgrep}
@@ -38,26 +40,26 @@ packages:
     - {name: bat, scoop: bat, apt: bat, apt_executable: batcat, brew: bat}
     - {name: jq, scoop: jq, apt: jq, brew: jq}
     # Git's pager (dot_config/git/config.tmpl).
-    - {name: delta, scoop: delta, apt: git-delta, brew: git-delta}
-    - {name: lazygit, scoop: extras/lazygit, apt: lazygit, brew: lazygit}
+    - {name: delta, scoop: delta, brew: git-delta}
+    - {name: lazygit, scoop: extras/lazygit, brew: lazygit}
     - {name: btop, scoop: btop, apt: btop, brew: btop}
     # Linux only; config in dot_config/tmux.
     - {name: tmux, apt: tmux, brew: tmux}
     # PowerShell's ls (shared-profile.ps1); zsh keeps GNU ls.
     - {name: eza, scoop: eza, brew: eza}
     # The chezmoi repo's pre-push hook refuses to push without it.
-    - {name: gitleaks, scoop: gitleaks, apt: gitleaks, brew: gitleaks}
+    - {name: gitleaks, scoop: gitleaks, brew: gitleaks}
   dev:
     - {name: rustup, scoop: rustup, installer: rustup}
     # Per-project conda-forge/bioconda environments; conda and mamba are not used.
-    - {name: pixi, scoop: pixi, brew: pixi, installer: pixi}
+    - {name: pixi, scoop: pixi, brew: pixi}
     # Unix takes codex from mise (dot_config/mise/config.toml.tmpl).
     - {name: codex, scoop: codex}
     - name: vs-build-tools
       winget: Microsoft.VisualStudio.2022.BuildTools
       # The C++ workload rustup's msvc toolchain needs. Asks for admin (UAC) once.
       winget_override: "--wait --quiet --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-    - {name: typst, scoop: typst, brew: typst, installer: typst}
+    - {name: typst, scoop: typst, brew: typst}
     - {name: quarto, scoop: extras/quarto, cask: quarto, installer: quarto}
     - {name: ffmpeg, scoop: ffmpeg, apt: ffmpeg, brew: ffmpeg}
     - {name: 7zip, scoop: 7zip, apt: 7zip-standalone, brew: 7zip}

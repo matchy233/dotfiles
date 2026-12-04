@@ -50,35 +50,6 @@ def run_installer(url: str, args: list[str], **env: str) -> None:
         subprocess.run(["sh", str(script), *args], env=os.environ | env, check=True)
 
 
-def install_pnpm(home: Path, bin_dir: Path) -> None:
-    pnpm_home = home / ".local/share/pnpm"
-    executable = pnpm_home / "bin/pnpm"
-    if not executable.is_file():
-        run_installer(
-            "https://get.pnpm.io/install.sh",
-            [],
-            PNPM_HOME=str(pnpm_home),
-            PNPM_NO_MODIFY_PATH="1",
-        )
-    if not executable.is_file():
-        raise FileNotFoundError(executable)
-    link_executable(bin_dir / "pnpm", executable)
-
-
-def install_typst(bin_dir: Path, staging: Path) -> None:
-    release = f"typst-{platform.machine()}-unknown-linux-musl"
-    archive = staging / "typst.tar.xz"
-    download(
-        f"https://github.com/typst/typst/releases/latest/download/{release}.tar.xz",
-        archive,
-    )
-    subprocess.run(
-        ["tar", "-xf", str(archive), "-C", str(staging), f"{release}/typst"],
-        check=True,
-    )
-    (staging / release / "typst").replace(bin_dir / "typst")
-
-
 def install_quarto(bin_dir: Path, staging: Path) -> None:
     share = bin_dir.parent / "share"
     share.mkdir(exist_ok=True)
@@ -127,15 +98,6 @@ def install_user_tool(tool: str, home: Path) -> None:
             "https://sh.rustup.rs",
             ["-y", "--no-modify-path", "--no-update-default-toolchain"],
         )
-    elif tool == "pixi":
-        run_installer(
-            "https://pixi.sh/install.sh",
-            [],
-            PIXI_BIN_DIR=str(bin_dir),
-            PIXI_NO_PATH_UPDATE="1",
-        )
-    elif tool == "pnpm":
-        install_pnpm(home, bin_dir)
     elif tool == "mise":
         run_installer(
             "https://mise.run",
@@ -144,10 +106,7 @@ def install_user_tool(tool: str, home: Path) -> None:
             MISE_QUIET="1",
         )
     else:
-        installers = {
-            "typst": install_typst,
-            "quarto": install_quarto,
-        }
+        installers = {"quarto": install_quarto}
         with tempfile.TemporaryDirectory(dir=bin_dir) as directory:
             installers[tool](bin_dir, Path(directory))
 

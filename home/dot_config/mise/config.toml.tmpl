@@ -1,10 +1,23 @@
 [tools]
 node = "lts"
+{{- $dev := has (dig "role" "server" .) (list "dev" "desktop") }}
 {{- if or (eq .chezmoi.os "darwin") (eq (includeTemplate "mise-native-linux" .) "true") }}
 # Windows takes op from scoop; WSL calls the Windows op.exe (dot_zshrc.wsl.tmpl).
 op = "latest"
 {{- end }}
-{{- if and (ne .chezmoi.os "windows") (has (dig "role" "server" .) (list "dev" "desktop")) }}
+{{- if and (ne .chezmoi.os "windows") $dev }}
 # Windows takes codex from scoop (.chezmoidata/packages.yaml).
 codex = "latest"
+{{- end }}
+{{- if eq .chezmoi.os "linux" }}
+# Ubuntu's apt lags or lacks these; macOS and Windows keep them in packages.yaml.
+delta = "latest"
+gitleaks = "latest"
+lazygit = "latest"
+pnpm = "latest"
+starship = "latest"
+{{- if $dev }}
+pixi = "latest"
+typst = "latest"
+{{- end }}
 {{- end }}

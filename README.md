@@ -68,10 +68,12 @@ missing tools. `fd` and `bat` use links in `~/.local/bin` to Ubuntu's
 `fdfind` and `batcat`.
 
 Use `sudo apt update` and `sudo apt upgrade` for Ubuntu packages. Update
-user-installed tools through their upstream releases. On macOS and Linux,
-mise installs `op` (1Password CLI) and, on dev and desktop machines, `codex`
-from `dot_config/mise/config.toml.tmpl`; update them with `mise up`. Windows
-takes both from scoop. On WSL, the shell uses Windows's `op.exe` for 1Password.
+user-installed tools through their upstream releases. mise installs the tools
+listed in `dot_config/mise/config.toml.tmpl`; update them with `mise up`:
+`op` (1Password CLI) on macOS and native Linux, `codex` on macOS and Linux dev
+and desktop machines, and `delta`, `gitleaks`, `lazygit`, `pnpm`, `starship`,
+`pixi` and `typst` on Linux. Windows takes all of them from scoop. On WSL, the
+shell uses Windows's `op.exe` for 1Password.
 
 ## Local Shell Overrides
 

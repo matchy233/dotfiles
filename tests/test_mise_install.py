@@ -60,6 +60,24 @@ class MiseConfigTest(unittest.TestCase):
         self.assertNotIn("op", mise_tools("linux", "dev", "microsoft-standard-WSL2"))
 
 
+    def test_linux_gets_cli_tools_from_mise_by_role(self) -> None:
+        base = {"lazygit", "delta", "gitleaks", "starship", "pnpm"}
+        dev = {"typst", "pixi"}
+        for release in ("generic", "microsoft-standard-WSL2"):
+            with self.subTest(release=release):
+                server = set(mise_tools("linux", "server", release))
+                desktop = set(mise_tools("linux", "desktop", release))
+                self.assertTrue(base <= server)
+                self.assertFalse(dev & server)
+                self.assertTrue(base | dev <= desktop)
+
+    def test_macos_and_windows_keep_cli_tools_in_their_package_managers(self) -> None:
+        for os_name in ("darwin", "windows"):
+            with self.subTest(os=os_name):
+                tools = set(mise_tools(os_name, "desktop"))
+                self.assertFalse({"lazygit", "delta", "gitleaks", "starship", "pnpm", "typst", "pixi"} & tools)
+
+
 class MiseInstallTest(unittest.TestCase):
     def test_skips_cleanly_when_mise_is_missing(self) -> None:
         script = load_script(SCRIPT)
