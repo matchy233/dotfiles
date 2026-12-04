@@ -63,6 +63,7 @@ class TargetLayoutTest(unittest.TestCase):
                 ".pi/agent/instructions/deepseek.md",
                 ".config/fontconfig/fonts.conf",
                 ".config/fsh/overlay.ini",
+                ".config/mise/config.toml",
                 ".config/starship.toml",
             ]:
                 self.assertTrue((home / relative).is_file(), relative)

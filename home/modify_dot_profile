@@ -1,2 +1,2 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- includeTemplate "nvs-shell-modify" . -}}
+{{- includeTemplate "mise-shell-modify" . -}}

@@ -1,10 +1,11 @@
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
-from pathlib import Path
+
 
 ROOT = Path(__file__).absolute().parents[1]
 CLEAN_PATH = "/usr/bin:/bin"
@@ -14,8 +15,8 @@ SYSTEMD_GENERATOR = Path(
 
 
 @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
-class NvsEnvironmentTest(unittest.TestCase):
-    def render(self, source, *, live="", os_name="linux", release="generic"):
+class MiseEnvironmentTest(unittest.TestCase):
+    def render(self, source: str, *, live: str = "", os_name: str = "linux", release: str = "generic") -> str:
         data = json.dumps(
             {"chezmoi": {"os": os_name, "kernel": {"osrelease": release}}}
         )
@@ -38,32 +39,43 @@ class NvsEnvironmentTest(unittest.TestCase):
         )
         return result.stdout
 
-    def test_login_and_ssh_startup_files_keep_local_content_and_add_one_block(self):
+    def test_login_and_ssh_startup_files_keep_local_content_and_migrate_nvs_block(self) -> None:
+        legacy_block = (
+            "# >>> chezmoi nvs >>>\n"
+            'export NVS_HOME="$HOME/.nvs"\n'
+            "# <<< chezmoi nvs <<<\n"
+        )
         for source, live in (
             ("modify_dot_profile", 'export LOCAL_SETTING="profile"\n'),
             (
                 "modify_dot_bashrc",
-                'case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"',
+                f'{legacy_block}case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"',
             ),
         ):
             with self.subTest(source=source):
                 modified = self.render(source, live=live)
-                self.assertTrue(modified.endswith(live))
-                self.assertIn('export NVS_HOME="$HOME/.nvs"', modified[: -len(live)])
+                self.assertNotIn("NVS_HOME", modified)
+                self.assertIn('"$HOME/.local/share/mise/shims"', modified)
+                self.assertTrue(modified.endswith('export LOCAL_SETTING="profile"\n' if "profile" in source else 'case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"'))
                 self.assertEqual(self.render(source, live=modified), modified)
 
-    def test_noninteractive_zsh_gets_nvs_only_on_native_linux(self):
+    def test_noninteractive_zsh_gets_mise_on_unix_and_zerobrew_on_darwin(self) -> None:
         linux = self.render("dot_zshenv.tmpl")
-        windows = self.render("dot_zshenv.tmpl", os_name="windows")
         wsl = self.render("dot_zshenv.tmpl", release="microsoft-standard-WSL2")
+        darwin = self.render("dot_zshenv.tmpl", os_name="darwin")
+        windows = self.render("dot_zshenv.tmpl", os_name="windows")
 
-        self.assertIn('export NVS_HOME="$HOME/.nvs"', linux)
-        self.assertEqual(windows, wsl)
-        self.assertNotIn("NVS_HOME", wsl)
-        self.assertIn('export PATH="$HOME/.local/bin:$PATH"', wsl)
+        self.assertIn('"$HOME/.local/share/mise/shims"', linux)
+        self.assertEqual(linux, wsl)
+        self.assertIn("/opt/zerobrew/prefix/bin", darwin)
+        self.assertIn("/opt/zerobrew/bin", darwin)
+        self.assertIn("/opt/homebrew/bin", darwin)
+        self.assertIn('"$HOME/.local/share/mise/shims"', darwin)
+        self.assertNotIn("mise/shims", windows)
+        self.assertIn('export PATH="$HOME/.local/bin:$PATH"', windows)
 
     @unittest.skipUnless(shutil.which("sh"), "runs a POSIX shell")
-    def test_startup_exports_nvs_before_noninteractive_bashrc_returns(self):
+    def test_startup_exports_mise_shims_before_noninteractive_bashrc_returns(self) -> None:
         startup = self.render("modify_dot_bashrc", live="return\n")
         with tempfile.TemporaryDirectory() as directory:
             rc = Path(directory) / ".bashrc"
@@ -72,7 +84,7 @@ class NvsEnvironmentTest(unittest.TestCase):
                 [
                     "sh",
                     "-c",
-                    'HOME=$1; PATH=$2; . "$3"; . "$3"; printf "%s\\n" "$NVS_HOME" "$PATH"',
+                    'HOME=$1; PATH=$2; . "$3"; . "$3"; printf "%s\\n" "$PATH"',
                     "sh",
                     directory,
                     CLEAN_PATH,
@@ -84,14 +96,14 @@ class NvsEnvironmentTest(unittest.TestCase):
             )
         self.assertEqual(
             result.stdout.splitlines(),
-            [f"{directory}/.nvs", f"{directory}/.nvs/default/bin:{CLEAN_PATH}"],
+            [f"{directory}/.local/share/mise/shims:{CLEAN_PATH}"],
         )
 
     @unittest.skipUnless(
         SYSTEMD_GENERATOR.is_file(), "runs the systemd environment generator"
     )
-    def test_systemd_user_environment_exposes_nvs_and_preserves_the_existing_path(self):
-        source = ROOT / "home/dot_config/environment.d/zz-nvs.conf"
+    def test_systemd_user_environment_exposes_mise_shims_and_preserves_path(self) -> None:
+        source = ROOT / "home/dot_config/environment.d/zz-mise.conf"
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "environment.d"
             config.mkdir()
@@ -124,8 +136,7 @@ class NvsEnvironmentTest(unittest.TestCase):
                 encoding="utf-8",
                 check=True,
             )
-        self.assertIn(f"NVS_HOME={directory}/.nvs", result.stdout.splitlines())
         self.assertIn(
-            f"PATH={directory}/.nvs/default/bin:{baseline_path}",
+            f"PATH={directory}/.local/share/mise/shims:{baseline_path}",
             result.stdout.splitlines(),
         )

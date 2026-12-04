@@ -182,12 +182,39 @@ def _stage_docs(
         target.write_bytes(content)
 
 
-def _find_npx() -> Optional[str]:
-    path = os.environ.get("PATH", "")
-    if sys.platform != "win32":
-        # WSL appends Windows folders under /mnt; a Windows npx there cannot find a Linux node.
-        path = ":".join(d for d in path.split(":") if not d.startswith("/mnt/"))
-    return shutil.which("npx", path=path)
+def _find_npx(home: Optional[Path] = None) -> Optional[str]:
+    root = home or Path.home()
+    entries: List[str] = []
+    if sys.platform == "win32":
+        local_appdata = Path(os.environ.get("LOCALAPPDATA") or (root / "AppData/Local"))
+        entries.extend([
+            str(local_appdata / "mise/shims"),
+            str(root / "scoop/shims"),
+        ])
+    else:
+        entries.extend([
+            str(root / ".local/share/mise/shims"),
+            str(root / ".local/bin"),
+        ])
+        if sys.platform == "darwin":
+            entries.extend([
+                "/opt/zerobrew/prefix/bin",
+                "/opt/zerobrew/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+            ])
+
+    sep = ";" if sys.platform == "win32" else ":"
+    raw_path = os.environ.get("PATH", "")
+    for part in raw_path.split(sep):
+        if not part:
+            continue
+        if sys.platform != "win32" and part.startswith("/mnt/"):
+            # WSL appends Windows folders under /mnt; a Windows npx there cannot find a Linux node.
+            continue
+        entries.append(part)
+
+    return shutil.which("npx", path=sep.join(dict.fromkeys(entries)))
 
 
 ATTEMPTS = 3
@@ -215,7 +242,7 @@ def install_skills(
     lock_path = home / ".agents/skills-lock.json"
     names = _load_skill_names(lock_path)
     manual = _load_manual_names(home / ".agents/manual-skills.json", names)
-    npx = npx_path or _find_npx()
+    npx = npx_path or _find_npx(home)
     if npx is None:
         raise SystemExit("npx is required to install agent skills; run chezmoi apply "
                          "from a shell that has Node on PATH")

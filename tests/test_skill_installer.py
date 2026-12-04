@@ -117,6 +117,50 @@ class SkillInstallerTest(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "npx"):
                     installer.install_skills(home)
 
+    def test_finds_npx_in_mise_shims_even_when_missing_from_path(self) -> None:
+        installer = load_installer()
+        calls: List[Any] = []
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, [])
+            expected_shim = str(home / ".local/share/mise/shims")
+
+            def which_mise(command: str, path: Optional[str] = None) -> Optional[str]:
+                if path and path.startswith(expected_shim):
+                    return f"{expected_shim}/{command}"
+                return None
+
+            with mock.patch.object(installer.sys, "platform", "linux"), \
+                    mock.patch.object(installer.shutil, "which", which_mise), \
+                    mock.patch.dict(installer.os.environ, {"PATH": "/usr/bin:/bin"}):
+                installer.install_skills(
+                    home, runner=lambda command, **kwargs: calls.append(command)
+                )
+
+        self.assertEqual(calls[0][0], f"{expected_shim}/npx")
+
+    def test_darwin_finds_npx_in_zerobrew_or_homebrew(self) -> None:
+        installer = load_installer()
+        calls: List[Any] = []
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, [])
+
+            def which_zb(command: str, path: Optional[str] = None) -> Optional[str]:
+                entries = (path or "").split(":")
+                if "/opt/zerobrew/prefix/bin" in entries:
+                    return f"/opt/zerobrew/prefix/bin/{command}"
+                return None
+
+            with mock.patch.object(installer.sys, "platform", "darwin"), \
+                    mock.patch.object(installer.shutil, "which", which_zb), \
+                    mock.patch.dict(installer.os.environ, {"PATH": "/usr/bin:/bin"}):
+                installer.install_skills(
+                    home, runner=lambda command, **kwargs: calls.append(command)
+                )
+
+        self.assertEqual(calls[0][0], "/opt/zerobrew/prefix/bin/npx")
+
     def test_installs_declared_skills_and_preserves_undeclared(self) -> None:
         installer = load_installer()
         calls: List[Any] = []

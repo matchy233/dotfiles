@@ -154,6 +154,13 @@ def install_user_tool(tool: str, home: Path) -> None:
         )
     elif tool == "pnpm":
         install_pnpm(home, bin_dir)
+    elif tool == "mise":
+        run_installer(
+            "https://mise.run",
+            [],
+            MISE_INSTALL_PATH=str(bin_dir / "mise"),
+            MISE_QUIET="1",
+        )
     else:
         installers = {
             "typst": install_typst,
@@ -165,7 +172,12 @@ def install_user_tool(tool: str, home: Path) -> None:
 
 
 def use_system_path(home: Path) -> None:
-    paths = [home / ".local/bin", home / ".cargo/bin", home / ".pixi/bin"]
+    paths = [
+        home / ".local/bin",
+        home / ".local/share/mise/shims",
+        home / ".cargo/bin",
+        home / ".pixi/bin",
+    ]
     paths.extend(Path(path) for path in os.get_exec_path() if path)
     os.environ["PATH"] = os.pathsep.join(
         str(path)

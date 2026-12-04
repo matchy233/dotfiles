@@ -10,8 +10,8 @@
 #                                       because many of them open and ask you to log in)
 # Not listed on purpose:
 #   uv          Windows: its own installer (see run_onchange_after_91-bootstrap-ub-tools)
-#   nvs         Linux: git checkout at ~/.nvs (see .chezmoiexternal.toml.tmpl)
 #   python      managed by uv
+#   node        managed by mise (dot_config/mise/config.toml)
 #   Paseo       Windows: the matchy233/paseo fork (run_after_89-install-paseo)
 #               Linux dev/desktop: stable fork CLI tarball via npm (run_onchange_after_25-paseo-daemon),
 #               with subsequent upgrades handled by the app
@@ -27,7 +27,7 @@ packages:
     - {name: starship, scoop: starship, apt: starship}
     - {name: vim, scoop: vim, apt: vim}
     - {name: uv, installer: uv}
-    - {name: nvs, scoop: nvs}
+    - {name: mise, scoop: mise, installer: mise}
     - {name: pnpm, scoop: pnpm, installer: pnpm}
     - {name: zoxide, scoop: zoxide, apt: zoxide}
     - {name: fzf, scoop: fzf, apt: fzf}

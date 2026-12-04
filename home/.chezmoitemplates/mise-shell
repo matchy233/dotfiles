@@ -1,0 +1,11 @@
+{{- if eq .chezmoi.os "darwin" -}}
+for _dir in /opt/homebrew/bin /opt/zerobrew/bin /opt/zerobrew/prefix/bin "$HOME/.local/share/mise/shims"; do
+{{- else -}}
+for _dir in "$HOME/.local/share/mise/shims"; do
+{{- end }}
+    case ":${PATH-}:" in
+        *":$_dir:"*) ;;
+        *) export PATH="$_dir${PATH:+:$PATH}" ;;
+    esac
+done
+unset _dir

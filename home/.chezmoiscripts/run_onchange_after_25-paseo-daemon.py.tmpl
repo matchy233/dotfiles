@@ -171,7 +171,7 @@ def main():
     prefix = share / "npm"
     paseo = prefix / "bin/paseo"
     pending = share / ".chezmoi-restart-pending"
-    path = os.pathsep.join([str(home / ".nvs/default/bin"), str(home / ".local/bin"), *os.get_exec_path()])
+    path = os.pathsep.join([str(home / ".local/share/mise/shims"), str(home / ".local/bin"), *os.get_exec_path()])
     env = {**os.environ, "PATH": path}
     version = ensure_fork(paseo, prefix, pending, env)
     if not version:

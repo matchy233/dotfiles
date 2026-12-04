@@ -12,13 +12,8 @@
 {{- end }}
     pull.args = ["--rebase"]
 {{ end -}}
-{{- /* nvs on Linux is a git checkout; Windows gets it from scoop (.chezmoidata/packages.yaml). */ -}}
-{{- if eq .chezmoi.os "linux" }}
-[".nvs"]
-    type = "git-repo"
-    url = "https://github.com/jasongin/nvs.git"
-    refreshPeriod = "168h"
 {{- /* Loaded by dot_config/tmux/tmux.conf. */}}
+{{- if ne .chezmoi.os "windows" }}
 {{- range list "tmux-resurrect" "tmux-continuum" }}
 [".local/share/tmux/plugins/{{ . }}"]
     type = "git-repo"

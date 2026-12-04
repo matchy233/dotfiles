@@ -103,18 +103,18 @@ class DaemonTest(unittest.TestCase):
 
         self.assertEqual([line for line in lines if line.startswith("ExecStart=")], [NEW_UNIT.strip()])
         self.assertIn(
-            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.nvs/default/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
+            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
             lines,
         )
 
-    def test_install_and_status_can_find_nvs_node_without_a_login_shell(self):
+    def test_install_and_status_can_find_mise_node_without_a_login_shell(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             code, _ = self.run_main(home)
 
         self.assertEqual(code, 0)
         path = self.which.call_args.kwargs["path"]
-        self.assertEqual(path.split(self.script.os.pathsep)[0], str(home / ".nvs/default/bin"))
+        self.assertEqual(path.split(self.script.os.pathsep)[0], str(home / ".local/share/mise/shims"))
         for command in self.commands:
             if command[1:] == ["--version"] or command[1:3] in (["install", "-g"], ["daemon", "status"]):
                 self.assertEqual(self.command_envs[tuple(command)]["PATH"], path)

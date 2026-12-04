@@ -196,7 +196,7 @@ The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork
   allow the release tarball dependencies and required native build scripts.
   "Update all hosts" upgrades an existing fork installation in the same prefix.
   `~/.config/systemd/user/paseo.service`
-  starts the CLI directly and includes `~/.nvs/default/bin` and `~/.local/bin` on
+  starts the CLI directly and includes `~/.local/share/mise/shims` and `~/.local/bin` on
   PATH so the updater can find npm and agents can find their CLIs. The script
   restarts the daemon after an install or a unit change (agents running in it
   stop). Once the daemon reports the installed fork version, the script removes
@@ -224,11 +224,12 @@ The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork
   settings file for local paths and project names before adding it: this
   repository is public.
 
-On Linux outside WSL, chezmoi prepends a managed nvs block to `~/.profile` and
+On Linux outside WSL, chezmoi prepends a managed mise shims block to `~/.profile` and
 `~/.bashrc` and preserves the rest of each file. The block runs before Ubuntu's
 non-interactive Bash return, so SSH commands also find Node and npm.
-`~/.zshenv` sets the same variables for zsh, and
-`~/.config/environment.d/zz-nvs.conf` makes them available to user services.
+`~/.zshenv` sets the same PATH entries for zsh (and zerobrew/Homebrew + mise shims
+on macOS), and `~/.config/environment.d/zz-mise.conf` makes them available to user
+services.
 Use a new SSH session for the shell changes and run `systemctl --user daemon-reload`
 to refresh a running user manager. Paseo keeps its own explicit PATH so the
 unit can start even before the manager has loaded the environment drop-in.

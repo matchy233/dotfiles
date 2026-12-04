@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# Install the global runtimes declared in ~/.config/mise/config.toml (currently Node LTS).
+# Runs after 20-install-packages and before 90-install-agent-skills so npx is ready on first apply.
+# config-sha256: {{ include "dot_config/mise/config.toml" | sha256sum }}
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from typing import Callable, Optional
+
+
+Runner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+def _mise_search_path(home: Path) -> str:
+    sep = ";" if sys.platform == "win32" else ":"
+    entries = [str(home / ".local/bin")]
+    if sys.platform == "win32":
+        local_appdata = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
+        entries.extend([
+            str(local_appdata / "Microsoft/WinGet/Links"),
+            str(home / "scoop/shims"),
+        ])
+    elif sys.platform == "darwin":
+        entries.extend([
+            "/opt/zerobrew/prefix/bin",
+            "/opt/zerobrew/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+        ])
+
+    for part in os.environ.get("PATH", "").split(sep):
+        if not part:
+            continue
+        if sys.platform.startswith("linux") and part.startswith("/mnt/"):
+            continue
+        entries.append(part)
+    return sep.join(dict.fromkeys(entries))
+
+
+def find_mise(home: Path) -> Optional[str]:
+    return shutil.which("mise", path=_mise_search_path(home))
+
+
+def install_mise_tools(home: Path, runner: Runner = subprocess.run) -> int:
+    mise = find_mise(home)
+    if mise is None:
+        print("mise: mise not found, skipped", file=sys.stderr)
+        return 0
+    result = runner([mise, "install", "--yes"], cwd=home, check=False)
+    return result.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(install_mise_tools(Path.home()))
