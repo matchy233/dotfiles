@@ -105,15 +105,6 @@
         "notes": "Light read-only work, second choice after Pi DeepSeek: codebase exploration, lookups, doc scans, summaries, swarm fan-out. Plan mode keeps it read-only; never for writing code."
       },
       {
-        "id": "t3-sonnet-crew",
-        "name": "Sonnet 5.5 · Crew orchestrator",
-        "provider": "claude-tesla",
-        "model": "claude-sonnet-5-5",
-        "modeId": "bypassPermissions",
-        "thinkingOptionId": "medium",
-        "notes": "Use as the /crew orchestrator thread (never run crew in an Opus discussion thread). Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
-      },
-      {
         "id": "t3-fable-verdict",
         "name": "Fable 5.2 · Short verdict",
         "provider": "claude-tesla",

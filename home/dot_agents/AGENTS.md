@@ -41,7 +41,7 @@ Keep interactive threads on the user's model. Before delegating, call `list_prof
 - **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
 - **Launch limits** (Paseo mode ceiling, verified 2026-12-04): orchestrator threads run unattended (Claude `bypassPermissions`, Codex/Antigravity `full-access`) and can launch every profile. Any other thread can launch only Claude (`plan`/`default`/`acceptEdits`/`auto`) and Codex (`auto`/`auto-review`) workers; Antigravity (any mode), `pi`, and unattended modes need the user or an orchestrator. When the preferred target is not launchable, take the next launchable one and say so; if none is (prose), give the user the profile name plus a ready brief. An unattended mode skips permission prompts only; still confirm destructive or outward-facing actions with the user.
 - **New worktree / workspace work**: start its own Paseo agent with a self-contained brief, reply with its link, and don't wait/relay unless asked; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
-- **`/crew`**: hand off orchestration to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the Opus thread unless `stay` is passed.
+- **`/crew`**: on Paseo, run it in the current thread, which must be unattended; on T3 Code, hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) thread unless `stay` is passed.
 - Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
 
 ## Writing Code (ub-mode) & Comments
