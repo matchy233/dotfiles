@@ -36,6 +36,7 @@ Documents
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
 .gnupg
+.zprofile
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
 {{- if and (eq .chezmoi.os "linux") $daemonRole }}
