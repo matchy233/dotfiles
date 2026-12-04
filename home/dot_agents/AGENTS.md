@@ -2,143 +2,67 @@
 
 ## Language & Wording (Chinese replies)
 
-- Reply in the language of the user's latest message, even when the handoff prompt, a subagent's report, tool output or the repo is in another language.
-- **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (just state the point, don't announce it).
-- Avoid jargon, buzzwords, and business-speak — write plainly.
-- Keep technical terms in English (`import`, lazy initialization, etc.); explain them in plain Chinese around the term.
-- Skip forced analogies/metaphors when a direct explanation works better.
-
+- Reply in the language of the user's latest message, even when the handoff prompt, subagent reports, tool output, or repo differ.
+- **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (state the point directly).
+- Write plainly without jargon or buzzwords; keep technical terms in English (`import`, lazy initialization, etc.) and explain in plain Chinese around them; skip forced analogies.
 
 ## Git Workflow
 
-- Check for a git repo at session start. If missing, ask before `git init` — unless the user says git isn't needed.
-- Commit atomically: one logical change per commit, immediately after it's done. One intent each, structural and behavioral changes in separate commits, each commit buildable and revertible on its own.
-- The message states what changed and why, with the background a future reader cannot recover from the diff.
-- Never add `Co-Authored-By` or other AI attribution lines.
-- Keep history linear: rebase or fast-forward; never create merge commits.
-- Show the PR title and body and wait for approval before opening any PR. A draft PR is public too, so it needs the same approval.
-- Match `git log`'s existing style. No history yet? Use **Conventional Commits**:
-    ```
-    feat: add user authentication module
-    fix: correct off-by-one in pagination logic
-    docs: update API usage examples
-    refactor: extract validation into shared utility
-    test: add unit tests for order calculation
-    chore: configure eslint and prettier
-    ```
+- Check for a git repo at session start; ask before `git init` unless the user says git isn't needed.
+- Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
+- Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
+- Keep history linear (rebase or fast-forward, no merge commits).
+- Show the PR title and body and wait for approval before opening any PR (including draft PRs).
+- Match `git log`'s style; with no history yet, use Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
 
-## Scripting
+## Scripting & Tool Output
 
-- Prefer Python over bash / PowerShell for scripts — avoids symbol-escaping issues (quotes, `$`, backticks).
-- Use bash / PowerShell only for trivial one-liners or shell-specific needs (pipelines, native CLI calls).
-- On Windows, run commands in PowerShell, not Git Bash: Git Bash expands `$VAR` and rewrites `/mnt/c/...` paths before they reach `wsl`. For a WSL script, write it to a file and run `wsl bash <path>`.
-- A toolchain only one repo needs stays in that repo, not in chezmoi `packages.yaml`: pin it with the language's own file (`.python-version` for uv, `rust-toolchain.toml` for rustup, `.node-version` for mise, the `toolchain` line in `go.mod`), or `pixi.toml` only when the repo needs conda-forge/bioconda packages. Ask before adding anything every machine installs.
-
-## Tool Output
-
-Every line a tool returns stays in the context and is re-read on every later turn of the session. Keep it small:
-
-- Search with `rg -l` for a file list and `rg -m 5` for examples. A full-tree grep dump is never worth it.
-- Read a range, not a file: `rg -n` to locate, then `sed -n '120,160p'`. No `cat` on source files.
-- Pipe test, build and log output through `tail -40` or `head -40`. Never re-read a log you already quoted.
-- Diffs and generated files: read the changed hunks, or the first 50 lines.
-- Keep a session under ~120k context. Past that, compact at a task boundary or start a fresh session with a 2-3k brief instead of carrying the old context forward.
-
-## Skills Hub
-
-- Every skill added to `home/dot_agents/skills-lock.json` is also added to `home/dot_agents/manual-skills.json` (hidden from every agent's menu, run only by an explicit `/name`), unless the user says it should auto-trigger.
-- Never install a skill that duplicates one already in the lock, or one that configures its own plugin.
+- Prefer Python over bash / PowerShell to avoid quoting/escaping bugs; use shell only for trivial one-liners or native CLI pipelines.
+- On Windows, run commands in PowerShell, never Git Bash (`$VAR` expansion and `/mnt/c/...` rewriting break `wsl`); write WSL scripts to a file and run `wsl bash <path>`.
+- Single-repo toolchains stay pinned in that repo (`.python-version`, `rust-toolchain.toml`, `.node-version`, `go.mod`, or `pixi.toml` for conda-forge/bioconda), never chezmoi `packages.yaml`; ask before adding machine-wide installs.
+- Keep tool output small: `rg -l` / `rg -m 5`, read targeted ranges (no full-file `cat`), pipe logs/tests through `tail -40` or `head -40` without re-reading quoted logs, read changed hunks or first 50 lines of diffs/generated files, and compact or hand off with a 2–3k brief past ~120k context.
 
 ## Environment & Boundaries
 
-- Never infer the user's timezone, location or locale from the language they write in. Read it from the machine or ask; if a placeholder is unavoidable, use UTC and say so.
-- An approval stays given: once the user has said to push, merge or build something, do it without asking again. Ask again only when new facts change the risk.
-- Before pushing or publishing anything public (a public repo, PR, issue, discussion, package or plugin registry), check that no local absolute paths, usernames, device names, IP addresses or ports appear in files, commit messages or text, unless the user explicitly approves that item. Derive machine values at render time or keep them in `brain/`.
+- Never infer timezone, location, or locale from the user's language; read from the machine or ask (state UTC if a placeholder is unavoidable).
+- An approval stays given (push, merge, build) until new facts change the risk.
+- Before publishing anything public (repo, PR, issue, discussion, package, plugin registry), verify no local absolute paths, usernames, device names, IPs, or ports appear in files, commit messages, or text without explicit approval; derive machine values at render time or keep them in `brain/`.
+- When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
+- Before assuming POSIX/GNU/Homebrew defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
 
 ## Subagent Model Routing (Paseo)
 
-Keep interactive discussion threads on the user's chosen model (typically Claude Opus 5.5). When delegating subagents or child tasks, route strictly by task type and pick the cheapest target that can do the job; Claude Opus is reserved for UI and design work:
+Keep interactive discussion threads on the user's model (typically `claude-opus-5-5`); delegate strictly by task type using the cheapest capable target (Opus is for UI/design only):
 
-- **UI / frontend implementation** (components, styling, layout, client-side visual polish): `claude-opus-5-5` (`effort: medium`; `high` only for design drafts).
-- **Plans and logic or architecture design**: `claude-opus-5-5` (`effort: high`).
-- **General execution** (backend, business logic, refactors, bug fixes; anything non-UI that needs judgment): pick by availability: Codex Sol (`gpt-6.2-sol`, `reasoningEffort: high`) when a written spec leaves no design choice open, then Gemini Hydrogen (`antigravity` / `gemini-4-hydrogen`, thinking `high`), then Claude Sonnet 5.5 (`effort: high`). Do not spawn Claude Opus subagents for non-UI implementation.
-- **Simple execution** (scripts, config, mechanical refactors, straightforward tests): Pi with Kimi K3.1 Pro (`pi` / `moonshotai-cn/kimi-k3.1-pro`). Hand it exact steps.
-- **Automation** (running checks and test suites, git chores, batch edits, scheduled jobs): Pi with DeepSeek Flash (`pi` / `deepseek/deepseek-flash`). Use no other DeepSeek model.
-- **Claude Fable 5.2 and GPT Astra**: expensive. Use them only for unattended runs (`/crew autopilot`, or when the user says they won't handle the implementation phase) or when the user asks, and only to read and review with a short verdict (pass/block and at most 3 blocking points). Never ask them to write code, write plans or produce long output.
-- **Quick read-only codebase lookups or doc scans**: lightweight/cheap model (`claude-haiku-5-5` or native explore subagent).
-- **Prose deliverables** (docs, READMEs, guides, PR titles and bodies, issues, discussions): never a Codex model; draft with Gemini Neon (`antigravity` / `gemini-4-neon`, thinking `high`) from a brief of verified facts. Show the draft to the user before publishing.
-- **Work the user sends to a new worktree or workspace**: start it as its own Paseo agent there with a self-contained brief and reply with its link. Don't wait on it or relay its messages unless asked.
-- **When delegated work finishes**: say which agents and worktrees are safe to archive (branch merged, nothing uncommitted) and which are not, and why.
-- **Crew runs (`/crew`)**: never run the orchestrator in an Opus discussion thread; hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the discussion thread (unless the user explicitly passes `stay`).
+- **UI / frontend**: `claude-opus-5-5` (`effort: medium`; `high` for design drafts).
+- **Plans / logic or architecture design**: `claude-opus-5-5` (`effort: high`).
+- **Non-UI execution needing judgment** (backend, refactors, bug fixes): `gpt-6.2-sol` (`reasoningEffort: high`) when spec leaves no design choice open, then `gemini-4-hydrogen` (thinking `high`), then `claude-sonnet-5-5` (`effort: high`). Never spawn Opus for non-UI code.
+- **Simple mechanical execution** (scripts, config, straightforward tests): `pi` / `moonshotai-cn/kimi-k3.1-pro` with exact steps.
+- **Automation** (test suites, git chores, batch edits, scheduled jobs): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model).
+- **Review-only (`claude-fable-5-2`, `gpt-astra`)**: expensive — only for unattended runs (`/crew autopilot` or user-delegated implementation) or explicit request; return pass/block and <=3 blocking points, never code, plans, or long prose.
+- **Quick read-only codebase/doc lookups**: `claude-haiku-5-5` or explore subagent.
+- **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
+- **New worktree / workspace work**: start its own Paseo agent with a self-contained brief, reply with its link, and don't wait/relay unless asked; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
+- **`/crew`**: hand off orchestration to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the Opus thread unless `stay` is passed.
+- Always check Paseo `list_profiles` first and never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
 
-Check Paseo's `list_profiles` first and prefer a matching user profile; never swap providers silently if a target is unavailable.
+## Writing Code (ub-mode) & Comments
 
-Switching providers (for example when one runs out of quota) is the user's decision. An explicit request for an unattended run ("overnight", "autopilot", "yolo", "keep going until it works") is that decision for the whole run: any provider that fails on quota, usage or rate limits may be replaced by another available profile for the same role. Log each switch and list it in the report.
+- Load `ub-mode` before writing or changing code in any repo (config, docs, one-off commands exempt); for `.ts`/`.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` directly (manual-only).
+- Run `crapper`, `dryer`, and `mutator` when the repo has tests and a supported language (Clojure, Java, Go, TypeScript, Rust, Python), or explain any skip in the final report; run `~/.agents/tools/unclebob/<tool>/<tool>` (Unix) or `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>` (Windows) from project root, and fix tool bugs only in separate fork checkouts.
+- Cover everything a requested reference implementation supports, or list omissions explicitly.
+- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`.
+- **Code comments** (docstrings count): default none; add only for non-inferable verified facts — (1) invariant, ordering, or trap a refactor must preserve, (2) sync tag or link to issue/spec/ADR, or (3) one-line durable why / rejected alternative. Never restate code, describe plans, or invent rationales; enforce conventions via types/tests/lint/AGENTS.md, and update or delete comments with the code.
 
-## Writing Code (ub-mode)
+## Tests & Deliverables
 
-- Before writing or changing code, load the `ub-mode` skill and follow it: First Make it Work, Then Make it Right, Practice. This applies to code in any repo, not only when the user types `/ub-mode`. Config files, docs and one-off shell commands are exempt.
-- Before reading or changing `.ts` or `.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` and follow it. Like `ub-mode`, this applies in any repo, not only when the user types `/typescript-best-practices`. Read the file rather than calling it through the Skill tool: that skill is manual-only, so the Skill tool refuses it.
-- Run `crapper`, `dryer` and `mutator` on the changed code when the repo has tests and its language is supported (Clojure, Java, Go, TypeScript, Rust, Python). If you skip a tool, say which and why in the final report.
-- When told to follow or copy a reference implementation, cover everything the reference supports. List any part you leave out instead of skipping it silently.
-- Where ub-mode conflicts with this file, this file wins:
-    - "Commit and Push": commit per Git Workflow below; push only when the user asks, and branch first when on the default branch.
-    - "Keep a Log": the log is `brain/logs/<agent-identity>-YYYY-MM-DD.md`.
-
-### Tool locations
-
-- `crapper`, `dryer` and `mutator` are not part of the `ub-mode` skill install; chezmoi checks them out as git-repo externals at `~/.agents/tools/unclebob/<tool>/`. `.chezmoidata/ub-tools.yaml` names each one's repo and branch: `mutator` and `crapper` follow the `windows` branch of the user's forks (upstream Windows fixes rebased onto unclebob's tree); `dryer` is upstream. Fix tool bugs in a separate checkout of the fork, not in `~/.agents/tools/`.
-- Run `~/.agents/tools/unclebob/<tool>/<tool>` from a project root (Linux/macOS); on Windows run `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>`. A chezmoi script builds each tool's `.venv` with uv (and installs uv if missing). `mutator` expects `crapper` next to it, which this layout provides.
-
-## Code Comments
-
-Default: no new inline comments (docstrings count as comments). Add one only when a future editor needs a verified fact that is hard to infer from the code, and only for one of these:
-
-- a contract or invariant a refactor or cleanup must not break, including external constraints, required ordering, and non-obvious traps;
-- a pointer out of the code: a sync tag for code that must change together, or a link to the issue, spec, or ADR behind a decision;
-- a durable why that would otherwise be lost, including a rejected alternative, in one line.
-
-Never restate what the code does, describe a plan instead of the result, or invent a rationale. Put conventions in AGENTS.md; put anything enforceable in types, tests, or lint, not in a comment.
-
-Comments carry the same weight as code: write them when the fact is created, and update or delete them in the same change as the code they describe.
-
-## Tests
-
-- During development, tests written under `tdd` or `ub-mode` are scaffolding that checks the code is complete and working. They are what `crapper`, `dryer` and `mutator` run against. Running existing tests is always allowed.
-- Scaffolding tests stay out of commits and PRs: keep them untracked or under `brain/`. A PR carries only tests that CI runs and that pin business behavior.
-- Shipped unit tests have a different purpose: they pin business behavior. Before a feature is integrated and shipped, rewrite them from scratch instead of promoting the scaffolding. They must cover the expected inputs and outputs in real business scenarios, and, once the feature is live, every corner case found later, so fixes and version updates don't break it.
-- Do not add shipped unit tests before the feature is finalized for release.
-
-## Deliverables
-
-Write every deliverable as a self-contained final-state artifact. Fold feedback into the final wording; do not mention drafts, versions, review rounds, or superseded decisions unless a changelog or decision record is explicitly requested.
+- `tdd` / `ub-mode` scaffolding tests stay untracked or in `brain/`, never committed; before shipping a feature, rewrite shipped PR tests from scratch around real business scenarios and later corner-case regressions.
+- Write final-state self-contained deliverables; fold feedback cleanly without mentioning drafts, versions, review rounds, or superseded decisions unless requested.
 
 ## Brain (Code Repos)
 
-Each repo keeps a `brain/` directory at its root: project memory plus work records, shared by every agent.
+Shared local repo memory at repo root `brain/` (in a worktree: parent of `git rev-parse --path-format=absolute --git-common-dir`; keep legacy `worklogs/` as-is unless asked):
 
-- `brain/index.md` — entry point: relative markdown links (`[title](notes/x.md)`) to every note, design doc, plan and changelog, plus the `logs/` folder and other artifact folders. No inlined content.
-- `brain/notes/` — durable project knowledge: gotchas, decisions the user stated, tool quirks. One topic per file, lowercase-hyphenated name, under ~50 lines.
-- `brain/design/` — architecture decisions, component design, API contracts.
-- `brain/changelog/` — what changed and why, beyond `git log`.
-- `brain/plans/` — execution-ready plans a subagent can run with.
-- `brain/logs/<agent-identity>-YYYY-MM-DD.md` — operation logs: purpose, key decisions and reasoning, branch/base or remote-sync corrections, abandoned approaches with reasons, current local state.
-
-Reading:
-
-- At session start in a repo, read `brain/index.md` if it exists, then the notes relevant to the task.
-- In a git worktree, `brain/` lives in the main checkout: the parent of `git rev-parse --path-format=absolute --git-common-dir`.
-- `worklogs` next to `brain/` is a symlink kept for old path references; write through `brain/`. A repo with a real `worklogs/` directory and no `brain/` hasn't been migrated: use `worklogs/` the same way and don't rename it unless the user asks (scheduled tasks may reference its paths).
-
-Writing:
-
-- After a correction or a stated decision that would matter in a different task, add or update a note in `brain/notes/` and its index line. Merge into an existing note before creating a new one; delete notes that turn out wrong.
-- If a lesson can be enforced by a lint rule, hook, script, or permission setting, propose that instead of a note.
-- Preferences that apply to every project belong in this global file, not a repo brain: propose the edit to the user instead of writing it into the repo.
-- The `reflect` skill does this routing for a whole conversation; `correct` turns repeated mistakes into checks.
-
-The brain is local by default:
-
-- Don't stage/commit `brain/` files unless the user explicitly asks for a specific one.
-- `/brain/` and `/worklogs` are ignored by the global git ignore (`~/.config/git/ignore`, managed by chezmoi), so repos don't need a `.gitignore` entry.
-- Summarize useful brain content in the PR body instead of committing the files.
+- Layout: `index.md` (relative links to every folder/doc, no inlined content), `notes/` (durable project knowledge, lowercase-hyphenated, <=~50 lines), `design/`, `changelog/`, `plans/`, `logs/<agent-identity>-YYYY-MM-DD.md`.
+- Read `brain/index.md` and relevant notes at session start; write/merge durable project notes or propose global rule/lint changes when corrected (`/reflect`, `/correct`).
+- Local by default (ignored via global `~/.config/git/ignore`): never stage/commit `brain/` unless asked; summarize useful context in the PR body.
