@@ -140,3 +140,23 @@ class MiseEnvironmentTest(unittest.TestCase):
             f"PATH={directory}/.local/share/mise/shims:{baseline_path}",
             result.stdout.splitlines(),
         )
+
+    def test_darwin_package_installer_template_renders_valid_python(self) -> None:
+        data = json.dumps({"chezmoi": {"os": "darwin", "homeDir": "/Users/someone"}, "role": "dev"})
+        rendered = subprocess.run(
+            [
+                "chezmoi",
+                "--source",
+                str(ROOT),
+                "execute-template",
+                "--override-data",
+                data,
+                "--file",
+                str(ROOT / "home/.chezmoiscripts/run_onchange_after_20-install-packages.py.tmpl"),
+            ],
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        self.assertIn("install_darwin_packages", rendered)
+        compile(rendered, "20-install-packages.py", "exec")

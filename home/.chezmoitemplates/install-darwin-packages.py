@@ -54,24 +54,25 @@ def _bootstrap_package_manager() -> tuple[str | None, str | None]:
     return None, None
 
 
-def _install_formulas(formulas: list[str], zb: str | None, brew: str | None) -> None:
-    if not formulas:
-        return
+def _zb_install_missing(zb: str, missing: list[str]) -> list[str]:
+    fallback: list[str] = []
+    for pkg in missing:
+        if subprocess.run([zb, "install", pkg], check=False).returncode != 0:
+            fallback.append(pkg)
+    return fallback
+
+
+def _missing_formulas(formulas: list[str], zb: str | None, brew: str | None) -> list[str]:
     installed_zb = _installed_packages([zb, "list"]) if zb else set()
     installed_brew = _installed_packages([brew, "list", "--formula"]) if brew else set()
-    missing = [pkg for pkg in formulas if pkg not in installed_zb and pkg not in installed_brew]
+    return [pkg for pkg in formulas if pkg not in installed_zb and pkg not in installed_brew]
+
+
+def _install_formulas(formulas: list[str], zb: str | None, brew: str | None) -> None:
+    missing = _missing_formulas(formulas, zb, brew)
     if not missing:
         return
-
-    fallback: list[str] = []
-    if zb:
-        for pkg in missing:
-            done = subprocess.run([zb, "install", pkg], check=False)
-            if done.returncode != 0:
-                fallback.append(pkg)
-    else:
-        fallback = missing
-
+    fallback = _zb_install_missing(zb, missing) if zb else missing
     if fallback and brew:
         subprocess.run([brew, "install", *fallback], check=True)
     elif fallback:
@@ -79,8 +80,6 @@ def _install_formulas(formulas: list[str], zb: str | None, brew: str | None) -> 
 
 
 def _install_casks(casks: list[str], brew: str | None) -> None:
-    if not casks:
-        return
     if not brew:
         print(f"brew install --cask {shlex.join(casks)}", flush=True)
         return
@@ -106,16 +105,23 @@ def _run_unix_installer(tool: str, home: Path) -> None:
         subprocess.run(["sh", str(script), *args], env=os.environ | extra_env, check=True)
 
 
-def install_darwin_packages(home: Path, role: str, packages: list[dict]) -> None:
-    use_darwin_path(home)
-    (home / ".local/bin").mkdir(parents=True, exist_ok=True)
-    zb, brew = _bootstrap_package_manager()
-    if zb or brew:
-        _install_formulas([e["brew"] for e in packages if e.get("brew")], zb, brew)
-        _install_casks([e["cask"] for e in packages if e.get("cask")], brew)
-
+def _install_standalone_tools(home: Path, packages: list[dict]) -> None:
     for entry in packages:
         tool = entry.get("installer")
         if tool and not entry.get("brew") and not entry.get("cask") and not shutil.which(tool):
             print(f"Installing {tool} for the current user", flush=True)
             _run_unix_installer(tool, home)
+
+
+def install_darwin_packages(home: Path, role: str, packages: list[dict]) -> None:
+    use_darwin_path(home)
+    (home / ".local/bin").mkdir(parents=True, exist_ok=True)
+    zb, brew = _bootstrap_package_manager()
+    if zb or brew:
+        formulas = [e["brew"] for e in packages if e.get("brew")]
+        casks = [e["cask"] for e in packages if e.get("cask")]
+        if formulas:
+            _install_formulas(formulas, zb, brew)
+        if casks:
+            _install_casks(casks, brew)
+    _install_standalone_tools(home, packages)

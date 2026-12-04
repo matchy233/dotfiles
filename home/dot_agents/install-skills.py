@@ -182,31 +182,26 @@ def _stage_docs(
         target.write_bytes(content)
 
 
-def _find_npx(home: Optional[Path] = None) -> Optional[str]:
-    root = home or Path.home()
-    entries: List[str] = []
+def _preferred_npx_dirs(root: Path) -> List[str]:
     if sys.platform == "win32":
         local_appdata = Path(os.environ.get("LOCALAPPDATA") or (root / "AppData/Local"))
-        entries.extend([
-            str(local_appdata / "mise/shims"),
-            str(root / "scoop/shims"),
+        return [str(local_appdata / "mise/shims"), str(root / "scoop/shims")]
+    dirs = [str(root / ".local/share/mise/shims"), str(root / ".local/bin")]
+    if sys.platform == "darwin":
+        dirs.extend([
+            "/opt/zerobrew/prefix/bin",
+            "/opt/zerobrew/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
         ])
-    else:
-        entries.extend([
-            str(root / ".local/share/mise/shims"),
-            str(root / ".local/bin"),
-        ])
-        if sys.platform == "darwin":
-            entries.extend([
-                "/opt/zerobrew/prefix/bin",
-                "/opt/zerobrew/bin",
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-            ])
+    return dirs
 
+
+def _find_npx(home: Optional[Path] = None) -> Optional[str]:
+    root = home or Path.home()
+    entries = _preferred_npx_dirs(root)
     sep = ";" if sys.platform == "win32" else ":"
-    raw_path = os.environ.get("PATH", "")
-    for part in raw_path.split(sep):
+    for part in os.environ.get("PATH", "").split(sep):
         if not part:
             continue
         if sys.platform != "win32" and part.startswith("/mnt/"):

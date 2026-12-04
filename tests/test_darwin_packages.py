@@ -1,8 +1,6 @@
 import contextlib
 import io
-import json
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -13,32 +11,9 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 TEMPLATE = ROOT / "home/.chezmoitemplates/install-darwin-packages.py"
-SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_20-install-packages.py.tmpl"
 
 
 class DarwinPackagesTest(unittest.TestCase):
-    def test_darwin_template_renders_via_chezmoi(self) -> None:
-        if not shutil.which("chezmoi"):
-            self.skipTest("chezmoi is unavailable")
-        data = json.dumps({"chezmoi": {"os": "darwin", "homeDir": "/Users/someone"}, "role": "dev"})
-        rendered = subprocess.run(
-            [
-                "chezmoi",
-                "--source",
-                str(ROOT),
-                "execute-template",
-                "--override-data",
-                data,
-                "--file",
-                str(SCRIPT),
-            ],
-            capture_output=True,
-            encoding="utf-8",
-            check=True,
-        ).stdout
-        self.assertIn("install_darwin_packages", rendered)
-        compile(rendered, str(SCRIPT), "exec")
-
     def test_zerobrew_installs_only_missing_formulas_and_falls_back_to_brew(self) -> None:
         module = load_script(TEMPLATE)
         commands = []
@@ -55,13 +30,20 @@ class DarwinPackagesTest(unittest.TestCase):
         def fake_run(command, **kwargs):
             commands.append(list(command))
             if command[:2] == ["/opt/zerobrew/prefix/bin/zb", "list"]:
+                self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
+                self.assertFalse(kwargs.get("check", True))
                 return subprocess.CompletedProcess(command, 0, stdout="starship 1.0.0\ngit 2.0.0\n", stderr="")
             if command[:3] == ["/opt/zerobrew/prefix/bin/zb", "install", "unusual-formula"]:
+                self.assertFalse(kwargs.get("check", True))
                 return subprocess.CompletedProcess(command, 1, stdout="", stderr="unsupported")
             if command[:3] == ["/opt/homebrew/bin/brew", "list", "--formula"]:
+                self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
                 return subprocess.CompletedProcess(command, 0, stdout="git\n", stderr="")
             if command[:3] == ["/opt/homebrew/bin/brew", "list", "--cask"]:
-                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+                self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
+                return subprocess.CompletedProcess(command, 0, stdout="already-cask\n", stderr="")
+            if command[0] == "/opt/homebrew/bin/brew" and command[1] == "install":
+                self.assertTrue(kwargs.get("check"))
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
         packages = [
@@ -69,6 +51,7 @@ class DarwinPackagesTest(unittest.TestCase):
             {"name": "mise", "brew": "mise"},
             {"name": "unusual", "brew": "unusual-formula"},
             {"name": "1password-cli", "cask": "1password-cli"},
+            {"name": "already-cask", "cask": "already-cask"},
             {"name": "rustup", "installer": "rustup"},
         ]
 
@@ -113,6 +96,94 @@ class DarwinPackagesTest(unittest.TestCase):
 
         self.assertIn(["/opt/zerobrew/prefix/bin/zb", "install", "mise"], commands)
         self.assertIn("brew install --cask 1password-cli", stdout.getvalue())
+
+    def test_missing_managers_prints_install_hint_and_runs_standalone_installer(self) -> None:
+        module = load_script(TEMPLATE)
+        commands = []
+
+        def fake_run(command, **kwargs):
+            commands.append(list(command))
+            if command[0] in ("curl", "sh"):
+                self.assertTrue(kwargs.get("check"))
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        packages = [
+            {"name": "mise", "brew": "mise"},
+            {"name": "rustup", "installer": "rustup"},
+        ]
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            with mock.patch.object(module.shutil, "which", return_value=None), \
+                 mock.patch.object(module.sys.stdin, "isatty", return_value=False), \
+                 mock.patch.object(module.subprocess, "run", side_effect=fake_run), \
+                 contextlib.redirect_stdout(stdout):
+                module.install_darwin_packages(home, "dev", packages)
+
+        self.assertIn("https://zerobrew.rs/install", stdout.getvalue())
+        self.assertTrue(any(cmd[0] == "curl" and "sh.rustup.rs" in cmd[-1] for cmd in commands))
+        self.assertTrue(any(cmd[0] == "sh" and "--no-modify-path" in cmd for cmd in commands))
+
+    def test_tty_installs_zerobrew_when_both_managers_are_missing(self) -> None:
+        module = load_script(TEMPLATE)
+        commands = []
+
+        def fake_run(command, **kwargs):
+            commands.append(list(command))
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(module.shutil, "which", return_value=None), \
+                 mock.patch.object(module.sys.stdin, "isatty", return_value=True), \
+                 mock.patch.object(module.subprocess, "run", side_effect=fake_run):
+                module.install_darwin_packages(Path(directory), "base", [])
+
+        self.assertTrue(any("zerobrew.rs/install" in " ".join(cmd) for cmd in commands))
+
+    def test_brew_only_installs_missing_formulas_and_skips_installed(self) -> None:
+        module = load_script(TEMPLATE)
+        commands = []
+
+        def fake_which(command: str, path: str | None = None) -> str | None:
+            return "/opt/homebrew/bin/brew" if command == "brew" else None
+
+        def fake_run(command, **kwargs):
+            commands.append(list(command))
+            if command[:3] == ["/opt/homebrew/bin/brew", "list", "--formula"]:
+                return subprocess.CompletedProcess(command, 0, stdout="git\n", stderr="")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        packages = [
+            {"name": "git", "brew": "git"},
+            {"name": "mise", "brew": "mise"},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(module.shutil, "which", side_effect=fake_which), \
+                 mock.patch.object(module.subprocess, "run", side_effect=fake_run):
+                module.install_darwin_packages(Path(directory), "base", packages)
+
+        self.assertIn(["/opt/homebrew/bin/brew", "install", "mise"], commands)
+        self.assertNotIn(["/opt/homebrew/bin/brew", "install", "git"], commands)
+
+    def test_zerobrew_failure_without_brew_prints_manual_install_hint(self) -> None:
+        module = load_script(TEMPLATE)
+
+        def fake_which(command: str, path: str | None = None) -> str | None:
+            return "/opt/zerobrew/prefix/bin/zb" if command == "zb" else None
+
+        def fake_run(command, **kwargs):
+            if command[:2] == ["/opt/zerobrew/prefix/bin/zb", "install"]:
+                return subprocess.CompletedProcess(command, 1, stdout="", stderr="fail")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        stderr = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(module.shutil, "which", side_effect=fake_which), \
+                 mock.patch.object(module.subprocess, "run", side_effect=fake_run), \
+                 contextlib.redirect_stderr(stderr):
+                module.install_darwin_packages(Path(directory), "base", [{"name": "x", "brew": "weird-pkg"}])
+
+        self.assertIn("weird-pkg", stderr.getvalue())
 
 
 if __name__ == "__main__":

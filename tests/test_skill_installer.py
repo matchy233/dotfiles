@@ -161,6 +161,39 @@ class SkillInstallerTest(unittest.TestCase):
 
         self.assertEqual(calls[0][0], "/opt/zerobrew/prefix/bin/npx")
 
+    def test_windows_finds_npx_in_mise_shims(self) -> None:
+        installer = load_installer()
+        calls: List[Any] = []
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, [])
+            local_app = home / "AppData/Local"
+            expected = str(local_app / "mise/shims")
+
+            def which_win(command: str, path: Optional[str] = None) -> Optional[str]:
+                if path and expected in path.split(";"):
+                    return f"{expected}/{command}"
+                return None
+
+            with mock.patch.object(installer.sys, "platform", "win32"), \
+                    mock.patch.object(installer.shutil, "which", which_win), \
+                    mock.patch.dict(installer.os.environ, {"PATH": r"C:\Windows\System32", "LOCALAPPDATA": str(local_app)}):
+                installer.install_skills(
+                    home, runner=lambda command, **kwargs: calls.append(command)
+                )
+
+        self.assertEqual(calls[0][0], f"{expected}/npx")
+
+    def test_windows_falls_back_to_home_appdata_when_localappdata_missing(self) -> None:
+        installer = load_installer()
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            expected = str(home / "AppData/Local/mise/shims")
+            with mock.patch.object(installer.sys, "platform", "win32"), \
+                    mock.patch.dict(installer.os.environ, {"PATH": ""}, clear=True):
+                dirs = installer._preferred_npx_dirs(home)
+        self.assertEqual(dirs[0], expected)
+
     def test_installs_declared_skills_and_preserves_undeclared(self) -> None:
         installer = load_installer()
         calls: List[Any] = []
