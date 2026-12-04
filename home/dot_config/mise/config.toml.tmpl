@@ -1,0 +1,6 @@
+[tools]
+node = "lts"
+{{- if and (ne .chezmoi.os "windows") (has (dig "role" "server" .) (list "dev" "desktop")) }}
+# Windows takes codex from scoop (.chezmoidata/packages.yaml).
+codex = "latest"
+{{- end }}

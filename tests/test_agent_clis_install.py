@@ -26,8 +26,6 @@ class AgentClisInstallTest(unittest.TestCase):
         def fake_which(command: str, path: str | None = None) -> str | None:
             if command == "claude":
                 return "/Users/someone/.local/bin/claude"
-            if command == "npm":
-                return "/Users/someone/.local/share/mise/shims/npm"
             return None
 
         def fake_run(command, **kwargs):
@@ -46,20 +44,15 @@ class AgentClisInstallTest(unittest.TestCase):
         self.assertFalse(any("claude.ai/install" in line for line in joined))
         self.assertTrue(any("pi.dev/install.sh" in line for line in joined))
         self.assertTrue(any("antigravity.google/cli/install.sh" in line for line in joined))
-        self.assertIn(
-            ["/Users/someone/.local/share/mise/shims/npm", "install", "-g", "@openai/codex"],
-            commands,
-        )
+        self.assertFalse(any("codex" in line for line in joined))
 
-    def test_installs_missing_agent_clis_on_windows_using_powershell_and_npm(self) -> None:
+    def test_installs_missing_agent_clis_on_windows_using_powershell(self) -> None:
         script = load_script(SCRIPT)
         commands = []
 
         def fake_which(command: str, path: str | None = None) -> str | None:
             if command in ("pwsh", "powershell"):
                 return "C:/Program Files/PowerShell/7/pwsh.exe"
-            if command == "npm":
-                return "C:/Users/someone/AppData/Local/mise/shims/npm.cmd"
             return None
 
         def fake_run(command, **kwargs):
@@ -78,10 +71,7 @@ class AgentClisInstallTest(unittest.TestCase):
         self.assertTrue(any("claude.ai/install.ps1" in line for line in joined))
         self.assertTrue(any("pi.dev/install.ps1" in line for line in joined))
         self.assertTrue(any("antigravity.google/cli/install.ps1" in line for line in joined))
-        self.assertIn(
-            ["C:/Users/someone/AppData/Local/mise/shims/npm.cmd", "install", "-g", "@openai/codex"],
-            commands,
-        )
+        self.assertFalse(any("codex" in line for line in joined))
 
     def test_returns_nonzero_when_installers_fail_or_prerequisites_missing(self) -> None:
         script = load_script(SCRIPT)

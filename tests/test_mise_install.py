@@ -1,9 +1,12 @@
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
@@ -12,16 +15,41 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_onchange_after_22-mise-install.py.tmpl"
-CONFIG = ROOT / "home/dot_config/mise/config.toml"
+CONFIG = ROOT / "home/dot_config/mise/config.toml.tmpl"
+
+
+def mise_tools(os_name: str, role: str, release: str = "generic") -> dict:
+    data = json.dumps({"chezmoi": {"os": os_name, "kernel": {"osrelease": release}}, "role": role})
+    rendered = subprocess.run(
+        ["chezmoi", "--source", str(ROOT), "execute-template", "--override-data", data, "--file", str(CONFIG)],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+    return tomllib.loads(rendered)["tools"]
+
+
+@unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+class MiseConfigTest(unittest.TestCase):
+    def test_every_machine_gets_node_lts(self) -> None:
+        for os_name in ("windows", "darwin", "linux"):
+            for role in ("server", "dev"):
+                with self.subTest(os=os_name, role=role):
+                    self.assertEqual(mise_tools(os_name, role)["node"], "lts")
+
+    def test_unix_dev_machines_get_codex_from_mise(self) -> None:
+        for os_name, role in (("darwin", "desktop"), ("linux", "dev")):
+            with self.subTest(os=os_name, role=role):
+                self.assertEqual(mise_tools(os_name, role)["codex"], "latest")
+        self.assertIn("codex", mise_tools("linux", "dev", "microsoft-standard-WSL2"))
+
+    def test_servers_and_windows_get_no_codex_from_mise(self) -> None:
+        for os_name, role in (("linux", "server"), ("darwin", "server"), ("windows", "desktop")):
+            with self.subTest(os=os_name, role=role):
+                self.assertNotIn("codex", mise_tools(os_name, role))
 
 
 class MiseInstallTest(unittest.TestCase):
-    def test_mise_config_declares_node_lts(self) -> None:
-        self.assertTrue(CONFIG.is_file(), CONFIG)
-        text = CONFIG.read_text(encoding="utf-8")
-        self.assertIn("[tools]", text)
-        self.assertIn('node = "lts"', text)
-
     def test_skips_cleanly_when_mise_is_missing(self) -> None:
         script = load_script(SCRIPT)
         with tempfile.TemporaryDirectory() as directory:

@@ -28,7 +28,6 @@ def _agent_search_path(home: Path) -> str:
             str(home / ".local/bin"),
             str(home / ".pi/agent/bin"),
             str(local_app / "agy/bin"),
-            str(local_app / "Programs/OpenAI/Codex/bin"),
             str(local_app / "mise/shims"),
             str(home / "scoop/shims"),
         ]
@@ -65,14 +64,6 @@ def _run_shell_installer(name: str, search_path: str, runner: Runner) -> int:
     return runner([shell_bin, "-c", f"curl -fsSL {url} | {shell_bin}"], check=False).returncode
 
 
-def _install_codex(search_path: str, runner: Runner) -> int:
-    npm = shutil.which("npm", path=search_path)
-    if npm is None:
-        print("agent-clis: npm missing, skipped codex", file=sys.stderr)
-        return 1
-    return runner([npm, "install", "-g", "@openai/codex"], check=False).returncode
-
-
 def install_agent_clis(home: Path, role: str, runner: Optional[Runner] = None) -> int:
     if role not in ("dev", "desktop"):
         return 0
@@ -84,8 +75,4 @@ def install_agent_clis(home: Path, role: str, runner: Optional[Runner] = None) -
             print(f"Installing {name} CLI", flush=True)
             if _run_shell_installer(name, search_path, run) != 0:
                 failed = True
-    if shutil.which("codex", path=search_path) is None:
-        print("Installing codex CLI", flush=True)
-        if _install_codex(search_path, run) != 0:
-            failed = True
     return 1 if failed else 0

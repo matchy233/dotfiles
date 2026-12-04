@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Install the global runtimes declared in ~/.config/mise/config.toml (currently Node LTS).
+# Install the global tools declared in ~/.config/mise/config.toml.
 # Runs after 20-install-packages and before 90-install-agent-skills so npx is ready on first apply.
-# config-sha256: {{ include "dot_config/mise/config.toml" | sha256sum }}
+# config-sha256: {{ includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum }}
 
 import os
 from pathlib import Path

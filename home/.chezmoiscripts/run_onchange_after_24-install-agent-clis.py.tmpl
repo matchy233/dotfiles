@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Install missing coding agent CLIs (claude, codex, pi, agy) for dev and desktop roles.
-# Runs after 22-mise-install so npm is available for @openai/codex; never runs login.
-# agents: claude,codex,pi,agy
+# Install missing coding agent CLIs (claude, pi, agy) for dev and desktop roles; never runs login.
+# codex comes from mise on Unix (dot_config/mise/config.toml.tmpl) and scoop on Windows.
+# agents: claude,pi,agy
 # role: {{ dig "role" "server" . }}
 
 import sys

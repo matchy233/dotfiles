@@ -12,7 +12,7 @@
 # Not listed on purpose:
 #   uv          Windows: its own installer (see run_onchange_after_91-bootstrap-ub-tools)
 #   python      managed by uv
-#   node        managed by mise (dot_config/mise/config.toml)
+#   node        managed by mise (dot_config/mise/config.toml.tmpl)
 #   Paseo       Windows: the matchy233/paseo fork (run_after_89-install-paseo)
 #               Linux dev/desktop: stable fork CLI tarball via npm (run_onchange_after_25-paseo-daemon),
 #               with subsequent upgrades handled by the app
@@ -51,6 +51,8 @@ packages:
     - {name: rustup, scoop: rustup, installer: rustup}
     # Per-project conda-forge/bioconda environments; conda and mamba are not used.
     - {name: pixi, scoop: pixi, brew: pixi, installer: pixi}
+    # Unix takes codex from mise (dot_config/mise/config.toml.tmpl).
+    - {name: codex, scoop: codex}
     - name: vs-build-tools
       winget: Microsoft.VisualStudio.2022.BuildTools
       # The C++ workload rustup's msvc toolchain needs. Asks for admin (UAC) once.
