@@ -1,4 +1,4 @@
-"""Stop hook shared by every agent: send an English reply back to be rewritten in Chinese.
+"""Stop hook shared by every agent: send back a reply in the wrong language or with a banned word.
 
 Usage: reply-language.py claude|codex|agy   (hook event JSON on stdin)
        reply-language.py check              ({"user": [oldest, ..., newest], "reply": "..."} on stdin)
@@ -22,6 +22,9 @@ REASON = (
     "用户最近的消息是中文，用中文重写这条回复（技术名词可以保留英文）。"
     "如果用户要的成品本身就是英文（英文的 PR、邮件、文档等），成品保持英文，只把说明部分改成中文。"
 )
+
+BANNED_WORDS = ("收口",)
+BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
 
 MACHINE_BLOCK = re.compile(
     r"<(system-reminder|paseo-system|task-notification|chat-history-summary|"
@@ -139,18 +142,24 @@ def agy_turns(entries: list[dict]) -> tuple[list[str], str]:
     return users, reply
 
 
-def decide(turns: tuple[list[str], str], reply: str | None) -> bool:
+def decide(turns: tuple[list[str], str], reply: str | None) -> str | None:
+    """Why the reply has to be rewritten, or None to let it through."""
     users, transcript_reply = turns
+    reply = reply or transcript_reply
     spoken = [t for t in (human_text(u) for u in reversed(users)) if t]
-    return must_rewrite(spoken, reply or transcript_reply)
+    if must_rewrite(spoken, reply):
+        return REASON
+    prose = CODE.sub(" ", reply)
+    used = [word for word in BANNED_WORDS if word in prose]
+    return BANNED_REASON.format(words="、".join(used)) if used else None
 
 
 def claude(event: dict) -> dict | None:
     if event.get("stop_hook_active"):
         return None
     turns = claude_turns(read_jsonl(event.get("transcript_path")))
-    if decide(turns, event.get("last_assistant_message")):
-        return {"decision": "block", "reason": REASON}
+    if reason := decide(turns, event.get("last_assistant_message")):
+        return {"decision": "block", "reason": reason}
     return None
 
 
@@ -158,8 +167,8 @@ def codex(event: dict) -> dict | None:
     if event.get("stop_hook_active"):
         return None
     turns = codex_turns(read_jsonl(event.get("transcript_path")))
-    if decide(turns, event.get("last_assistant_message")):
-        return {"decision": "block", "reason": REASON}
+    if reason := decide(turns, event.get("last_assistant_message")):
+        return {"decision": "block", "reason": reason}
     return None
 
 
@@ -167,13 +176,14 @@ def agy(event: dict) -> dict | None:
     if event.get("continuationActive") or event.get("terminationReason", "NO_TOOL_CALL") != "NO_TOOL_CALL":
         return None
     turns = agy_turns(read_jsonl(event.get("transcriptPath")))
-    if decide(turns, None):
-        return {"decision": "continue", "reason": REASON}
+    if reason := decide(turns, None):
+        return {"decision": "continue", "reason": reason}
     return None
 
 
 def check(request: dict) -> dict:
-    return {"rewrite": decide((request.get("user", []), ""), request.get("reply")), "reason": REASON}
+    reason = decide((request.get("user", []), ""), request.get("reply"))
+    return {"rewrite": reason is not None, "reason": reason or REASON}
 
 
 ADAPTERS = {"claude": claude, "codex": codex, "agy": agy, "check": check}
