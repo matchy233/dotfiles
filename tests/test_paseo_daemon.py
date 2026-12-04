@@ -443,7 +443,7 @@ class LaunchAgentTest(unittest.TestCase):
              mock.patch.object(self.script.os, "getuid", return_value=501, create=True), \
              mock.patch.object(self.script.Path, "home", return_value=self.home), \
              mock.patch.object(self.script.shutil, "which", return_value="/usr/bin/npm"), \
-             mock.patch.object(self.script.time, "sleep"), \
+             mock.patch.object(self.script.time, "sleep") as self.sleep, \
              mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
             code = self.script.main()
         return code, out.getvalue()
@@ -494,6 +494,7 @@ class LaunchAgentTest(unittest.TestCase):
         self.polls_until_unloaded = 2
 
         self.assertEqual(self.apply(), (0, ""))
+        self.assertEqual(self.sleep.call_args_list, [mock.call(1), mock.call(1)])
         self.assertIn("kickstart", self.reload_steps())
         self.assertTrue(self.loaded)
 
@@ -517,6 +518,7 @@ class LaunchAgentTest(unittest.TestCase):
         self.failing = {"bootstrap"}
         code, output = self.apply()
         self.assertEqual(code, 1)
+        self.assertIn("launchctl bootstrap failed", output)
         self.assertIn("Input/output error", output)
 
         self.failing = set()
