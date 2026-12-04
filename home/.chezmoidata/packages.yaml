@@ -16,6 +16,7 @@
 #   Paseo       Windows: the matchy233/paseo fork (run_after_89-install-paseo)
 #               Linux dev/desktop: stable fork CLI tarball via npm (run_onchange_after_25-paseo-daemon),
 #               with subsequent upgrades handled by the app
+#               macOS dev/desktop: the same tarball and script, run by a LaunchAgent
 #   C++ on Linux: the installer also checks for build-essential on dev and desktop
 packages:
   base:

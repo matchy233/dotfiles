@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>sh.paseo.daemon</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{{ .chezmoi.homeDir }}/.local/share/paseo/npm/bin/paseo</string>
+		<string>daemon</string>
+		<string>run</string>
+		<string>--home</string>
+		<string>{{ .chezmoi.homeDir }}/.paseo</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>{{ .chezmoi.homeDir }}</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PASEO_HOME</key>
+		<string>{{ .chezmoi.homeDir }}/.paseo</string>
+		<!-- The daemon's updater needs npm on PATH, and agents need their CLIs. -->
+		<key>PATH</key>
+		<string>{{ .chezmoi.homeDir }}/.local/share/paseo/npm/bin:{{ .chezmoi.homeDir }}/.local/share/mise/shims:{{ .chezmoi.homeDir }}/.local/bin:/opt/zerobrew/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>{{ .chezmoi.homeDir }}/.paseo/service.log</string>
+	<key>StandardErrorPath</key>
+	<string>{{ .chezmoi.homeDir }}/.paseo/service.log</string>
+</dict>
+</plist>

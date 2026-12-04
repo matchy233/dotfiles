@@ -179,7 +179,7 @@ python home/.chezmoiscripts/run_after_windows-appearance.py --diff
 
 ## Paseo Hosts
 
-The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork.
+The Windows desktop app and the Linux and macOS daemons all use the `matchy233/paseo` fork.
 
 - Windows: `run_after_89-install-paseo.py` installs the fork's latest release
   when Paseo is missing, is the official build, or is an older version. It
@@ -206,6 +206,12 @@ The Windows desktop app and the Linux daemon both use the `matchy233/paseo` fork
   to enable it without prompting so the daemon keeps running after logout.
   If authorization is required, the script still starts the service and
   prints the one-time `sudo loginctl enable-linger "$USER"` command.
+- macOS (`dev` and `desktop` roles): the same script installs the same CLI and
+  loads `~/Library/LaunchAgents/sh.paseo.daemon.plist`, reloading it after an
+  install or a plist change (agents running in the daemon stop). A LaunchAgent
+  runs only while the user is logged in to the GUI, so a Mac that should be
+  reachable after a reboot needs automatic login or a manual login. Logs go to
+  `~/.paseo/service.log`.
 - Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
   the Paseo registry and leaves installed ones to `paseo plugin update`: the
   `matchy233/t3-themes` themes everywhere, plus Chat Polish and Better alerts on

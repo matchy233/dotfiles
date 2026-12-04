@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Install the stable Paseo fork and run its daemon under user systemd.
+"""Install the stable Paseo fork and run its daemon under user systemd or launchd.
 
 The app's "Update all hosts" owns upgrades after the fork is installed.
-Restarting for a migration or unit change ends agents running in the daemon.
+Restarting for a migration, unit or plist change ends agents running in the daemon.
 """
 # unit-sha256: {{ include "dot_config/private_systemd/private_user/paseo.service" | sha256sum }}
+# agent-sha256: {{ include "private_Library/private_LaunchAgents/sh.paseo.daemon.plist.tmpl" | sha256sum }}
 
 import json
 import os
@@ -13,10 +14,14 @@ import subprocess
 import sys
 import time
 from getpass import getuser
+from hashlib import sha256
 from pathlib import Path
 from shlex import quote
 
 SERVICE = "paseo.service"
+UNIT = ".config/systemd/user/paseo.service"
+LABEL = "sh.paseo.daemon"
+PLIST = "Library/LaunchAgents/sh.paseo.daemon.plist"
 PACKAGE = "https://github.com/matchy233/paseo/releases/latest/download/paseo-cli.tgz"
 START_SECONDS = 30
 
@@ -88,13 +93,18 @@ def ensure_fork(paseo, prefix, pending, env):
 
 def unit_updated(home):
     """chezmoi skips a differing unit it did not write when it cannot prompt."""
-    unit = home / ".config/systemd/user" / SERVICE
+    unit = home / UNIT
     if not unit.is_file():
         return False
     return any(
         line.strip().startswith("ExecStart=%h/.local/share/paseo/npm/bin/paseo ")
         for line in unit.read_text(encoding="utf-8").splitlines()
     )
+
+
+def agent_updated(home):
+    plist = home / PLIST
+    return plist.is_file() and "/.local/share/paseo/npm/bin/paseo</string>" in plist.read_text(encoding="utf-8")
 
 
 def old_installs(share):
@@ -151,6 +161,10 @@ def reconcile_service(share, home, paseo, version, pending, env):
     enable_linger(getuser())
     if not restart_unit(share, home):
         return 1
+    return confirm_started(share, home, paseo, version, pending, env)
+
+
+def confirm_started(share, home, paseo, version, pending, env):
     if not daemon_running(paseo, home, version, env):
         print(f"paseo: the daemon did not report version {version}; see ~/.paseo/service.log")
         return 1
@@ -160,12 +174,57 @@ def reconcile_service(share, home, paseo, version, pending, env):
     return 0
 
 
+def launchctl(*args):
+    return run(["launchctl", *args])
+
+
+def restart_agent(domain, home, paseo, env):
+    service = f"{domain}/{LABEL}"
+    launchctl("bootout", service)
+    # bootout returns before the job is gone, and bootstrap fails until it is.
+    for _ in range(START_SECONDS):
+        if launchctl("print", service).returncode != 0:
+            break
+        time.sleep(1)
+    # A daemon from `paseo daemon start` holds the port.
+    run([paseo, "daemon", "stop", "--home", home / ".paseo"], env=env)
+    for args in (("enable", service), ("bootstrap", domain, home / PLIST), ("kickstart", "-k", service)):
+        done = launchctl(*args)
+        if done.returncode != 0:
+            print(f"paseo: launchctl {args[0]} failed for {service}: {done.stderr.strip()}")
+            return False
+    return True
+
+
+def reconcile_agent(share, home, paseo, version, pending, env):
+    loaded = share / ".chezmoi-loaded-plist-sha256"
+    digest = sha256((home / PLIST).read_bytes()).hexdigest()
+    if not loaded.is_file() or loaded.read_text(encoding="utf-8") != digest:
+        pending.touch()
+    if not pending.exists():
+        return 0
+    domain = f"gui/{os.getuid()}"
+    if launchctl("print", domain).returncode != 0:
+        print("paseo: no GUI session, so the daemon was not started; launchd loads it when you log in")
+        return 0
+    if not restart_agent(domain, home, paseo, env):
+        return 1
+    code = confirm_started(share, home, paseo, version, pending, env)
+    if code == 0:
+        loaded.write_text(digest, encoding="utf-8")
+    return code
+
+
 def main():
-    if sys.platform != "linux":
+    if sys.platform == "linux":
+        managed, updated, reconcile = UNIT, unit_updated, reconcile_service
+    elif sys.platform == "darwin":
+        managed, updated, reconcile = PLIST, agent_updated, reconcile_agent
+    else:
         return 0
     home = Path.home()
-    if not unit_updated(home):
-        print("paseo: the unit was not updated; run `chezmoi apply --force ~/.config/systemd/user/paseo.service`, then apply again")
+    if not updated(home):
+        print(f"paseo: ~/{managed} was not updated; run `chezmoi apply --force ~/{managed}`, then apply again")
         return 1
     share = home / ".local/share/paseo"
     prefix = share / "npm"
@@ -176,7 +235,7 @@ def main():
     version = ensure_fork(paseo, prefix, pending, env)
     if not version:
         return 1
-    return reconcile_service(share, home, paseo, version, pending, env)
+    return reconcile(share, home, paseo, version, pending, env)
 
 
 if __name__ == "__main__":

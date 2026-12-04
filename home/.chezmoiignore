@@ -34,13 +34,17 @@ Documents
 .config/systemd
 .config/tmux
 {{- end }}
-{{- if and (eq .chezmoi.os "linux") (or (eq $role "dev") (eq $role "desktop")) }}
+{{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
+{{- if and (eq .chezmoi.os "linux") $daemonRole }}
 !.config/systemd
 !.config/systemd/user
 !.config/systemd/user/paseo.service
-{{- else }}
+{{- else if not (and (eq .chezmoi.os "darwin") $daemonRole) }}
 .chezmoiscripts/25-paseo-daemon.py
 .local/bin/paseo
+{{- end }}
+{{- if not (and (eq .chezmoi.os "darwin") $daemonRole) }}
+Library
 {{- end }}
 {{- if not (includeTemplate "mise-native-linux" .) }}
 .bashrc

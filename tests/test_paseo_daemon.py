@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -369,6 +370,180 @@ class DaemonTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
+
+
+PLIST = ROOT / "home/private_Library/private_LaunchAgents/sh.paseo.daemon.plist.tmpl"
+AGENT = "gui/501/sh.paseo.daemon"
+
+
+def rendered_plist(home):
+    return PLIST.read_text(encoding="utf-8").replace("{{ .chezmoi.homeDir }}", Path(home).as_posix())
+
+
+class LaunchAgentTest(unittest.TestCase):
+    def setUp(self):
+        self.script = load_script(SCRIPT)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.home = Path(directory.name)
+        self.paseo = self.home / ".local/share/paseo/npm/bin/paseo"
+        self.plist = self.home / "Library/LaunchAgents/sh.paseo.daemon.plist"
+        self.plist.parent.mkdir(parents=True)
+        self.plist.write_text(rendered_plist(self.home), encoding="utf-8")
+        self.logged_in = True
+        self.loaded = False
+        self.polls_until_unloaded = 0
+        self.failing = set()
+        self.version = None
+        self.daemon_version = FORK_VERSION
+        self.commands = []
+
+    def install(self, version):
+        self.paseo.parent.mkdir(parents=True, exist_ok=True)
+        self.paseo.write_text("npm build", encoding="utf-8")
+        self.version = version
+
+    def fake_run(self, args, **kwargs):
+        args = [str(arg) for arg in args]
+        self.commands.append(args)
+        code, stdout = 0, ""
+        if args[0] == "launchctl":
+            code = self.fake_launchctl(args[1:])
+        elif args[1:] == ["--version"]:
+            stdout = f"{self.version}\n"
+        elif args[1:3] == ["install", "-g"]:
+            self.install(FORK_VERSION)
+        elif args[1:3] == ["daemon", "status"]:
+            stdout = json.dumps({"localDaemon": "running", "daemonVersion": self.daemon_version})
+        return mock.Mock(returncode=code, stdout=stdout, stderr="Input/output error" if code else "")
+
+    def fake_launchctl(self, args):
+        verb = args[0]
+        if verb in self.failing:
+            return 5
+        if args == ["print", "gui/501"]:
+            return 0 if self.logged_in else 113
+        if args == ["print", AGENT]:
+            if self.polls_until_unloaded:
+                self.polls_until_unloaded -= 1
+                return 0
+            return 0 if self.loaded else 113
+        if verb == "bootout":
+            self.loaded = False
+        if verb == "bootstrap":
+            if self.loaded or self.polls_until_unloaded:
+                return 37
+            self.loaded = True
+        return 0
+
+    def apply(self):
+        self.commands.clear()
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+             mock.patch.object(self.script.sys, "platform", "darwin"), \
+             mock.patch.object(self.script.os, "getuid", return_value=501, create=True), \
+             mock.patch.object(self.script.Path, "home", return_value=self.home), \
+             mock.patch.object(self.script.shutil, "which", return_value="/usr/bin/npm"), \
+             mock.patch.object(self.script.time, "sleep"), \
+             mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
+            code = self.script.main()
+        return code, out.getvalue()
+
+    def reload_steps(self):
+        steps = []
+        for command in self.commands:
+            if command[0] == "launchctl" and command[1] != "print":
+                steps.append(command[1])
+            elif command[1:3] == ["daemon", "stop"]:
+                steps.append("stop stray")
+        return steps
+
+    def test_the_agent_stays_up_and_finds_node_and_agent_clis(self):
+        agent = plistlib.loads(rendered_plist("/Users/someone").encode())
+
+        self.assertEqual(
+            (agent["Label"], agent["RunAtLoad"], agent["KeepAlive"]), ("sh.paseo.daemon", True, True)
+        )
+        self.assertEqual(agent["EnvironmentVariables"]["PASEO_HOME"], "/Users/someone/.paseo")
+        self.assertEqual(
+            agent["EnvironmentVariables"]["PATH"].split(":"),
+            [
+                "/Users/someone/.local/share/paseo/npm/bin", "/Users/someone/.local/share/mise/shims",
+                "/Users/someone/.local/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin", "/usr/local/bin",
+                "/usr/bin", "/bin",
+            ],
+        )
+
+    def test_a_new_mac_gets_the_fork_and_a_loaded_agent(self):
+        code, output = self.apply()
+
+        self.assertEqual((code, output), (0, ""))
+        self.assertEqual(self.version, FORK_VERSION)
+        self.assertEqual(self.reload_steps(), ["bootout", "stop stray", "enable", "bootstrap", "kickstart"])
+        self.assertIn(["launchctl", "bootstrap", "gui/501", str(self.plist)], self.commands)
+        self.assertIn(["launchctl", "kickstart", "-k", AGENT], self.commands)
+
+    def test_applying_again_leaves_the_running_daemon_alone(self):
+        self.apply()
+
+        self.assertEqual(self.apply(), (0, ""))
+        self.assertEqual(self.reload_steps(), [])
+
+    def test_a_changed_plist_reloads_the_agent_after_the_old_one_is_gone(self):
+        self.apply()
+        self.plist.write_text(rendered_plist(self.home) + "<!-- changed -->\n", encoding="utf-8")
+        self.polls_until_unloaded = 2
+
+        self.assertEqual(self.apply(), (0, ""))
+        self.assertIn("kickstart", self.reload_steps())
+        self.assertTrue(self.loaded)
+
+    def test_replacing_an_upstream_cli_reloads_the_agent(self):
+        self.apply()
+        self.install(UPSTREAM_VERSION)
+
+        self.assertEqual(self.apply()[0], 0)
+        self.assertIn("kickstart", self.reload_steps())
+
+    def test_without_a_gui_login_the_agent_is_left_for_the_next_one(self):
+        self.logged_in = False
+
+        code, output = self.apply()
+
+        self.assertEqual(code, 0)
+        self.assertIn("log in", output)
+        self.assertEqual(self.reload_steps(), [])
+
+    def test_a_failed_load_is_reported_and_retried_on_the_next_apply(self):
+        self.failing = {"bootstrap"}
+        code, output = self.apply()
+        self.assertEqual(code, 1)
+        self.assertIn("Input/output error", output)
+
+        self.failing = set()
+        self.assertEqual(self.apply(), (0, ""))
+        self.assertTrue(self.loaded)
+
+    def test_a_daemon_on_the_wrong_version_fails_the_apply(self):
+        self.daemon_version = UPSTREAM_VERSION
+
+        code, output = self.apply()
+
+        self.assertEqual(code, 1)
+        self.assertIn("service.log", output)
+
+    def test_a_plist_chezmoi_did_not_update_is_never_loaded(self):
+        for content in ("<plist><dict/></plist>", "not a plist", None):
+            with self.subTest(content=content):
+                if content is None:
+                    self.plist.unlink()
+                else:
+                    self.plist.write_text(content, encoding="utf-8")
+
+                code, output = self.apply()
+
+                self.assertEqual(code, 1)
+                self.assertIn("chezmoi apply --force ~/Library/LaunchAgents/sh.paseo.daemon.plist", output)
+                self.assertEqual(self.commands, [])
 
 
 if __name__ == "__main__":
