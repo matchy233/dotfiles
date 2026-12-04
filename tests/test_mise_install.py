@@ -29,53 +29,29 @@ def mise_tools(os_name: str, role: str, release: str = "generic") -> dict:
     return tomllib.loads(rendered)["tools"]
 
 
+WSL = "microsoft-standard-WSL2"
+LINUX_BASE = {"delta", "gitleaks", "lazygit", "pnpm", "starship"}
+LINUX_DEV = {"pixi", "typst"}
+EXPECTED_TOOLS = {
+    ("windows", "desktop", "generic"): {"node"},
+    ("darwin", "server", "generic"): {"node", "op"},
+    ("darwin", "desktop", "generic"): {"node", "op", "codex"},
+    ("linux", "server", "generic"): {"node", "op"} | LINUX_BASE,
+    ("linux", "desktop", "generic"): {"node", "op", "codex"} | LINUX_BASE | LINUX_DEV,
+    ("linux", "server", WSL): {"node"} | LINUX_BASE,
+    ("linux", "dev", WSL): {"node", "codex"} | LINUX_BASE | LINUX_DEV,
+}
+
+
 @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
 class MiseConfigTest(unittest.TestCase):
-    def test_every_machine_gets_node_lts(self) -> None:
-        for os_name in ("windows", "darwin", "linux"):
-            for role in ("server", "dev"):
-                with self.subTest(os=os_name, role=role):
-                    self.assertEqual(mise_tools(os_name, role)["node"], "lts")
-
-    def test_unix_dev_machines_get_codex_from_mise(self) -> None:
-        for os_name, role in (("darwin", "desktop"), ("linux", "dev")):
-            with self.subTest(os=os_name, role=role):
-                self.assertEqual(mise_tools(os_name, role)["codex"], "latest")
-        self.assertIn("codex", mise_tools("linux", "dev", "microsoft-standard-WSL2"))
-
-    def test_servers_and_windows_get_no_codex_from_mise(self) -> None:
-        for os_name, role in (("linux", "server"), ("darwin", "server"), ("windows", "desktop")):
-            with self.subTest(os=os_name, role=role):
-                self.assertNotIn("codex", mise_tools(os_name, role))
-
-
-    def test_macos_and_native_linux_get_op_from_mise(self) -> None:
-        for os_name in ("darwin", "linux"):
-            for role in ("server", "desktop"):
-                with self.subTest(os=os_name, role=role):
-                    self.assertEqual(mise_tools(os_name, role)["op"], "latest")
-
-    def test_windows_and_wsl_get_no_op_from_mise(self) -> None:
-        self.assertNotIn("op", mise_tools("windows", "desktop"))
-        self.assertNotIn("op", mise_tools("linux", "dev", "microsoft-standard-WSL2"))
-
-
-    def test_linux_gets_cli_tools_from_mise_by_role(self) -> None:
-        base = {"lazygit", "delta", "gitleaks", "starship", "pnpm"}
-        dev = {"typst", "pixi"}
-        for release in ("generic", "microsoft-standard-WSL2"):
-            with self.subTest(release=release):
-                server = set(mise_tools("linux", "server", release))
-                desktop = set(mise_tools("linux", "desktop", release))
-                self.assertTrue(base <= server)
-                self.assertFalse(dev & server)
-                self.assertTrue(base | dev <= desktop)
-
-    def test_macos_and_windows_keep_cli_tools_in_their_package_managers(self) -> None:
-        for os_name in ("darwin", "windows"):
-            with self.subTest(os=os_name):
-                tools = set(mise_tools(os_name, "desktop"))
-                self.assertFalse({"lazygit", "delta", "gitleaks", "starship", "pnpm", "typst", "pixi"} & tools)
+    def test_each_machine_gets_its_tools_from_mise(self) -> None:
+        for (os_name, role, release), expected in EXPECTED_TOOLS.items():
+            with self.subTest(os=os_name, role=role, release=release):
+                tools = mise_tools(os_name, role, release)
+                self.assertEqual(set(tools), expected)
+                self.assertEqual(tools["node"], "lts")
+                self.assertTrue(all(tools[name] == "latest" for name in expected - {"node"}))
 
 
 class MiseInstallTest(unittest.TestCase):
