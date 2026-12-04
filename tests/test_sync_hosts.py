@@ -126,6 +126,63 @@ class SyncHostsTest(unittest.TestCase):
 
         self.assertIn(["zsh", "-ilc", self.script.SYNC_POSIX], self.commands)
 
+    def _sync_with_entries(self, entries: list[dict], *, hostname: str, platform: str) -> tuple[int, str]:
+        orig_fake_run = self.fake_run
+
+        def fake_run_entries(command, **options):
+            if list(command)[:2] == ["chezmoi", "decrypt"]:
+                return subprocess.CompletedProcess(
+                    list(command),
+                    self.decrypt_code,
+                    json.dumps({"paseoHosts": entries}),
+                    "no identity",
+                )
+            return orig_fake_run(command, **options)
+
+        output = io.StringIO()
+        with (
+            mock.patch.object(self.script.subprocess, "run", fake_run_entries),
+            mock.patch.object(self.script.socket, "gethostname", return_value=hostname),
+            mock.patch.object(self.script.sys, "platform", platform),
+            contextlib.redirect_stdout(output),
+        ):
+            code = self.script.main([])
+        return code, output.getvalue()
+
+    def test_this_macos_device_syncs_locally_even_with_dot_local_hostname(self) -> None:
+        darwin_entry = {
+            "label": "mini",
+            "connection": "ssh://me@mini-alias",
+            "machine": "mini",
+            "os": "darwin",
+            "chezmoi": True,
+        }
+        code, output = self._sync_with_entries(
+            [*ENTRIES, darwin_entry], hostname="MINI.local", platform="darwin"
+        )
+
+        self.assertEqual(code, 0)
+        self.assertIn(["zsh", "-ilc", self.script.SYNC_POSIX], self.commands)
+        self.assertEqual([c for c in self.commands if "ssh://me@mini-alias" in c], [])
+        self.assertIn("mini: ok", output)
+
+    def test_remote_macos_device_uses_ssh_and_login_zsh(self) -> None:
+        darwin_entry = {
+            "label": "mini",
+            "connection": "ssh://me@mini-alias",
+            "machine": "mini",
+            "os": "darwin",
+            "chezmoi": True,
+        }
+        code, _ = self._sync_with_entries(
+            [*ENTRIES, darwin_entry], hostname="DESK", platform="win32"
+        )
+
+        self.assertEqual(code, 0)
+        command = self.command_for("ssh://me@mini-alias")
+        self.assertEqual(command[0], "ssh")
+        self.assertEqual(command[-1], f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC_POSIX}'")
+
     def test_remote_linux_device_is_marked_remote_and_gets_its_login_path(self) -> None:
         self.sync()
 

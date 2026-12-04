@@ -61,8 +61,8 @@ exit $code
 Host = tuple[str, list[str]]
 
 
-def remote_command(linux: bool) -> str:
-    if linux:
+def remote_command(posix: bool) -> str:
+    if posix:
         # A login zsh has the PATH (Node for the skills script, npm for Paseo) that scripts need.
         return f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{SYNC_POSIX}'"
     task = WINDOWS_TASK.replace("@SYNC@", SYNC_PWSH).replace("@WAIT@", str(TIMEOUT_SECONDS - 60))
@@ -70,19 +70,22 @@ def remote_command(linux: bool) -> str:
 
 
 def command(entry: dict, device: tuple[str, str]) -> list[str]:
-    linux = entry["os"] == "linux"
+    posix = entry["os"] in ("linux", "darwin")
     if (entry["machine"].lower(), entry["os"]) != device:
         destination = entry["connection"].partition("?")[0]
         options = ["-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
-        return ["ssh", *options, destination, remote_command(linux)]
-    if linux:
+        return ["ssh", *options, destination, remote_command(posix)]
+    if posix:
         return ["zsh", "-ilc", SYNC_POSIX]
     return ["pwsh", "-NoProfile", "-Command", SYNC_PWSH]
 
 
 def managed_hosts(entries: list[dict]) -> list[Host]:
-    system = "windows" if sys.platform == "win32" else "linux"
-    device = (socket.gethostname().lower(), system)
+    system = {"win32": "windows", "darwin": "darwin"}.get(sys.platform, "linux")
+    host = socket.gethostname().lower()
+    if system == "darwin":
+        host = host.removesuffix(".local")
+    device = (host, system)
     return [
         (entry["label"], command(entry, device))
         for entry in entries
