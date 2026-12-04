@@ -3,6 +3,8 @@
 # Windows: scoop + winget via ~/.local/bin/install-packages.py (GUI apps are left for --desktop).
 {{- if eq .chezmoi.os "linux" }}
 # Linux: apt and official user-level installers.
+{{- else if eq .chezmoi.os "darwin" }}
+# macOS: zerobrew (preferred) / Homebrew formulas, casks, and user-level installers.
 {{- end }}
 # Re-runs when the package list or the machine role changes.
 # packages-sha256: {{ .packages | toJson | sha256sum }}
@@ -29,6 +31,19 @@ sys.exit(subprocess.run([sys.executable, str(HOME / ".local/bin/install-packages
 
 if __name__ == "__main__":
     install_linux_packages(
+        Path({{ .chezmoi.homeDir | quote }}), {{ $role | quote }},
+        json.loads({{ $packages | toJson | quote }}),
+    )
+{{- else if eq .chezmoi.os "darwin" -}}
+{{ include ".chezmoitemplates/install-darwin-packages.py" }}
+{{- $role := dig "role" "server" . }}
+{{- $packages := .packages.base }}
+{{- if or (eq $role "dev") (eq $role "desktop") }}
+{{- $packages = concat $packages .packages.dev }}
+{{- end }}
+
+if __name__ == "__main__":
+    install_darwin_packages(
         Path({{ .chezmoi.homeDir | quote }}), {{ $role | quote }},
         json.loads({{ $packages | toJson | quote }}),
     )
