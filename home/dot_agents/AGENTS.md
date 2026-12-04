@@ -32,19 +32,17 @@
 
 ## Subagent Model Routing (Paseo)
 
-Keep interactive discussion threads on the user's model (typically `claude-opus-5-5`); delegate strictly by task type using the cheapest capable target (Opus is for UI/design only):
+Keep interactive threads on the user's model. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
 
-- **UI / frontend**: `claude-opus-5-5` (`effort: medium`; `high` for design drafts).
-- **Plans / logic or architecture design**: `claude-opus-5-5` (`effort: high`).
-- **Non-UI execution needing judgment** (backend, refactors, bug fixes): `gpt-6.2-sol` (`reasoningEffort: high`) when spec leaves no design choice open, then `gemini-4-hydrogen` (thinking `high`), then `claude-sonnet-5-5` (`effort: high`). Never spawn Opus for non-UI code.
-- **Simple mechanical execution** (scripts, config, straightforward tests): `pi` / `moonshotai-cn/kimi-k3.1-pro` with exact steps.
-- **Automation** (test suites, git chores, batch edits, scheduled jobs): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model).
-- **Review-only (`claude-fable-5-2`, `gpt-astra`)**: expensive — only for unattended runs (`/crew autopilot` or user-delegated implementation) or explicit request; return pass/block and <=3 blocking points, never code, plans, or long prose.
-- **Quick read-only codebase/doc lookups**: `claude-haiku-5-5` or explore subagent.
+- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`. Opus also does UI implementation (`effort: medium`); never Opus for non-UI code.
+- **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-sonnet-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
+- **Light work** (read-only exploration, lookup, summaries, swarm fan-out, test runs, git chores): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model), `claude-haiku-5-5` (`plan` mode), `gpt-6-luna`.
+- **Review** (read-only; reply pass/block with <=3 blocking points, never code, plans, or long prose): `gpt-6.2-sol`, `gemini-4-carbon`, `gpt-6.2-astra`, preferring a provider other than the implementer's. `claude-fable-5-2` only on explicit request (too expensive).
 - **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
+- **Launch limits** (Paseo mode ceiling, verified 2026-12-04): an agent in a non-unattended mode can launch only Claude (`plan`/`default`/`acceptEdits`/`auto`) and Codex (`auto`/`auto-review`) workers; Antigravity (any mode), `pi`, and `full-access`/`bypassPermissions` need the user or an unattended caller. When the preferred target is not launchable, take the next launchable one and say so; if none is (prose), give the user the profile name plus a ready brief.
 - **New worktree / workspace work**: start its own Paseo agent with a self-contained brief, reply with its link, and don't wait/relay unless asked; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
 - **`/crew`**: hand off orchestration to a fresh `claude-sonnet-5-5` (`effort: medium`) agent and settle the Opus thread unless `stay` is passed.
-- Always check Paseo `list_profiles` first and never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
+- Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
 
 ## Writing Code (ub-mode) & Comments
 
