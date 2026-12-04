@@ -31,7 +31,16 @@
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Use for writing plans (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
+        "notes": "Use for plans, discussion, coordination (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
+      },
+      {
+        "id": "t3-opus-orchestrator",
+        "name": "Opus 5.5 · Orchestrator",
+        "provider": "claude-tesla",
+        "model": "claude-opus-5-5",
+        "modeId": "bypassPermissions",
+        "thinkingOptionId": "high",
+        "notes": "Planning, discussion and coordination threads that delegate work. Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
       },
       {
         "id": "t3-sonnet-general",
@@ -40,59 +49,69 @@
         "model": "claude-sonnet-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design."
+        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
       },
       {
         "id": "t3-gemini-hydrogen-general",
         "name": "Hydrogen · General",
         "provider": "antigravity",
         "model": "gemini-4-hydrogen",
-        "modeId": "auto",
+        "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design."
+        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design. Full-access: only the user or an unattended orchestrator can launch it."
       },
       {
         "id": "t3-codex-sol-high",
-        "name": "Sol · General",
+        "name": "Sol · Review",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "Default code reviewer. Read and review only: correctness, missing tests, unnecessary complexity. Reply pass/block with at most 3 blocking points; never write code or plans. Prefer a reviewer from a different provider than the implementer."
+      },
+      {
+        "id": "t3-codex-sol-orchestrator",
+        "name": "Sol · Orchestrator",
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "General execution (non-UI): backend, business logic, refactors, bug fixes, tests that need judgment. Pick by availability: Sol first when the spec leaves no design choice open, then Hydrogen, then Sonnet. Never for UI/UX design. Needs a written spec; never for logic design or human-facing text (docs, READMEs, PR text)."
+        "notes": "Coordination threads that delegate well-specified work. Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
       },
       {
-        "id": "t3-pi-kimi-exec",
-        "name": "Pi Kimi · Execution",
-        "provider": "pi",
-        "model": "moonshotai-cn/kimi-k3.1-pro",
+        "id": "t3-gemini-carbon-review",
+        "name": "Carbon · Review",
+        "provider": "antigravity",
+        "model": "gemini-4-carbon",
+        "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Cheap execution of simple, well-specified tasks: scripts, config, mechanical refactors, straightforward tests, crew 'other' lanes. Hand it exact steps; escalate to the general pool if it struggles. Docs go to Gemini or Claude."
+        "notes": "Second-opinion code reviewer after Sol. Read and review only; reply pass/block with at most 3 blocking points; never write code or plans. Full-access: only the user or an unattended orchestrator can launch it."
       },
       {
         "id": "t3-pi-deepseek-flash",
-        "name": "Pi DeepSeek Flash · Automation",
+        "name": "Pi DeepSeek Flash · Light work",
         "provider": "pi",
         "model": "deepseek/deepseek-flash",
         "thinkingOptionId": "high",
-        "notes": "Cheapest agent for automation: running checks and test suites, git chores (rebase/integrate per instructions), batch renames, data shuffling, scheduled jobs, crew integrator. No design decisions."
+        "notes": "First choice for light work: read-only exploration, lookups, summaries, swarm fan-out, running checks and test suites, git chores, batch edits, scheduled jobs. Also third choice for execution when given exact steps. No design decisions. Pi has no modes, so only the user or an unattended caller can launch it."
       },
       {
         "id": "t3-haiku-lookup",
-        "name": "Haiku 5.5 · Lookup",
+        "name": "Haiku 5.5 · Explore",
         "provider": "claude-tesla",
         "model": "claude-haiku-5-5",
-        "modeId": "auto",
+        "modeId": "plan",
         "thinkingOptionId": "low",
-        "notes": "Use for quick read-only codebase lookups and doc scans. Cheap and fast; do not use for writing code."
+        "notes": "Light read-only work, second choice after Pi DeepSeek: codebase exploration, lookups, doc scans, summaries, swarm fan-out. Plan mode keeps it read-only; never for writing code."
       },
       {
         "id": "t3-sonnet-crew",
         "name": "Sonnet 5.5 · Crew orchestrator",
         "provider": "claude-tesla",
         "model": "claude-sonnet-5-5",
-        "modeId": "auto",
+        "modeId": "bypassPermissions",
         "thinkingOptionId": "medium",
-        "notes": "Use as the /crew orchestrator thread (never run crew in an Opus discussion thread). Also fine for light everyday tasks."
+        "notes": "Use as the /crew orchestrator thread (never run crew in an Opus discussion thread). Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
       },
       {
         "id": "t3-fable-verdict",
@@ -138,18 +157,18 @@
         "name": "Luna · Easy tasks",
         "provider": "codex",
         "model": "gpt-6-luna",
-        "modeId": "full-access",
+        "modeId": "auto",
         "thinkingOptionId": "medium",
-        "notes": "Fallback for easy tasks when Pi is unavailable or out of quota."
+        "notes": "Light work, third choice after Pi DeepSeek and Haiku: read-only exploration, lookups, summaries, swarm fan-out."
       },
       {
         "id": "t3-gemini-neon-prose",
-        "name": "Neon · Prose",
+        "name": "Neon · Plan & prose",
         "provider": "antigravity",
         "model": "gemini-4-neon",
-        "modeId": "auto",
+        "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Use for writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also the /crew plan critic and final reviewer."
+        "notes": "Writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also second planner / coordinator after Opus and the /crew plan critic. Full-access: only the user or an unattended orchestrator can launch it; the user may also start it as an orchestrator thread."
       }
     ],
     "cors": {
