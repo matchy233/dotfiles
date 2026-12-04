@@ -10,6 +10,8 @@ English line ("continue") after Chinese keeps Chinese.
 Exit code 2 makes Claude and Codex continue, so errors exit 0 and let the reply through.
 """
 
+from __future__ import annotations
+
 from collections.abc import Iterable, Iterator
 import json
 from pathlib import Path

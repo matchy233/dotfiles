@@ -4,6 +4,8 @@ x.com answers automated fetches with HTTP 402. The user approved the
 api.fxtwitter.com mirror, which returns JSON including long-form text.
 """
 
+from __future__ import annotations
+
 import json
 import sys
 from urllib.parse import urlsplit
