@@ -28,6 +28,8 @@ packages:
     # macOS and Linux take op from mise (dot_config/mise/config.toml.tmpl).
     - {name: 1password-cli, scoop: 1password-cli}
     - {name: gpg, scoop: gpg, apt: gnupg, brew: gnupg}
+    # Passphrase window for signing without a terminal (private_dot_gnupg).
+    - {name: pinentry-mac, brew: pinentry-mac}
     - {name: starship, scoop: starship, brew: starship}
     - {name: vim, scoop: vim, apt: vim, brew: vim}
     - {name: uv, brew: uv, installer: uv}

@@ -1,6 +1,8 @@
 import contextlib
 import io
+import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -14,6 +16,22 @@ TEMPLATE = ROOT / "home/.chezmoitemplates/install-darwin-packages.py"
 
 
 class DarwinPackagesTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+    def test_gpg_agent_asks_for_passphrases_with_pinentry_mac_only_on_macos(self) -> None:
+        def render(source: str, os_name: str) -> str:
+            data = json.dumps({"chezmoi": {"os": os_name}})
+            return subprocess.run(
+                ["chezmoi", "--source", str(ROOT), "execute-template",
+                 "--override-data", data, "--file", str(ROOT / "home" / source)],
+                capture_output=True, encoding="utf-8", check=True,
+            ).stdout
+
+        conf = render("private_dot_gnupg/private_gpg-agent.conf.tmpl", "darwin")
+        self.assertRegex(conf, r"\Apinentry-program /opt/[a-z]+/bin/pinentry-mac\s*\Z")
+        for os_name, ignored in (("darwin", False), ("linux", True), ("windows", True)):
+            lines = render(".chezmoiignore", os_name).splitlines()
+            self.assertEqual(".gnupg" in lines, ignored, os_name)
+
     def test_zerobrew_installs_only_missing_formulas_and_falls_back_to_brew(self) -> None:
         module = load_script(TEMPLATE)
         commands = []

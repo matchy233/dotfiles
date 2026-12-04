@@ -34,6 +34,9 @@ Documents
 .config/systemd
 .config/tmux
 {{- end }}
+{{- if ne .chezmoi.os "darwin" }}
+.gnupg
+{{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
 {{- if and (eq .chezmoi.os "linux") $daemonRole }}
 !.config/systemd

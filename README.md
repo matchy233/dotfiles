@@ -89,6 +89,9 @@ chezmoi edit-encrypted "$(chezmoi source-path)/.encrypted/git-identity.json.age"
 `commit.gpgsign` is turned on only where the secret key is already imported. On
 a new machine, import the private key from 1Password into `gpg`, then run
 `chezmoi apply` again. On Windows the config also points Git at scoop's `gpg`.
+macOS gets `pinentry-mac` and a managed `~/.gnupg/gpg-agent.conf`, so commits
+made without a terminal can still ask for the passphrase; run
+`gpgconf --kill gpg-agent` if an agent was already running.
 Values in `~/.gitconfig` override these.
 
 ## Local Shell Overrides
