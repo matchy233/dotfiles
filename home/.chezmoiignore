@@ -52,8 +52,10 @@ Library
 {{- end }}
 {{- if not (includeTemplate "mise-native-linux" .) }}
 .bashrc
-.profile
 .config/environment.d
+{{- if ne .chezmoi.os "darwin" }}
+.profile
+{{- end }}
 {{- end }}
 .codex/rules/default.rules
 **/__pycache__

@@ -1,0 +1,2 @@
+# macOS path_helper (/etc/profile, /etc/zprofile) moves system directories ahead of ~/.local/bin.
+export PATH="$HOME/.local/bin:$PATH"

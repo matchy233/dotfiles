@@ -1,2 +1,0 @@
-# macOS /etc/zprofile (path_helper) runs after .zshenv and moves system directories ahead of it.
-export PATH="$HOME/.local/bin:$PATH"

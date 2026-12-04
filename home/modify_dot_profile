@@ -1,2 +1,11 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- includeTemplate "mise-shell-modify" . -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   $local := regexReplaceAll "(?ms)^# >>> chezmoi user-bin >>>\\n.*?^# <<< chezmoi user-bin <<<(\\n|$)" .chezmoi.stdin "" -}}
+{{-   if and $local (not (hasSuffix "\n" $local)) }}{{ $local = print $local "\n" }}{{ end -}}
+{{ $local -}}
+# >>> chezmoi user-bin >>>
+{{ includeTemplate "darwin-user-bin-first" . -}}
+# <<< chezmoi user-bin <<<
+{{ else -}}
+{{-   includeTemplate "mise-shell-modify" . -}}
+{{- end -}}
