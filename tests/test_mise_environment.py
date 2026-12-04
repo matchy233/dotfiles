@@ -161,4 +161,8 @@ class MiseEnvironmentTest(unittest.TestCase):
             check=True,
         ).stdout
         self.assertIn("install_darwin_packages", rendered)
-        compile(rendered, "20-install-packages.py", "exec")
+        namespace = {"__name__": "__main__"}
+        patched = rendered.replace("    install_darwin_packages(", "    (lambda *a: None)(")
+        self.assertNotEqual(patched, rendered)
+        exec(compile(patched, "20-install-packages.py", "exec"), namespace)
+        self.assertIn("json", namespace)

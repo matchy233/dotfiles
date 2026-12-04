@@ -13,6 +13,7 @@ import argparse
 import ctypes
 import sys
 import time
+from typing import Optional, Tuple, Union
 
 THEME = {{ .windowsTheme | quote }}
 USES_LIGHT_THEME = {"light": 1, "dark": 0}[THEME]
@@ -57,7 +58,7 @@ ATTEMPTS = 3
 ACCENT_PAUSE_SECONDS = 0.3
 SETTLE_SECONDS = 1
 
-Change = tuple[str, str, int | bytes | None, int | bytes]
+Change = Tuple[str, str, Optional[Union[int, bytes]], Union[int, bytes]]
 
 
 def read(key: str, name: str) -> int | bytes | None:

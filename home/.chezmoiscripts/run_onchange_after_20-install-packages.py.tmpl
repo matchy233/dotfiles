@@ -37,6 +37,7 @@ if __name__ == "__main__":
         json.loads({{ $packages | toJson | quote }}),
     )
 {{- else if eq .chezmoi.os "darwin" -}}
+import json
 {{ include ".chezmoitemplates/install-darwin-packages.py" }}
 {{- $role := dig "role" "server" . }}
 {{- $packages := .packages.base }}
