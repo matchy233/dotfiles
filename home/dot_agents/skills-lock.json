@@ -176,10 +176,10 @@
     },
     "macos": {
       "source": "matchy233/skills",
-      "commit": "9e2451f3b493cce1f3b6ca09dbceb51d225acf67",
+      "commit": "f2c1d267344523db66e3e46e554cf6fa878d4199",
       "sourceType": "github",
       "skillPath": "skills/macos/SKILL.md",
-      "computedHash": "4109fa115b9fc34cfa0a42138e84484793b548121919e7359ef9c6cc25abcc3a",
+      "computedHash": "460b3250f92b24591e27e89792ec7653cddc6a72e4d14cdb0e6d53c64969e18d",
       "installMode": "copy"
     },
     "maintain-formal-verification-skill": {
@@ -345,6 +345,14 @@
       "sourceType": "github",
       "skillPath": "harness/pstack/claude-code/skills/why/SKILL.md",
       "computedHash": "2050d10fff1d0fa6e19c0a96552a641af6a24f012614955a6dcf3763bf54ac3c",
+      "installMode": "copy"
+    },
+    "zerobrew": {
+      "source": "matchy233/skills",
+      "commit": "f2c1d267344523db66e3e46e554cf6fa878d4199",
+      "sourceType": "github",
+      "skillPath": "skills/zerobrew/SKILL.md",
+      "computedHash": "4cecd0171954c9ebb7972f76a800cd92de777ec86ee173b6c739645b9a4c6718",
       "installMode": "copy"
     }
   }
