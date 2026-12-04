@@ -4,6 +4,11 @@
 	# Never write CRLF into the working tree. Git for Windows defaults to true, which
 	# leaves mixed-EOL files that show as modified and block `git rebase`.
 	autocrlf = input
+{{- if eq .chezmoi.os "windows" }}
+	# The Git for Windows system config sets this to false. Developer Mode lets
+	# unelevated processes create real symlinks, so tracked links stay links.
+	symlinks = true
+{{- end }}
 [pull]
 	rebase = true
 [merge]
