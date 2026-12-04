@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tomllib
 import unittest
+import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).absolute().parents[1]
@@ -113,6 +114,61 @@ class UnifiedThemeTest(unittest.TestCase):
                 text=True,
                 check=True,
             )
+
+    def test_codex_claude_and_pi_themes_render_for_light_and_dark(self) -> None:
+        for mode in ("light", "dark"):
+            codex_xml = self.render("dot_codex/themes/chezmoi.tmTheme.tmpl", mode=mode)
+            ET.fromstring(codex_xml)
+
+            claude_theme = json.loads(
+                self.render("dot_agents/claude/themes/chezmoi.json.tmpl", mode=mode)
+            )
+            self.assertEqual(claude_theme["name"], "chezmoi")
+            self.assertEqual(claude_theme["base"], mode)
+            self.assertIn("overrides", claude_theme)
+
+            pi_theme = json.loads(
+                self.render("private_dot_pi/private_agent/themes/chezmoi.json.tmpl", mode=mode)
+            )
+            self.assertEqual(pi_theme["name"], "chezmoi")
+            self.assertEqual(pi_theme["appearance"], mode)
+            for key in (
+                "accent",
+                "border",
+                "text",
+                "userMessageBg",
+                "toolSuccessBg",
+                "toolErrorBg",
+                "syntaxComment",
+                "syntaxString",
+                "thinkingMax",
+                "bashMode",
+            ):
+                self.assertIn(key, pi_theme["colors"])
+
+        self.assertNotEqual(
+            self.render("dot_codex/themes/chezmoi.tmTheme.tmpl", mode="light"),
+            self.render("dot_codex/themes/chezmoi.tmTheme.tmpl", mode="dark"),
+        )
+        pi_settings = json.loads(
+            subprocess.run(
+                [
+                    "chezmoi",
+                    "--source",
+                    str(ROOT),
+                    "execute-template",
+                    "--file",
+                    "--with-stdin",
+                    str(ROOT / "home/private_dot_pi/private_agent/modify_private_settings.json"),
+                ],
+                input='{"defaultModel": "deepseek-v4-pro"}\n',
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+        )
+        self.assertEqual(pi_settings["theme"], "chezmoi")
+        self.assertEqual(pi_settings["defaultModel"], "deepseek-v4-pro")
 
 
 if __name__ == "__main__":

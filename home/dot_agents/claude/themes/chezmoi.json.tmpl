@@ -1,0 +1,44 @@
+{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $p := (index .themes $mode).palette -}}
+{{- $isLight := eq $mode "light" -}}
+{
+  "name": "chezmoi",
+  "base": {{ $mode | quote }},
+  "overrides": {
+    "claude": {{ $p.accent | quote }},
+    "text": {{ $p.fg | quote }},
+    "inverseText": {{ $p.bg | quote }},
+    "inactive": {{ $p.muted | quote }},
+    "subtle": {{ $p.faint | quote }},
+    "suggestion": {{ $p.accent | quote }},
+    "permission": {{ $p.accent2 | quote }},
+    "remember": {{ $p.accent | quote }},
+    "success": {{ $p.accent2 | quote }},
+    "error": {{ $p.danger | quote }},
+    "warning": {{ $p.warn | quote }},
+    "merged": {{ $p.accent | quote }},
+    "promptBorder": {{ $p.faint | quote }},
+    "promptBorderShimmer": {{ $p.muted | quote }},
+    "planMode": {{ $p.accent2 | quote }},
+    "fastMode": {{ $p.accent | quote }},
+    "diffAdded": {{ ternary "#d4eadf" "#1c3a31" $isLight | quote }},
+    "diffRemoved": {{ ternary "#f2d2d5" "#41222b" $isLight | quote }},
+    "diffAddedDimmed": {{ ternary "#e2efe8" "#162b25" $isLight | quote }},
+    "diffRemovedDimmed": {{ ternary "#f5e0e2" "#2f1a20" $isLight | quote }},
+    "diffAddedWord": {{ ternary "#a8d8c2" "#2f6b57" $isLight | quote }},
+    "diffRemovedWord": {{ ternary "#e8a8ae" "#7a3040" $isLight | quote }},
+    "userMessageBackground": {{ ternary "#ebe0df" "#3c1c63" $isLight | quote }},
+    "userMessageBackgroundHover": {{ ternary "#e3d4d3" "#482475" $isLight | quote }},
+    "bashMessageBackgroundColor": {{ ternary "#efe3e2" "#38195d" $isLight | quote }},
+    "memoryBackgroundColor": {{ ternary "#ebe0df" "#3c1c63" $isLight | quote }},
+    "selectionBg": {{ $p.selection | quote }},
+    "rate_limit_fill": {{ $p.accent | quote }},
+    "rate_limit_empty": {{ $p.selection | quote }},
+    "red_FOR_SUBAGENTS_ONLY": {{ $p.danger | quote }},
+    "blue_FOR_SUBAGENTS_ONLY": {{ $p.accent | quote }},
+    "green_FOR_SUBAGENTS_ONLY": {{ $p.accent2 | quote }},
+    "yellow_FOR_SUBAGENTS_ONLY": {{ $p.warn | quote }},
+    "orange_FOR_SUBAGENTS_ONLY": {{ $p.accent | quote }},
+    "cyan_FOR_SUBAGENTS_ONLY": {{ $p.accent2 | quote }}
+  }
+}

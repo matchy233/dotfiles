@@ -61,6 +61,7 @@ class CodexConfigMergeTest(unittest.TestCase):
                 "trusted",
             )
             self.assertTrue(config["tui"]["status_line_use_colors"])
+            self.assertEqual(config["tui"]["theme"], "chezmoi")
             self.assertIn("developer_instructions", config)
             self.assertIn("Caveat", config["developer_instructions"])
             if uses_posix_file_modes():

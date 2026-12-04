@@ -5,6 +5,8 @@
 {{- end -}}
 {{- $shared := include "dot_agents/codex/config.shared.toml" | fromToml -}}
 {{- $_ := set $shared "model_auto_compact_token_limit" (int .autoCompact.tokens) -}}
+{{- $tui := mergeOverwrite (dict) (index $shared "tui") (dict "theme" "chezmoi") -}}
+{{- $_ := set $shared "tui" $tui -}}
 {{- /* Absolute path: Codex does not run hook commands through a shell that expands ~ on every OS. */ -}}
 {{- $languageHook := dict "type" "command" "timeout" 30 "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" codex" (.chezmoi.homeDir | replace "\\" "/")) -}}
 {{- $_ := set $shared "hooks" (dict "Stop" (list (dict "hooks" (list $languageHook)))) -}}

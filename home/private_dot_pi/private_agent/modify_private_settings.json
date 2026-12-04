@@ -18,8 +18,8 @@
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
-{{- $managed := dict -}}
-{{- if $overrides }}{{ $managed = dict "compaction" (dict "modelOverrides" $overrides) }}{{ end -}}
+{{- $managed := dict "theme" "chezmoi" -}}
+{{- if $overrides }}{{ $_ := set $managed "compaction" (dict "modelOverrides" $overrides) }}{{ end -}}
 {{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
 {{- if and .chezmoi.stdin (eq (toJson $merged) (toJson $current)) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
 {{ end -}}
