@@ -13,13 +13,17 @@
 #                                       because many of them open and ask you to log in)
 # Not listed on purpose:
 #   uv          Windows: its own installer (see run_onchange_after_91-bootstrap-ub-tools)
-#   python      managed by uv
+#   python      managed by uv (python.version below)
 #   node        managed by mise (dot_config/mise/config.toml.tmpl)
 #   Paseo       Windows: the matchy233/paseo fork (run_after_89-install-paseo)
 #               Linux dev/desktop: stable fork CLI tarball via npm (run_onchange_after_25-paseo-daemon),
 #               with subsequent upgrades handled by the app
 #               macOS dev/desktop: the same tarball and script, run by a LaunchAgent
 #   C++ on Linux: the installer also checks for build-essential on dev and desktop
+# Default python/python3 (run_onchange_after_96-install-default-python).
+python:
+  version: "3.14"
+
 packages:
   base:
     - {name: git, winget: Git.Git, apt: git, brew: git}

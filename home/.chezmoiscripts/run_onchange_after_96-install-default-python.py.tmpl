@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# Make a uv-managed CPython the default python/python3 in ~/.local/bin.
+# Numbered after 91-bootstrap-ub-tools, which installs uv where no package list does (Windows).
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from typing import Callable
+
+VERSION = {{ .python.version | quote }}
+
+
+def find_uv(home: Path) -> str | None:
+    fallbacks = [str(home / ".local/bin"), str(home / ".cargo/bin")]
+    return shutil.which("uv", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
+
+
+def install_default_python(home: Path, runner: Callable = subprocess.run) -> int:
+    uv = find_uv(home)
+    if uv is None:
+        print("python: uv not found; install it and run chezmoi apply again", file=sys.stderr)
+        return 1
+    return runner([uv, "python", "install", VERSION, "--default"], check=False).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(install_default_python(Path.home()))
