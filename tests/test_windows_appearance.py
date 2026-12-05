@@ -13,7 +13,7 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-appearance.py.tmpl"
-THEME_FIELD = "{{ .windowsTheme | quote }}"
+THEME_FIELD = "{{ .themeMode | quote }}"
 PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 ACCENT = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"
 DWM = r"Software\Microsoft\Windows\DWM"

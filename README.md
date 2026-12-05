@@ -183,15 +183,15 @@ from Windows. The bell sound and Terminal settings are Windows only.
 ## Windows Appearance
 
 On every apply, `run_after_windows-appearance.py.tmpl` sets light or dark mode
-(`windowsTheme` in `.chezmoidata/appearance.yaml`), transparency, the accent color `#A67DF2`, and shows the accent on title bars but not on Start
+(`themeMode` in `.chezmoidata/appearance.yaml`), transparency, the accent color `#A67DF2`, and shows the accent on title bars but not on Start
 or the taskbar. Wallpaper, cursors, and sounds stay per machine. Changes to the
 managed values made in Settings are overwritten.
 
-To switch the mode on every machine, change `windowsTheme` to `dark` or `light`
+To switch the mode on every machine, change `themeMode` to `dark` or `light`
 and apply. To try it on one machine without editing anything:
 
 ```powershell
-chezmoi apply --override-data '{"windowsTheme":"dark"}'
+chezmoi apply --override-data '{"themeMode":"dark"}'
 ```
 
 Windows derives several shades from an accent color. To change it, choose the new

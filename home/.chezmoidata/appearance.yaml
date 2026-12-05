@@ -1,3 +1,3 @@
-# Windows light or dark mode (run_after_windows-appearance.py).
+# Light or dark mode for the shared color themes and the Windows system setting.
 # One machine can override it in ~/.config/chezmoi/chezmoi.toml under [data].
-windowsTheme: light
+themeMode: light

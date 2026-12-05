@@ -1,4 +1,4 @@
-{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $mode := dig "themeMode" "light" . -}}
 {{- $palette := (index .themes $mode).palette -}}
 ; Shared path-color overrides for fast-syntax-highlighting ({{ $mode }}).
 [paths]

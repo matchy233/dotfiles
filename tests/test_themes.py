@@ -27,7 +27,7 @@ REQUIRED_ROLES = (
 @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
 class UnifiedThemeTest(unittest.TestCase):
     def render(self, source: str, *, mode: str = "light", os_name: str = "linux") -> str:
-        data = json.dumps({"windowsTheme": mode, "chezmoi": {"os": os_name}})
+        data = json.dumps({"themeMode": mode, "chezmoi": {"os": os_name}})
         return subprocess.run(
             [
                 "chezmoi",

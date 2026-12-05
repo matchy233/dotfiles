@@ -1,4 +1,4 @@
-{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $mode := dig "themeMode" "light" . -}}
 {{- $palette := (index .themes $mode).palette -}}
 # Generated from .chezmoidata/themes.yaml ({{ $mode }}).
 typeset -gA HSMW_HIGHLIGHT_STYLES

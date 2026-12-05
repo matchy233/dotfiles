@@ -1,4 +1,4 @@
-{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $mode := dig "themeMode" "light" . -}}
 {{- $palette := (index .themes $mode).palette -}}
 # Generated from .chezmoidata/themes.yaml ({{ $mode }}).
 $env:FZF_DEFAULT_OPTS = '--color={{ range $i, $role := keys .themeRoles.fzf | sortAlpha }}{{ if $i }},{{ end }}{{ $role }}:{{ template "theme-spec" (dict "palette" $palette "spec" (index $.themeRoles.fzf $role)) }}{{ end }} --layout=reverse --height=40% --border=rounded --info=inline-right'

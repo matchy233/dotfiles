@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the shared Windows colors: light or dark mode, transparency and the accent color.
 
-The mode comes from windowsTheme in .chezmoidata/appearance.yaml. Wallpaper,
+The mode comes from themeMode in .chezmoidata/appearance.yaml. Wallpaper,
 cursors and sounds stay as this machine has them.
 
 Run this file with --diff to preview the changes without writing.
@@ -15,7 +15,7 @@ import sys
 import time
 from typing import Optional, Tuple, Union
 
-THEME = {{ .windowsTheme | quote }}
+THEME = {{ .themeMode | quote }}
 USES_LIGHT_THEME = {"light": 1, "dark": 0}[THEME]
 
 # The accent is #A67DF2. The other shades are the ones Windows derived from it, so

@@ -1,4 +1,4 @@
-{{- $mode := dig "windowsTheme" "light" . -}}
+{{- $mode := dig "themeMode" "light" . -}}
 {{- $p := (index .themes $mode).palette -}}
 {{- $isLight := eq $mode "light" -}}
 {

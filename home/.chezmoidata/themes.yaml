@@ -1,5 +1,5 @@
 # Unified light and dark palettes aligned with terminal.json (Romania Day / Diwali).
-# Active mode follows windowsTheme in appearance.yaml (overridable in chezmoi.toml [data]).
+# Active mode follows themeMode in appearance.yaml (overridable in chezmoi.toml [data]).
 themes:
   light:
     palette:

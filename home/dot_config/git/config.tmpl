@@ -22,7 +22,7 @@
 [delta]
 	navigate = true
 	line-numbers = true
-{{- $mode := dig "windowsTheme" "light" . }}
+{{- $mode := dig "themeMode" "light" . }}
 	light = {{ eq $mode "light" }}
 {{- $palette := (index .themes $mode).palette }}
 {{- range $key, $spec := .themeRoles.delta }}
