@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Apply the shared light or dark mode to macOS.
+
+The mode comes from themeMode in .chezmoidata/appearance.yaml. Automatic switching
+is turned off, because the tool themes are rendered for one fixed mode.
+
+Run this file with --diff to preview the changes without writing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+
+THEME = {{ .themeMode | quote }}
+WANTS_DARK = {"light": False, "dark": True}[THEME]
+
+STYLE_KEY = "AppleInterfaceStyle"
+AUTO_KEY = "AppleInterfaceStyleSwitchesAutomatically"
+PERMISSION_HINT = (
+    "Run chezmoi apply in a terminal on this Mac and allow it to control System Events, "
+    "or turn that on in System Settings > Privacy & Security > Automation."
+)
+# An unanswered permission prompt (apply over SSH) would otherwise block the apply.
+PROMPT_TIMEOUT_SECONDS = 30
+
+
+def run(command: list[str], **options) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True, **options)
+
+
+def preference(key: str) -> str:
+    """A global preference, or "" when it is unset (as AppleInterfaceStyle is in light mode)."""
+    result = run(["defaults", "read", "-g", key])
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def pending() -> list[str]:
+    changes = []
+    dark = preference(STYLE_KEY) == "Dark"
+    if dark != WANTS_DARK:
+        changes.append(f"mode: {'dark' if dark else 'light'} -> {THEME}")
+    if preference(AUTO_KEY) == "1":
+        changes.append("automatic switching: on -> off")
+    return changes
+
+
+def switch_mode() -> None:
+    # Unlike writing AppleInterfaceStyle, this also repaints running apps.
+    script = (
+        'tell application "System Events" to tell appearance preferences '
+        f"to set dark mode to {str(WANTS_DARK).lower()}"
+    )
+    try:
+        result = run(["osascript", "-e", script], timeout=PROMPT_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        print(f"macOS did not switch to {THEME} mode in time. {PERMISSION_HINT}")
+        return
+    if result.returncode:
+        print(f"macOS did not switch to {THEME} mode: {result.stderr.strip()}\n{PERMISSION_HINT}")
+
+
+def apply() -> None:
+    if preference(AUTO_KEY) == "1":
+        run(["defaults", "write", "-g", AUTO_KEY, "-bool", "false"], check=True)
+    if (preference(STYLE_KEY) == "Dark") != WANTS_DARK:
+        switch_mode()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--diff", action="store_true", help="preview changes")
+    args = parser.parse_args()
+    if sys.platform != "darwin":
+        return
+
+    if args.diff:
+        print("\n".join(pending()) or "No changes needed.")
+    else:
+        apply()
+
+
+if __name__ == "__main__":
+    main()

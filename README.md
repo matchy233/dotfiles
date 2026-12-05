@@ -201,6 +201,19 @@ color in Settings, then copy the values listed by `--diff` into the script:
 python home/.chezmoiscripts/run_after_windows-appearance.py --diff
 ```
 
+## macOS Appearance
+
+On every apply, `run_after_macos-appearance.py.tmpl` sets light or dark mode from
+the same `themeMode` and turns off automatic switching. The first switch asks to
+let your terminal control System Events (System Settings > Privacy & Security >
+Automation). An apply that cannot get that permission, such as over SSH, says so
+and carries on. To preview the changes:
+
+```sh
+chezmoi execute-template -f home/.chezmoiscripts/run_after_macos-appearance.py.tmpl |
+    python3 - --diff
+```
+
 ## Paseo Hosts
 
 The Windows desktop app and the Linux and macOS daemons all use the `matchy233/paseo` fork.
