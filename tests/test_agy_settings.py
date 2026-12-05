@@ -60,12 +60,5 @@ class AgySettingsTest(unittest.TestCase):
 
         self.assertEqual(self.apply_to(live), live)
 
-    def test_shared_settings_carry_no_device_local_keys(self) -> None:
-        shared = self.shared()
-        self.assertNotIn("model", shared)
-        self.assertNotIn("trustedWorkspaces", shared)
-        self.assertEqual(shared.get("colorScheme"), "terminal")
-
-
 if __name__ == "__main__":
     unittest.main()

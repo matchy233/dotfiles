@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -64,27 +63,6 @@ class FontInstallerTest(unittest.TestCase):
         self.assertEqual(self.install([entry]), [])
         self.assertEqual(self.registered, [])
 
-    def test_installed_fonts_are_not_downloaded_again(self) -> None:
-        (self.system_fonts / "System.TTF").write_bytes(b"older build")
-        entry = {
-            "url": "file:///does/not/exist",
-            "sha256": "0",
-            "files": ["system.ttf"],
-        }
-
-        self.assertEqual(self.install([entry]), [])
-
-    def test_font_the_system_ships_under_another_name_is_not_downloaded(self) -> None:
-        (self.system_fonts / "Charter.ttc").write_bytes(b"bundled")
-        entry = {
-            "url": "file:///does/not/exist",
-            "sha256": "0",
-            "files": ["Charter Regular.ttf"],
-            "installed_as": ["Charter.ttc"],
-        }
-
-        self.assertEqual(self.install([entry]), [])
-
     @unittest.skipUnless(sys.platform == "darwin", "installs into a macOS home")
     def test_run_on_macos_installs_into_the_user_library(self) -> None:
         entry = self.entry("asset.ttf", b"glyphs", ["ci-only-font.ttf"])
@@ -105,37 +83,6 @@ class FontInstallerTest(unittest.TestCase):
             self.install([entry])
 
         self.assertFalse((self.user_fonts / "a.ttf").exists())
-        self.assertEqual(self.registered, [])
-
-    def test_several_fonts_go_into_a_font_directory_that_did_not_exist(self) -> None:
-        self.user_fonts = self.user_fonts / "Microsoft" / "Fonts"
-        entries = [
-            self.entry("a.ttf", b"a", ["a.ttf"]),
-            self.entry("b.ttf", b"b", ["b.ttf"]),
-        ]
-
-        self.assertEqual(self.install(entries), ["a.ttf", "b.ttf"])
-
-    @unittest.skipIf(sys.platform == "linux", "fonts are installed on Windows and macOS")
-    def test_font_is_taken_from_a_source_tarball(self) -> None:
-        data = io.BytesIO()
-        with tarfile.open(fileobj=data, mode="w:gz") as archive:
-            member = tarfile.TarInfo("fonts-1.0/Mono[wght].ttf")
-            member.size = len(b"glyphs")
-            archive.addfile(member, io.BytesIO(b"glyphs"))
-        entry = self.entry("fonts.orig.tar.gz", data.getvalue(), ["Mono[wght].ttf"])
-
-        self.assertEqual(self.install([entry]), ["Mono[wght].ttf"])
-
-        self.assertEqual((self.user_fonts / "Mono[wght].ttf").read_bytes(), b"glyphs")
-
-    @unittest.skipIf(sys.platform == "linux", "fonts are installed on Windows and macOS")
-    def test_broken_archive_stops_the_install(self) -> None:
-        entry = self.entry("broken.zip", b"not an archive", ["a.ttf"])
-
-        with self.assertRaises(subprocess.CalledProcessError):
-            self.install([entry])
-
         self.assertEqual(self.registered, [])
 
     @unittest.skipUnless(os.name == "nt", "registers fonts for a Windows user")

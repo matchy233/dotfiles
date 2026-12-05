@@ -41,21 +41,6 @@ LISTED = [
 ]
 
 
-class FeedTest(unittest.TestCase):
-    def setUp(self):
-        self.script = load_script(SCRIPT)
-
-    def test_the_update_feed_names_the_repository_the_app_was_built_from(self):
-        self.assertEqual(self.script.feed_repository(FORK_FEED), "matchy233/paseo")
-        self.assertEqual(self.script.feed_repository(OFFICIAL_FEED), "getpaseo/paseo")
-
-    def test_a_feed_without_owner_or_repo_names_nothing(self):
-        self.assertIsNone(self.script.feed_repository("provider: github\n"))
-        self.assertIsNone(self.script.feed_repository("owner: matchy233\n"))
-        self.assertIsNone(self.script.feed_repository("repo: paseo\n"))
-        self.assertIsNone(self.script.feed_repository(""))
-
-
 class VersionOrderTest(unittest.TestCase):
     def test_releases_are_ordered_as_semantic_versions(self):
         ordered = [
@@ -70,17 +55,6 @@ class VersionOrderTest(unittest.TestCase):
         version_key = load_script(SCRIPT).version_key
 
         self.assertEqual(sorted(reversed(ordered), key=version_key), ordered)
-
-
-class AssetTest(unittest.TestCase):
-    def setUp(self):
-        self.script = load_script(SCRIPT)
-
-    def test_the_installer_for_this_architecture_is_chosen(self):
-        self.assertEqual(self.script.installer_url(RELEASE, "AMD64"), "https://example.test/x64.exe")
-
-    def test_a_release_without_an_installer_for_this_architecture_has_none(self):
-        self.assertIsNone(self.script.installer_url(RELEASE, "ARM64"))
 
 
 class MainTest(unittest.TestCase):

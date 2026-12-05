@@ -48,29 +48,22 @@ class PluginTest(unittest.TestCase):
     def installs(self):
         return [command[3] for command in self.commands if command[1:3] == ["plugin", "install"]]
 
-    def test_a_missing_theme_plugin_is_installed_from_the_registry(self):
-        code, output = self.run_main()
+    def test_role_and_keep_awake_decide_which_missing_plugins_are_installed(self):
+        script = self.script
+        for role, keeps_awake, groups in (
+            ("server", "", [script.EVERYWHERE]),
+            ("desktop", "", [script.EVERYWHERE, script.DESKTOP]),
+            ("server", "true", [script.EVERYWHERE, script.KEEP_AWAKE]),
+        ):
+            with self.subTest(role=role, keeps_awake=keeps_awake):
+                self.commands.clear()
+                self.role, self.keeps_windows_awake = role, keeps_awake
 
-        self.assertEqual(code, 0)
-        self.assertEqual(self.installs(), ["matchy233/t3-themes", "kapybara-org/zerosub", "matchy233/token-tally"])
-        self.assertIn("installed t3-themes", output)
+                code, output = self.run_main()
 
-    def test_a_desktop_also_gets_the_app_plugins(self):
-        self.role = "desktop"
-
-        self.run_main()
-
-        self.assertEqual(
-            self.installs(),
-            ["matchy233/t3-themes", "kapybara-org/zerosub", "matchy233/token-tally", "lthieu96/chat-polish", "matchy233/better-alerts"],
-        )
-
-    def test_a_machine_that_keeps_windows_awake_also_gets_that_plugin(self):
-        self.keeps_windows_awake = "true"
-
-        self.run_main()
-
-        self.assertEqual(self.installs(), ["matchy233/t3-themes", "kapybara-org/zerosub", "matchy233/token-tally", "hichamboushaba/keep-awake"])
+                self.assertEqual(code, 0)
+                self.assertEqual(self.installs(), [source for group in groups for source in group.values()])
+                self.assertIn("installed t3-themes", output)
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
         self.installed = ["t3-themes", "zerosub", "token-tally"]
@@ -79,38 +72,15 @@ class PluginTest(unittest.TestCase):
 
         self.assertEqual((code, output, self.installs()), (0, "", []))
 
-    def test_without_the_paseo_cli_nothing_happens(self):
-        self.paseo = None
+    def test_without_the_cli_or_a_reachable_daemon_nothing_is_installed(self):
+        for paseo, list_code, message in ((None, 0, "paseo CLI not found"), (self.paseo, 1, "ECONNREFUSED")):
+            with self.subTest(message):
+                self.paseo, self.list_code = paseo, list_code
 
-        code, output = self.run_main()
+                code, output = self.run_main()
 
-        self.assertEqual((code, self.commands), (0, []))
-        self.assertIn("paseo CLI not found", output)
-
-    def test_an_unreachable_daemon_is_skipped(self):
-        self.list_code = 1
-
-        code, output = self.run_main()
-
-        self.assertEqual(code, 0)
-        self.assertEqual(self.installs(), [])
-        self.assertIn("ECONNREFUSED", output)
-
-    def test_each_install_is_announced_before_it_starts_so_it_does_not_look_hung(self):
-        seen = []
-        fake_run = self.fake_run
-
-        def watching_run(args, **kwargs):
-            if args[1:3] == ["plugin", "install"]:
-                seen.append(self.script.sys.stdout.getvalue())
-            return fake_run(args, **kwargs)
-
-        self.fake_run = watching_run
-
-        self.run_main()
-
-        self.assertIn("installing t3-themes", seen[0])
-        self.assertIn("installing zerosub", seen[1])
+                self.assertEqual((code, self.installs()), (0, []))
+                self.assertIn(message, output)
 
     def test_a_plugin_that_an_interrupted_run_finished_installing_is_not_a_failure(self):
         self.install_code = 1

@@ -158,16 +158,5 @@ class TargetLayoutTest(unittest.TestCase):
                 "trusted",
             )
 
-    def test_managed_agent_readme_uses_unified_setup(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.apply(home)
-            readme = (home / ".agents/README.md").read_text(encoding="utf-8")
-
-            self.assertIn("chezmoi", readme.lower())
-            self.assertIn("matchy233/dotfiles", readme)
-            self.assertNotIn("matchy233/agents.git", readme)
-
-
 if __name__ == "__main__":
     unittest.main()

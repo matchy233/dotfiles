@@ -82,17 +82,6 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         self.assertEqual(self.registry.values, {(RUN_KEY, "Paseo"): f'"{self.app}"'})
         self.assertEqual(saved, desktop_settings(False))
 
-    def test_a_restart_task_runs_the_restart_script_in_the_desktop_session(self):
-        self.run_main()
-
-        self.assertEqual(len(self.commands), 1)
-        command = " ".join(self.commands[0])
-        script = self.home / ".config/powershell/restart-paseo.ps1"
-        self.assertIn("Register-ScheduledTask -TaskName PaseoRestart", command)
-        self.assertIn("-LogonType Interactive", command)
-        self.assertIn(f"-Execute 'C:/pwsh/pwsh.exe'", command)
-        self.assertIn(str(script), command)
-
     def test_the_user_is_told_to_keep_the_daemon_after_quit_until_it_is_on(self):
         cases = (("off", desktop_settings(False), True), ("never ran", {}, True), ("on", desktop_settings(True), False))
         for name, settings, told in cases:

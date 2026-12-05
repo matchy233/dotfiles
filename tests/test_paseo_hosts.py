@@ -51,15 +51,14 @@ class WantedHostsTest(unittest.TestCase):
         data = {"chezmoi": {"hostname": hostname, "os": os_name}, "paseoHosts": HOSTS}
         return labels(self.script.wanted_hosts(data))
 
-    def test_tailnet_device_registers_the_others_but_not_itself(self):
-        self.assertEqual(self.wanted("DESK", "windows"), ["alpha", "desk-wsl", "lab"])
-
-    def test_wsl_and_windows_on_one_hostname_are_different_devices(self):
-        self.assertEqual(self.wanted("desk", "linux"), ["alpha", "desk", "lab"])
-
-    def test_device_outside_the_tailnet_only_gets_the_shared_remotes(self):
-        self.assertEqual(self.wanted("laptop", "linux"), ["alpha"])
-
+    def test_a_device_registers_the_hosts_it_can_reach_except_itself(self):
+        for hostname, os_name, expected in (
+            ("DESK", "windows", ["alpha", "desk-wsl", "lab"]),
+            ("desk", "linux", ["alpha", "desk", "lab"]),  # WSL and Windows share a hostname
+            ("laptop", "linux", ["alpha"]),  # outside the tailnet
+        ):
+            with self.subTest(hostname=hostname, os=os_name):
+                self.assertEqual(self.wanted(hostname, os_name), expected)
 
 REGISTERED = [
     {"registrationId": "hst_1", "label": "alpha", "connection": "ssh://user@alpha"},
@@ -72,29 +71,18 @@ class PlanTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
 
-    def test_new_host_is_added(self):
-        wanted = [HOSTS[1]]
-        self.assertEqual(
-            self.script.plan(wanted, REGISTERED),
-            [("add", "desk", "ssh://user@desk")],
-        )
-
-    def test_matching_host_needs_nothing(self):
-        self.assertEqual(self.script.plan([HOSTS[0]], REGISTERED), [])
-
-    def test_changed_connection_is_updated_in_place(self):
+    def test_plan_adds_updates_renames_or_leaves_each_host(self):
         moved = {"label": "alpha", "connection": "ssh://user@alpha-new"}
-        self.assertEqual(
-            self.script.plan([moved], REGISTERED),
-            [("update", "hst_1", "alpha", "ssh://user@alpha-new")],
-        )
-
-    def test_former_label_is_renamed_not_duplicated(self):
-        self.assertEqual(
-            self.script.plan([HOSTS[2]], REGISTERED),
-            [("update", "hst_2", "desk-wsl", "ssh://user@desk-wsl?daemonPort=7000")],
-        )
-
+        unknown = [{"registrationId": "hst_1", "label": "alpha"}]
+        for case, wanted, registered, expected in (
+            ("new", HOSTS[1], REGISTERED, [("add", "desk", "ssh://user@desk")]),
+            ("matching", HOSTS[0], REGISTERED, []),
+            ("moved", moved, REGISTERED, [("update", "hst_1", "alpha", "ssh://user@alpha-new")]),
+            ("former label", HOSTS[2], REGISTERED, [("update", "hst_2", "desk-wsl", "ssh://user@desk-wsl?daemonPort=7000")]),
+            ("connection unknown", HOSTS[0], unknown, [("update", "hst_1", "alpha", "ssh://user@alpha")]),
+        ):
+            with self.subTest(case):
+                self.assertEqual(self.script.plan([wanted], registered), expected)
 
 class StoredConnectionTest(unittest.TestCase):
     def setUp(self):
@@ -110,14 +98,6 @@ class StoredConnectionTest(unittest.TestCase):
         merged = self.script.with_connections(listing, stored)
 
         self.assertEqual([entry.get("connection") for entry in merged], ["ssh://x@a", None])
-
-    def test_unknown_connection_is_rewritten_rather_than_trusted(self):
-        known = [{"registrationId": "hst_1", "label": "alpha"}]
-        self.assertEqual(
-            self.script.plan([HOSTS[0]], known),
-            [("update", "hst_1", "alpha", "ssh://user@alpha")],
-        )
-
 
 class MainTest(unittest.TestCase):
     CHEZMOI = {"chezmoi": {"hostname": "laptop", "os": "linux", "sourceDir": "/src/home"}}
@@ -156,27 +136,17 @@ class MainTest(unittest.TestCase):
     def registrations_changed(self):
         return [call for call in self.calls if call[0] == "host" and call[1] in ("add", "update")]
 
-    def test_missing_paseo_cli_is_skipped(self):
-        output = self.run_main(paseo=None)
-
-        self.assertIn("not found", output)
-        self.assertEqual(self.calls, [])
-
-    def test_unreachable_daemon_changes_nothing(self):
-        output = self.run_main(paseo="/bin/paseo", listing_code=1)
-
-        self.assertIn("daemon not reachable", output)
-        self.assertEqual(self.registrations_changed(), [])
-
-    def test_unreadable_chezmoi_input_changes_nothing(self):
-        failures = {
-            "chezmoi data failed": (1, 0),
-            "cannot decrypt the host list, skipping: no key": (0, 1),
-        }
-        for message, (self.chezmoi_code, self.decrypt_code) in failures.items():
+    def test_when_an_input_cannot_be_read_nothing_is_registered(self):
+        for message, paseo, listing_code, chezmoi_code, decrypt_code in (
+            ("not found", None, 0, 0, 0),
+            ("daemon not reachable", "/bin/paseo", 1, 0, 0),
+            ("chezmoi data failed", "/bin/paseo", 0, 1, 0),
+            ("cannot decrypt the host list, skipping: no key", "/bin/paseo", 0, 0, 1),
+        ):
             with self.subTest(message):
-                output = self.run_main(paseo="/bin/paseo")
-
+                self.calls.clear()
+                self.chezmoi_code, self.decrypt_code = chezmoi_code, decrypt_code
+                output = self.run_main(paseo=paseo, listing_code=listing_code)
                 self.assertIn(message, output)
                 self.assertEqual(self.registrations_changed(), [])
 

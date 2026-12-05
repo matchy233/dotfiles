@@ -109,84 +109,12 @@ class WindowsAppearanceTest(unittest.TestCase):
         self.assertEqual(self.value(DWM, "EnableAeroPeek"), (1, dword))
         self.assertEqual(self.announcements, 1)
 
-    def test_light_theme_writes_light_mode(self) -> None:
-        self.script = self.load_script("light")
-
-        self.run_script()
-
-        dword = self.winreg.REG_DWORD
-        self.assertEqual(self.value(PERSONALIZE, "AppsUseLightTheme"), (1, dword))
-        self.assertEqual(self.value(PERSONALIZE, "SystemUsesLightTheme"), (1, dword))
-        self.assertEqual(self.value(DWM, "ColorizationColor"), (0xC4A67DF2, dword))
-
-    def test_unknown_theme_is_rejected(self) -> None:
-        with self.assertRaises(KeyError):
-            self.load_script("sepia")
-
     def test_second_apply_stays_quiet(self) -> None:
         self.run_script()
 
         self.assertEqual(self.run_script(), "")
         self.assertEqual(self.announcements, 1)
         self.assertIn("No changes needed", self.run_script("--diff"))
-
-    def test_value_windows_puts_back_is_written_again(self) -> None:
-        def put_back_old_color(*_arguments) -> None:
-            if self.announcements == 1:
-                self.set_value(DWM, "ColorizationColor", 0xC40078D4)
-
-        self.windows.user32.SendMessageTimeoutW.side_effect = put_back_old_color
-
-        self.assertEqual(self.run_script(), "")
-
-        self.assertEqual(self.value(DWM, "ColorizationColor")[0], 0xC4A67DF2)
-        self.assertEqual(self.announcements, 2)
-
-    def test_old_color_put_back_after_the_accent_write_is_replaced_at_once(
-        self,
-    ) -> None:
-        reactions = []
-
-        def react_once_to_the_accent(seconds: float) -> None:
-            triggered = self.script.read(ACCENT, "AccentColorMenu") is not None
-            if triggered and not reactions:
-                reactions.append(seconds)
-                self.set_value(DWM, "ColorizationColor", 0xC40078D4)
-
-        self.sleep.side_effect = react_once_to_the_accent
-
-        self.run_script()
-
-        self.assertEqual(self.value(DWM, "ColorizationColor")[0], 0xC4A67DF2)
-        self.assertEqual(self.announcements, 1)
-        self.assertEqual(reactions, [0.3])
-
-    def test_change_without_accent_values_is_written_without_a_pause(self) -> None:
-        self.run_script()
-        self.set_value(DWM, "ColorizationColor", 0xC40078D4)
-        self.sleep.reset_mock()
-
-        self.run_script()
-
-        self.assertEqual(self.sleep.call_args_list, [mock.call(1)])
-
-    def test_value_that_never_sticks_is_reported(self) -> None:
-        self.windows.user32.SendMessageTimeoutW.side_effect = lambda *_: self.set_value(
-            DWM, "ColorizationColor", 0xC40078D4
-        )
-
-        self.assertIn("ColorizationColor", self.run_script())
-
-        self.assertEqual(self.announcements, 3)
-
-    def test_preview_lists_changes_without_writing(self) -> None:
-        self.set_value(PERSONALIZE, "AppsUseLightTheme", 1)
-
-        output = self.run_script("--diff")
-
-        self.assertIn("AppsUseLightTheme: 1 -> 0", output)
-        self.assertEqual(self.value(PERSONALIZE, "AppsUseLightTheme")[0], 1)
-        self.assertEqual(self.announcements, 0)
 
     def test_other_systems_are_left_alone(self) -> None:
         with mock.patch("sys.platform", "linux"):

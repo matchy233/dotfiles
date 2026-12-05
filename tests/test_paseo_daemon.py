@@ -156,33 +156,37 @@ class DaemonTest(unittest.TestCase):
         self.assertEqual(len(self.npm_installs()), 1)
         self.assertIn(["restart", "paseo.service"], self.systemctl())
 
-    def test_an_unreadable_version_does_not_overwrite_the_installed_cli(self):
-        self.failing = {"--version"}
+    def test_a_cli_with_an_unreadable_or_wrong_version_is_never_restarted(self):
         with tempfile.TemporaryDirectory() as directory:
+            self.failing = {"--version"}
             code, output = self.run_main(Path(directory), installed=FORK_VERSION)
-
         self.assertEqual(code, 1)
         self.assertIn("installed CLI version", output)
-        self.assertEqual(self.npm_installs(), [])
-        self.assertEqual(self.systemctl(), [])
+        self.assertEqual((self.npm_installs(), self.systemctl()), ([], []))
 
-    def test_a_release_that_installs_upstream_is_rejected_before_restart(self):
+        self.setUp()
         self.release_version = UPSTREAM_VERSION
         with tempfile.TemporaryDirectory() as directory:
             code, output = self.run_main(Path(directory), installed=UPSTREAM_VERSION)
-
         self.assertEqual(code, 1)
         self.assertIn("fork", output)
         self.assertNotIn(["restart", "paseo.service"], self.systemctl())
 
-    def test_restarted_daemon_must_report_the_installed_fork_version(self):
-        for version in (UPSTREAM_VERSION, "0.18.1-matchy.11"):
-            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
-                self.daemon_version = version
-                code, output = self.run_main(Path(directory))
+    def test_the_old_install_is_kept_until_the_new_daemon_runs(self):
+        for case, attribute, value, message in (
+            ("never starts", "statuses", ["stopped"], "service.log"),
+            ("still upstream", "daemon_version", UPSTREAM_VERSION, FORK_VERSION),
+            ("older fork", "daemon_version", "0.18.1-matchy.11", FORK_VERSION),
+            ("restart fails", "failing", {"restart"}, "Failed to connect to bus"),
+        ):
+            with self.subTest(case), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                setattr(self, attribute, value)
+                home = Path(directory)
+                code, output = self.run_main(home)
                 self.assertEqual(code, 1)
-                self.assertIn(FORK_VERSION, output)
-                self.assertTrue((Path(directory) / ".local/share/paseo/cli-0.17.4").exists())
+                self.assertIn(message, output)
+                self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
     def test_a_failed_restart_is_retried_without_reinstalling_the_fork(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -196,26 +200,19 @@ class DaemonTest(unittest.TestCase):
         self.assertEqual(len(self.npm_installs()), 1)
         self.assertEqual(self.systemctl().count(["restart", "paseo.service"]), 2)
 
-    def test_without_npm_nothing_changes(self):
-        self.npm = None
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            code, output = self.run_main(home)
-
-            self.assertEqual(code, 1)
-            self.assertIn("npm", output)
-            self.assertEqual(self.systemctl(), [])
-            self.assertEqual(self.commands, [])
-            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
-
-    def test_a_failed_npm_install_is_reported_and_the_daemon_left_alone(self):
-        self.failing = {FORK_URL}
-        with tempfile.TemporaryDirectory() as directory:
-            code, output = self.run_main(Path(directory))
-
-        self.assertEqual(code, 1)
-        self.assertIn("E404 not found", output)
-        self.assertEqual(self.systemctl(), [])
+    def test_when_npm_is_missing_or_fails_the_daemon_is_left_alone(self):
+        for npm, failing, message in ((None, set(), "npm"), ("/usr/bin/npm", {FORK_URL}, "E404 not found")):
+            with self.subTest(message), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                self.npm, self.failing = npm, failing
+                home = Path(directory)
+                code, output = self.run_main(home)
+                self.assertEqual(code, 1)
+                self.assertIn(message, output)
+                self.assertEqual(self.systemctl(), [])
+                self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+                if npm is None:
+                    self.assertEqual(self.commands, [])
 
     def test_the_unit_is_enabled_and_restarted_then_the_old_install_removed(self):
         self.unit_changed = True
@@ -237,47 +234,28 @@ class DaemonTest(unittest.TestCase):
             self.assertFalse((share / "node-v24.22.3-linux-x64").exists())
             self.assertTrue((share / "npm/bin/paseo").exists())
 
-    def test_lingering_is_left_alone_when_already_enabled(self):
+    def test_lingering_is_enabled_only_when_needed_and_never_blocks_the_daemon(self):
         with tempfile.TemporaryDirectory() as directory:
-            code, output = self.run_main(Path(directory))
-
-        self.assertEqual((code, output), (0, ""))
+            self.assertEqual(self.run_main(Path(directory)), (0, ""))
         self.assertEqual([command for command in self.commands if command[0] == "loginctl"], [SHOW_LINGER])
 
-    def test_lingering_is_enabled_before_the_unit_when_off_or_unknown(self):
-        for failing in (set(), {"show-user"}):
-            with self.subTest(failing=failing), tempfile.TemporaryDirectory() as directory:
-                self.commands.clear()
-                self.failing = failing
-                self.linger = "no\n"
-                code, output = self.run_main(Path(directory))
-
-                self.assertEqual((code, output), (0, ""))
+        unit_enable = ["systemctl", "--user", "enable", "paseo.service"]
+        for state, failing in (("off", set()), ("unknown", {"show-user"})):
+            with self.subTest(state), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                self.linger, self.failing = "no\n", failing
+                self.assertEqual(self.run_main(Path(directory)), (0, ""))
                 self.assertLess(self.commands.index(SHOW_LINGER), self.commands.index(ENABLE_LINGER))
-                self.assertLess(
-                    self.commands.index(ENABLE_LINGER),
-                    self.commands.index(["systemctl", "--user", "enable", "paseo.service"]),
-                )
+                self.assertLess(self.commands.index(ENABLE_LINGER), self.commands.index(unit_enable))
 
-    def test_when_enabling_linger_fails_the_daemon_starts_and_prints_the_sudo_command(self):
-        self.linger = "no\n"
-        self.failing = {"enable-linger"}
-        with tempfile.TemporaryDirectory() as directory:
-            code, output = self.run_main(Path(directory))
-
-        self.assertEqual(code, 0)
-        self.assertIn("sudo loginctl enable-linger paseo-user", output)
-        self.assertIn(ENABLE_LINGER, self.commands)
-        self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
-
-    def test_missing_loginctl_does_not_block_starting_the_daemon(self):
-        self.loginctl_available = False
-        with tempfile.TemporaryDirectory() as directory:
-            code, output = self.run_main(Path(directory))
-
-        self.assertEqual(code, 0)
-        self.assertIn("sudo loginctl enable-linger paseo-user", output)
-        self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
+        for problem, failing, loginctl_available in (("refused", {"enable-linger"}, True), ("no loginctl", set(), False)):
+            with self.subTest(problem), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                self.linger, self.failing, self.loginctl_available = "no\n", failing, loginctl_available
+                code, output = self.run_main(Path(directory))
+                self.assertEqual(code, 0)
+                self.assertIn("sudo loginctl enable-linger paseo-user", output)
+                self.assertIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
 
     def test_a_daemon_started_outside_systemd_is_stopped_with_the_old_cli_first(self):
         self.unit_active = False
@@ -297,16 +275,6 @@ class DaemonTest(unittest.TestCase):
             self.run_main(Path(directory))
 
         self.assertFalse(any(command[1:3] == ["daemon", "stop"] for command in self.commands))
-
-    def test_the_old_install_is_kept_until_the_new_daemon_runs(self):
-        self.statuses = ["stopped"]
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            code, output = self.run_main(home)
-
-            self.assertEqual(code, 1)
-            self.assertIn("service.log", output)
-            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
     def test_a_daemon_that_needs_a_few_seconds_to_start_counts_as_running(self):
         self.statuses = ["stopped", "not json", "running"]
@@ -328,40 +296,23 @@ class DaemonTest(unittest.TestCase):
                 self.assertNotIn(["systemctl", "--user", "restart", "paseo.service"], self.commands)
                 self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
-    def test_without_a_user_systemd_nothing_is_restarted_or_removed(self):
-        self.failing = {"daemon-reload"}
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            code, output = self.run_main(home)
+    def test_without_a_usable_systemd_nothing_is_restarted_until_a_later_apply(self):
+        restart = ["restart", "paseo.service"]
+        for step in ("daemon-reload", "show"):
+            with self.subTest(step), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                self.failing = {step}
+                home = Path(directory)
+                code, output = self.run_main(home)
+                self.assertEqual(code, 0)
+                self.assertIn("no user systemd", output)
+                self.assertNotIn(restart, self.systemctl())
+                self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
-            self.assertEqual(code, 0)
-            self.assertEqual(self.systemctl()[-1], ["daemon-reload"])
-            self.assertIn("no user systemd", output)
-            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
-
-    def test_an_unavailable_systemd_manager_keeps_the_installed_fork_for_a_later_restart(self):
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.failing = {"show"}
-            code, output = self.run_main(home)
-            self.assertEqual(code, 0)
-            self.assertIn("no user systemd", output)
-            self.assertNotIn(["restart", "paseo.service"], self.systemctl())
-            self.failing.clear()
-            self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 0)
-
-        self.assertEqual(len(self.npm_installs()), 1)
-        self.assertEqual(self.systemctl().count(["restart", "paseo.service"]), 1)
-
-    def test_a_failed_restart_fails_and_keeps_the_old_install(self):
-        self.failing = {"restart"}
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            code, output = self.run_main(home)
-
-            self.assertEqual(code, 1)
-            self.assertIn("Failed to connect to bus", output)
-            self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
+                self.failing.clear()
+                self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 0)
+                self.assertEqual(len(self.npm_installs()), 1)
+                self.assertEqual(self.systemctl().count(restart), 1)
 
     def test_a_host_without_an_old_install_just_starts_the_daemon(self):
         self.unit_active = False
@@ -473,35 +424,24 @@ class LaunchAgentTest(unittest.TestCase):
             ],
         )
 
-    def test_a_new_mac_gets_the_fork_and_a_loaded_agent(self):
-        code, output = self.apply()
-
-        self.assertEqual((code, output), (0, ""))
+    def test_the_agent_is_loaded_once_and_reloaded_only_after_a_change(self):
+        self.assertEqual(self.apply(), (0, ""))
         self.assertEqual(self.version, FORK_VERSION)
         self.assertEqual(self.reload_steps(), ["bootout", "stop stray", "enable", "bootstrap", "kickstart"])
         self.assertIn(["launchctl", "bootstrap", "gui/501", str(self.plist)], self.commands)
         self.assertIn(["launchctl", "kickstart", "-k", AGENT], self.commands)
 
-    def test_applying_again_leaves_the_running_daemon_alone(self):
-        self.apply()
-
         self.assertEqual(self.apply(), (0, ""))
         self.assertEqual(self.reload_steps(), [])
 
-    def test_a_changed_plist_reloads_the_agent_after_the_old_one_is_gone(self):
-        self.apply()
         self.plist.write_text(rendered_plist(self.home) + "<!-- changed -->\n", encoding="utf-8")
         self.polls_until_unloaded = 2
-
         self.assertEqual(self.apply(), (0, ""))
         self.assertEqual(self.sleep.call_args_list, [mock.call(1), mock.call(1)])
         self.assertIn("kickstart", self.reload_steps())
         self.assertTrue(self.loaded)
 
-    def test_replacing_an_upstream_cli_reloads_the_agent(self):
-        self.apply()
         self.install(UPSTREAM_VERSION)
-
         self.assertEqual(self.apply()[0], 0)
         self.assertIn("kickstart", self.reload_steps())
 

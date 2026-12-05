@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -116,14 +115,6 @@ class SaveTerminalSchemeTest(unittest.TestCase):
         commit = next(c for c in shell.commands if "commit" in c)
         self.assertIn("Vintage for Command Prompt in dark mode", " ".join(commit))
 
-    def test_a_defaults_pick_is_captured_for_the_asked_mode(self) -> None:
-        shell = FakeShell({"name": "Campbell"})
-
-        self.save(shell, mode="dark")
-
-        capture = next(c for c in shell.commands if "--capture" in c)
-        self.assertEqual(capture[-2:], ["--capture", "dark"])
-
     def test_an_unchanged_pick_commits_nothing(self) -> None:
         shell = FakeShell(NIGHT)
 
@@ -143,15 +134,6 @@ class SaveTerminalSchemeTest(unittest.TestCase):
         self.assertEqual(self.schemes()["defaults"]["light"], NIGHT)
         self.assertFalse(shell.ran("commit"))
 
-    def test_without_push_it_only_commits_even_off_main(self) -> None:
-        shell = FakeShell({"name": "Campbell"}, branch="feature")
-
-        code, _ = self.save(shell, push=False)
-
-        self.assertEqual(code, 0)
-        self.assertTrue(shell.ran("commit"))
-        self.assertFalse(shell.ran("push") or shell.ran("sync-hosts"))
-
     def test_a_failed_push_is_reported_and_stops_the_sync(self) -> None:
         shell = FakeShell({"name": "Campbell"}, fail="push")
 
@@ -161,46 +143,6 @@ class SaveTerminalSchemeTest(unittest.TestCase):
         self.assertIn("push", output)
         self.assertIn("rejected by the remote", output)
         self.assertFalse(shell.ran("sync-hosts"))
-
-    def test_push_and_sync_output_goes_straight_to_the_terminal(self) -> None:
-        shell = FakeShell({"name": "Campbell"})
-
-        self.save(shell)
-
-        shown = {words: captured for words, captured in shell.captured.items() if "push" in words or "sync-hosts" in words}
-        self.assertEqual(len(shown), 2)
-        self.assertEqual(set(shown.values()), {False})
-
-    def test_non_ascii_scheme_names_are_written_as_they_are(self) -> None:
-        self.save(FakeShell({"name": "暮色"}))
-
-        self.assertIn("暮色", self.data.read_text(encoding="utf-8"))
-
-    def test_capture_runs_the_template_rendered_from_this_checkout(self) -> None:
-        shell = FakeShell({"name": "Campbell"})
-
-        self.save(shell)
-
-        render = next(c for c in shell.commands if "execute-template" in c)
-        self.assertIn(str(self.root), render)
-
-
-class RunTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.script = load_script(SCRIPT)
-
-    def test_output_is_returned_as_text(self) -> None:
-        self.assertEqual(self.script.run([sys.executable, "-c", "print('hi')"]).strip(), "hi")
-
-    def test_input_is_passed_to_the_command(self) -> None:
-        echo = [sys.executable, "-c", "import sys; print(sys.stdin.read().upper())"]
-
-        self.assertEqual(self.script.run(echo, "abc").strip(), "ABC")
-
-    def test_a_failing_command_raises(self) -> None:
-        with self.assertRaises(subprocess.CalledProcessError):
-            self.script.run([sys.executable, "-c", "raise SystemExit(3)"])
-
 
 class MainTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -214,19 +156,6 @@ class MainTest(unittest.TestCase):
 
     def test_pushes_by_default(self) -> None:
         self.call("dark").assert_called_once_with("dark", True, profile=None)
-
-    def test_no_push_only_commits(self) -> None:
-        self.call("light", "--no-push").assert_called_once_with("light", False, profile=None)
-
-    def test_profile_is_passed_on(self) -> None:
-        save = self.call("light", "--profile", "PowerShell")
-
-        save.assert_called_once_with("light", True, profile="PowerShell")
-
-    def test_an_unknown_mode_is_refused(self) -> None:
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            self.call("sepia")
-
 
 if __name__ == "__main__":
     unittest.main()

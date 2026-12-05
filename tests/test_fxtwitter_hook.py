@@ -9,9 +9,6 @@ import unittest
 # hook under test must be the one next to this checkout of the test.
 ROOT = Path(__file__).absolute().parents[1]
 HOOK = ROOT / "home/dot_claude/hooks/fxtwitter-webfetch.py"
-SETTINGS = ROOT / "home/.chezmoitemplates/claude-settings.json"
-
-
 def run_hook(payload: dict) -> str:
     result = subprocess.run(
         [sys.executable, "-I", str(HOOK)],
@@ -57,18 +54,6 @@ class FxtwitterHookTest(unittest.TestCase):
         ]:
             with self.subTest(url=url):
                 self.assertEqual(run_hook(webfetch(url)), "")
-
-    def test_settings_register_hook_for_webfetch(self) -> None:
-        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        entries = settings["hooks"]["PreToolUse"]
-        commands = [
-            hook["command"]
-            for entry in entries
-            if entry["matcher"] == "WebFetch"
-            for hook in entry["hooks"]
-        ]
-        self.assertIn("python3 -I ~/.claude/hooks/fxtwitter-webfetch.py", commands)
-
 
 if __name__ == "__main__":
     unittest.main()

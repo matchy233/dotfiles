@@ -43,6 +43,15 @@ ENTRIES = [
 ]
 
 
+DARWIN_ENTRY = {
+    "label": "mini",
+    "connection": "ssh://me@mini-alias",
+    "machine": "mini",
+    "os": "darwin",
+    "chezmoi": True,
+}
+
+
 class SyncHostsTest(unittest.TestCase):
     """Runs the script with the chezmoi and ssh commands replaced."""
 
@@ -106,25 +115,23 @@ class SyncHostsTest(unittest.TestCase):
         self.assertEqual(sorted(output.splitlines()), ["desk-wsl: ok", "desk: ok"])
         self.assertEqual(len(self.commands), 2)
 
-    def test_this_windows_device_is_synced_without_ssh(self) -> None:
-        self.sync()
-
-        local = [command for command in self.commands if command[0] != "ssh"]
-        self.assertEqual(local, [["pwsh", "-NoProfile", "-Command", self.script.SYNC_PWSH]])
-
-    def test_this_device_is_never_marked_as_a_remote_sync(self) -> None:
-        for platform in ("win32", "linux"):
-            with self.subTest(platform=platform):
+    def test_this_device_is_synced_locally_and_never_marked_remote(self) -> None:
+        for platform, expected in (
+            ("win32", ["pwsh", "-NoProfile", "-Command", self.script.SYNC_PWSH]),
+            ("linux", ["zsh", "-ilc", self.script.SYNC_POSIX]),
+        ):
+            with self.subTest(platform):
                 self.commands.clear()
                 self.sync(platform=platform)
+                self.assertEqual([command for command in self.commands if command[0] != "ssh"], [expected])
 
-                local = next(command for command in self.commands if command[0] != "ssh")
-                self.assertNotIn("CHEZMOI_SYNC_REMOTE", " ".join(local))
-
-    def test_this_linux_device_is_synced_through_a_login_zsh(self) -> None:
-        self.sync(platform="linux")
-
+        # macOS reports "name.local".
+        self.commands.clear()
+        code, output = self._sync_with_entries([*ENTRIES, DARWIN_ENTRY], hostname="MINI.local", platform="darwin")
+        self.assertEqual(code, 0)
         self.assertIn(["zsh", "-ilc", self.script.SYNC_POSIX], self.commands)
+        self.assertEqual([c for c in self.commands if "ssh://me@mini-alias" in c], [])
+        self.assertIn("mini: ok", output)
 
     def _sync_with_entries(self, entries: list[dict], *, hostname: str, platform: str) -> tuple[int, str]:
         orig_fake_run = self.fake_run
@@ -149,65 +156,28 @@ class SyncHostsTest(unittest.TestCase):
             code = self.script.main([])
         return code, output.getvalue()
 
-    def test_this_macos_device_syncs_locally_even_with_dot_local_hostname(self) -> None:
-        darwin_entry = {
-            "label": "mini",
-            "connection": "ssh://me@mini-alias",
-            "machine": "mini",
-            "os": "darwin",
-            "chezmoi": True,
-        }
-        code, output = self._sync_with_entries(
-            [*ENTRIES, darwin_entry], hostname="MINI.local", platform="darwin"
-        )
-
+    def test_other_devices_are_synced_over_ssh_with_no_input(self) -> None:
+        remote_posix = f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC_POSIX}'"
+        code, _ = self._sync_with_entries([*ENTRIES, DARWIN_ENTRY], hostname="DESK", platform="win32")
         self.assertEqual(code, 0)
-        self.assertIn(["zsh", "-ilc", self.script.SYNC_POSIX], self.commands)
-        self.assertEqual([c for c in self.commands if "ssh://me@mini-alias" in c], [])
-        self.assertIn("mini: ok", output)
+        mac = self.command_for("ssh://me@mini-alias")
+        self.assertEqual((mac[0], mac[-1]), ("ssh", remote_posix))
 
-    def test_remote_macos_device_uses_ssh_and_login_zsh(self) -> None:
-        darwin_entry = {
-            "label": "mini",
-            "connection": "ssh://me@mini-alias",
-            "machine": "mini",
-            "os": "darwin",
-            "chezmoi": True,
-        }
-        code, _ = self._sync_with_entries(
-            [*ENTRIES, darwin_entry], hostname="DESK", platform="win32"
-        )
-
-        self.assertEqual(code, 0)
-        command = self.command_for("ssh://me@mini-alias")
-        self.assertEqual(command[0], "ssh")
-        self.assertEqual(command[-1], f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC_POSIX}'")
-
-    def test_remote_linux_device_is_marked_remote_and_gets_its_login_path(self) -> None:
+        self.commands.clear()
         self.sync()
+        linux = self.command_for("ssh://me@desk-wsl-alias")
+        self.assertEqual((linux[0], linux[-1]), ("ssh", remote_posix))
+        self.assertIn("BatchMode=yes", linux)
+        self.assertIn("-n", linux)
 
-        command = self.command_for("ssh://me@desk-wsl-alias")
-        self.assertEqual(command[0], "ssh")
-        self.assertIn("BatchMode=yes", command)
-        self.assertEqual(command[-1], f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{self.script.SYNC_POSIX}'")
-
-    def test_ssh_gives_the_remote_command_no_input(self) -> None:
-        for platform, destination in (("win32", "ssh://me@desk-wsl-alias"), ("linux", "ssh://Me@desk-alias")):
-            with self.subTest(destination):
-                self.commands.clear()
-                self.sync(platform=platform)
-
-                self.assertIn("-n", self.command_for(destination))
-
-    def test_remote_windows_device_syncs_in_the_logged_in_session(self) -> None:
+        # A Windows target runs in the logged-in session, through a one-off task.
+        self.commands.clear()
         self.sync(platform="linux")
-
-        script = self.decoded(self.command_for("ssh://Me@desk-alias")[-1])
-        self.assertIn("$env:CHEZMOI_SYNC_REMOTE = '1'", script)
-        self.assertIn(self.script.SYNC_PWSH, script)
-        self.assertIn("-LogonType Interactive", script)
-        self.assertIn("Unregister-ScheduledTask", script)
-        self.assertIn("exit", script)
+        windows = self.command_for("ssh://Me@desk-alias")
+        self.assertIn("-n", windows)
+        script = self.decoded(windows[-1])
+        for part in ("$env:CHEZMOI_SYNC_REMOTE = '1'", self.script.SYNC_PWSH, "-LogonType Interactive", "Unregister-ScheduledTask", "exit"):
+            self.assertIn(part, script)
         wait = int(script.split("$i -lt ")[1].split()[0])
         self.assertLess(wait, self.script.TIMEOUT_SECONDS)
         self.assertGreater(wait, self.script.TIMEOUT_SECONDS / 2)
@@ -281,23 +251,16 @@ class SyncHostsTest(unittest.TestCase):
             runpy.run_path(str(SCRIPT), run_name="__main__")
         return stopped.exception.code, output.getvalue()
 
-    def test_nothing_is_synced_when_the_host_list_cannot_be_read(self) -> None:
-        self.decrypt_code = 1
-
-        code, output = self.sync()
-
-        self.assertEqual(code, 1)
-        self.assertIn("cannot decrypt the host list: no identity", output)
-        self.assertEqual(self.commands, [])
-
-    def test_list_without_managed_devices_is_a_failure(self) -> None:
-        with mock.patch.dict(ENTRIES[1], {"chezmoi": False}):
-            with mock.patch.dict(ENTRIES[2], {"chezmoi": False}):
-                code, output = self.sync()
-
-        self.assertEqual(code, 1)
+    def test_an_unusable_host_list_fails_and_syncs_nothing(self) -> None:
+        with mock.patch.dict(ENTRIES[1], {"chezmoi": False}), mock.patch.dict(ENTRIES[2], {"chezmoi": False}):
+            code, output = self.sync()
+        self.assertEqual((code, self.commands), (1, []))
         self.assertIn("no chezmoi-managed host", output)
 
+        self.decrypt_code = 1
+        code, output = self.sync()
+        self.assertEqual((code, self.commands), (1, []))
+        self.assertIn("cannot decrypt the host list: no identity", output)
 
 @unittest.skipUnless(shutil.which("chezmoi"), "runs the real chezmoi")
 class LocalEditTest(unittest.TestCase):
@@ -342,14 +305,19 @@ class LocalEditTest(unittest.TestCase):
         self.assertEqual((self.base / "dst/edited.txt").read_text(encoding="utf-8"), "local edit")
         self.assertEqual((self.base / "dst/other.txt").read_text(encoding="utf-8"), "two, changed")
 
-    @unittest.skipUnless(shutil.which("pwsh"), "needs PowerShell 7")
-    def test_powershell_apply_skips_the_edit_and_applies_the_rest(self) -> None:
-        self.check(self.run_apply(["pwsh", "-NoProfile", "-Command"], self.script.SYNC_PWSH))
-
-    @unittest.skipIf(sys.platform == "win32", "POSIX shell")
-    def test_posix_apply_skips_the_edit_and_applies_the_rest(self) -> None:
-        self.check(self.run_apply(["sh", "-c"], self.script.SYNC_POSIX))
-
+    def test_a_locally_edited_file_is_kept_and_the_rest_applied(self) -> None:
+        shells = []
+        if shutil.which("pwsh"):
+            shells.append((["pwsh", "-NoProfile", "-Command"], self.script.SYNC_PWSH))
+        if sys.platform != "win32":
+            shells.append((["sh", "-c"], self.script.SYNC_POSIX))
+        if not shells:
+            self.skipTest("needs PowerShell 7 or a POSIX shell")
+        for index, (shell, sync) in enumerate(shells):
+            with self.subTest(shell[0]):
+                if index:
+                    self.setUp()
+                self.check(self.run_apply(shell, sync))
 
 if __name__ == "__main__":
     unittest.main()

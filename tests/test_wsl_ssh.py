@@ -22,109 +22,68 @@ class DistroListTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
 
-    def test_docker_desktop_distros_are_not_development_environments(self):
+    def test_only_real_distros_are_listed(self):
         raw = wsl_list("Ubuntu-26.04", "docker-desktop", "docker-desktop-data", "Debian")
-
         self.assertEqual(self.script.parse_distros(raw), ["Ubuntu-26.04", "Debian"])
-
-    def test_empty_output_means_no_distro(self):
         self.assertEqual(self.script.parse_distros(b""), [])
-
 
 class PortAssignmentTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
 
-    def test_new_distros_take_ports_from_2222_in_order(self):
+    def test_ports_start_at_2222_and_never_change_once_assigned(self):
         ports = self.script.assign_ports(["Ubuntu-26.04", "Debian"], {})
-
         self.assertEqual(ports, {"Ubuntu-26.04": 2222, "Debian": 2223})
-
-    def test_an_assigned_port_never_changes_when_distros_come_and_go(self):
-        before = {"Ubuntu-26.04": 2222, "Debian": 2223}
-
-        after = self.script.assign_ports(["Ubuntu-26.04", "Arch"], before)
-
-        self.assertEqual(after["Ubuntu-26.04"], 2222)
-        self.assertEqual(after["Debian"], 2223)
-        self.assertEqual(after["Arch"], 2224)
-
+        later = self.script.assign_ports(["Ubuntu-26.04", "Arch"], ports)
+        self.assertEqual(later, {"Ubuntu-26.04": 2222, "Debian": 2223, "Arch": 2224})
 
 class AliasTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
 
-    def test_alias_is_host_wsl_and_the_distro_name(self):
-        aliases = self.script.alias_names("Desk-PC", ["Ubuntu-26.04"])
-
-        self.assertEqual(aliases, {"Ubuntu-26.04": "desk-pc-wsl-ubuntu-26.04"})
-
-    def test_distros_that_normalize_to_one_name_are_numbered(self):
-        aliases = self.script.alias_names("box", ["Ubuntu_Dev", "ubuntu-dev"])
-
+    def test_aliases_join_host_and_distro_and_number_collisions(self):
         self.assertEqual(
-            aliases,
-            {"Ubuntu_Dev": "box-wsl-ubuntu-dev", "ubuntu-dev": "box-wsl-ubuntu-dev-2"},
+            self.script.alias_names("Desk-PC", ["Ubuntu-26.04"]),
+            {"Ubuntu-26.04": "desk-pc-wsl-ubuntu-26.04"},
         )
-
-    def test_a_third_collision_gets_the_next_number(self):
-        aliases = self.script.alias_names("box", ["a_b", "a-b", "a b"])
-
         self.assertEqual(
-            list(aliases.values()),
+            list(self.script.alias_names("box", ["a_b", "a-b", "a b"]).values()),
             ["box-wsl-a-b", "box-wsl-a-b-2", "box-wsl-a-b-3"],
         )
-
 
 class SystemdConfigTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
 
-    def test_a_missing_wsl_conf_gets_a_boot_section(self):
-        self.assertEqual(self.script.with_systemd(""), "[boot]\nsystemd=true\n")
-
-    def test_systemd_already_on_is_left_exactly_as_written(self):
-        text = "# mine\n[boot]\nsystemd = True\n\n[user]\ndefault=alice\n"
-
-        self.assertEqual(self.script.with_systemd(text), text)
-
-    def test_systemd_off_is_turned_on_in_place(self):
-        text = "[boot]\ncommand=echo hi\nsystemd=false\n[user]\ndefault=alice\n"
-
-        self.assertEqual(
-            self.script.with_systemd(text),
-            "[boot]\ncommand=echo hi\nsystemd=true\n[user]\ndefault=alice\n",
-        )
-
-    def test_a_boot_section_without_systemd_gets_the_key_under_its_header(self):
-        text = "[user]\ndefault=alice\n[boot]\ncommand=echo hi\n"
-
-        self.assertEqual(
-            self.script.with_systemd(text),
-            "[user]\ndefault=alice\n[boot]\nsystemd=true\ncommand=echo hi\n",
-        )
-
-    def test_other_sections_and_comments_are_kept_and_boot_is_appended(self):
-        text = "# network tweaks\n[network]\ngenerateResolvConf=false"
-
-        self.assertEqual(
-            self.script.with_systemd(text),
-            "# network tweaks\n[network]\ngenerateResolvConf=false\n[boot]\nsystemd=true\n",
-        )
-
-    def test_a_systemd_key_just_before_the_boot_section_is_not_touched(self):
-        text = "[other]\nsystemd=false\n[boot]\ncommand=echo hi\n"
-
-        self.assertEqual(
-            self.script.with_systemd(text),
-            "[other]\nsystemd=false\n[boot]\nsystemd=true\ncommand=echo hi\n",
-        )
-
-    def test_a_systemd_key_in_another_section_does_not_count(self):
-        text = "[other]\nsystemd=true\n"
-
-        self.assertEqual(self.script.with_systemd(text), "[other]\nsystemd=true\n[boot]\nsystemd=true\n")
-
+    def test_systemd_is_turned_on_without_disturbing_the_rest_of_wsl_conf(self):
+        already_on = "# mine\n[boot]\nsystemd = True\n\n[user]\ndefault=alice\n"
+        for case, before, after in (
+            ("empty file", "", "[boot]\nsystemd=true\n"),
+            ("already on", already_on, already_on),
+            (
+                "off",
+                "[boot]\ncommand=echo hi\nsystemd=false\n[user]\ndefault=alice\n",
+                "[boot]\ncommand=echo hi\nsystemd=true\n[user]\ndefault=alice\n",
+            ),
+            (
+                "boot without the key",
+                "[user]\ndefault=alice\n[boot]\ncommand=echo hi\n",
+                "[user]\ndefault=alice\n[boot]\nsystemd=true\ncommand=echo hi\n",
+            ),
+            (
+                "no boot section",
+                "# network tweaks\n[network]\ngenerateResolvConf=false",
+                "# network tweaks\n[network]\ngenerateResolvConf=false\n[boot]\nsystemd=true\n",
+            ),
+            (
+                "key before boot",
+                "[other]\nsystemd=false\n[boot]\ncommand=echo hi\n",
+                "[other]\nsystemd=false\n[boot]\nsystemd=true\ncommand=echo hi\n",
+            ),
+            ("key elsewhere", "[other]\nsystemd=true\n", "[other]\nsystemd=true\n[boot]\nsystemd=true\n"),
+        ):
+            with self.subTest(case):
+                self.assertEqual(self.script.with_systemd(before), after)
 
 class ListenAddressTest(unittest.TestCase):
     def setUp(self):
@@ -135,18 +94,14 @@ class ListenAddressTest(unittest.TestCase):
         "5: eth0    inet 100.64.0.1/32 brd 100.64.0.1 scope global eth0\n"
     )
 
-    def test_tailscale_address_is_added_when_the_distro_owns_it(self):
-        self.assertEqual(
-            self.script.listen_addresses("100.64.0.1", self.IP_OUTPUT),
-            ["127.0.0.1", "100.64.0.1"],
-        )
-
-    def test_a_tailscale_address_the_distro_lacks_is_left_out(self):
-        self.assertEqual(self.script.listen_addresses("100.9.9.9", self.IP_OUTPUT), ["127.0.0.1"])
-
-    def test_without_tailscale_only_loopback_listens(self):
-        self.assertEqual(self.script.listen_addresses(None, self.IP_OUTPUT), ["127.0.0.1"])
-
+    def test_listens_on_loopback_plus_a_tailscale_address_the_distro_owns(self):
+        for tailscale, expected in (
+            ("100.64.0.1", ["127.0.0.1", "100.64.0.1"]),
+            ("100.9.9.9", ["127.0.0.1"]),
+            (None, ["127.0.0.1"]),
+        ):
+            with self.subTest(tailscale=tailscale):
+                self.assertEqual(self.script.listen_addresses(tailscale, self.IP_OUTPUT), expected)
 
 class RenderedFilesTest(unittest.TestCase):
     def setUp(self):

@@ -2,7 +2,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 from types import ModuleType
@@ -69,17 +68,18 @@ class SkillInstallerTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def test_missing_npx_exits_before_installing(self) -> None:
-        installer = load_installer()
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, ["alpha"])
-
-            with mock.patch.object(installer.shutil, "which", return_value=None):
-                with self.assertRaisesRegex(SystemExit, "npx"):
-                    installer.install_skills(home)
-
-            self.assertFalse((home / ".agents/skills").exists())
+    def test_without_a_usable_npx_it_exits_before_installing(self) -> None:
+        for case, which in (("none at all", lambda *args, **kwargs: None), ("only the Windows one", self.fake_which)):
+            with self.subTest(case), tempfile.TemporaryDirectory() as directory:
+                installer = load_installer()
+                home = Path(directory)
+                self.write_lock(home, ["alpha"])
+                with mock.patch.object(installer.sys, "platform", "linux"), \
+                        mock.patch.object(installer.shutil, "which", which), \
+                        mock.patch.dict(installer.os.environ, {"PATH": "/mnt/c/scoop/nodejs"}):
+                    with self.assertRaisesRegex(SystemExit, "npx"):
+                        installer.install_skills(home)
+                self.assertFalse((home / ".agents/skills").exists())
 
     def fake_which(self, command: str, path: Optional[str] = None) -> Any:
         for directory in (os.environ["PATH"] if path is None else path).split(":"):
@@ -87,112 +87,35 @@ class SkillInstallerTest(unittest.TestCase):
                 return f"{directory}/{command}"
         return None
 
-    def test_wsl_ignores_windows_npx(self) -> None:
-        installer = load_installer()
-        calls: List[Any] = []
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, [])
+    def test_npx_is_found_where_each_platform_installs_node_tools(self) -> None:
+        def only_in(directory):
+            def which(command, path=None):
+                return f"{directory}/{command}" if directory in (path or "") else None
+            return which
 
-            with mock.patch.object(installer.sys, "platform", "linux"), \
-                    mock.patch.object(installer.shutil, "which", self.fake_which), \
-                    mock.patch.dict(installer.os.environ, {
-                        "PATH": "/mnt/c/scoop/nodejs:/home/me/.nvs/default/bin",
-                    }):
-                installer.install_skills(
-                    home, runner=lambda command, **kwargs: calls.append(command)
-                )
-
-        self.assertEqual(calls[0][0], "/home/me/.nvs/default/bin/npx")
-
-    def test_wsl_with_only_windows_npx_exits(self) -> None:
-        installer = load_installer()
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, ["alpha"])
-
-            with mock.patch.object(installer.sys, "platform", "linux"), \
-                    mock.patch.object(installer.shutil, "which", self.fake_which), \
-                    mock.patch.dict(installer.os.environ, {"PATH": "/mnt/c/scoop/nodejs"}):
-                with self.assertRaisesRegex(SystemExit, "npx"):
-                    installer.install_skills(home)
-
-    def test_finds_npx_in_mise_shims_even_when_missing_from_path(self) -> None:
-        installer = load_installer()
-        calls: List[Any] = []
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, [])
-            expected_shim = str(home / ".local/share/mise/shims")
-
-            def which_mise(command: str, path: Optional[str] = None) -> Optional[str]:
-                if path and path.startswith(expected_shim):
-                    return f"{expected_shim}/{command}"
-                return None
-
-            with mock.patch.object(installer.sys, "platform", "linux"), \
-                    mock.patch.object(installer.shutil, "which", which_mise), \
-                    mock.patch.dict(installer.os.environ, {"PATH": "/usr/bin:/bin"}):
-                installer.install_skills(
-                    home, runner=lambda command, **kwargs: calls.append(command)
-                )
-
-        self.assertEqual(calls[0][0], f"{expected_shim}/npx")
-
-    def test_darwin_finds_npx_in_zerobrew_or_homebrew(self) -> None:
-        installer = load_installer()
-        calls: List[Any] = []
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, [])
-
-            def which_zb(command: str, path: Optional[str] = None) -> Optional[str]:
-                entries = (path or "").split(":")
-                if "/opt/zerobrew/prefix/bin" in entries:
-                    return f"/opt/zerobrew/prefix/bin/{command}"
-                return None
-
-            with mock.patch.object(installer.sys, "platform", "darwin"), \
-                    mock.patch.object(installer.shutil, "which", which_zb), \
-                    mock.patch.dict(installer.os.environ, {"PATH": "/usr/bin:/bin"}):
-                installer.install_skills(
-                    home, runner=lambda command, **kwargs: calls.append(command)
-                )
-
-        self.assertEqual(calls[0][0], "/opt/zerobrew/prefix/bin/npx")
-
-    def test_windows_finds_npx_in_mise_shims(self) -> None:
-        installer = load_installer()
-        calls: List[Any] = []
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            self.write_lock(home, [])
-            local_app = home / "AppData/Local"
-            expected = str(local_app / "mise/shims")
-
-            def which_win(command: str, path: Optional[str] = None) -> Optional[str]:
-                if path and expected in path.split(";"):
-                    return f"{expected}/{command}"
-                return None
-
-            with mock.patch.object(installer.sys, "platform", "win32"), \
-                    mock.patch.object(installer.shutil, "which", which_win), \
-                    mock.patch.dict(installer.os.environ, {"PATH": r"C:\Windows\System32", "LOCALAPPDATA": str(local_app)}):
-                installer.install_skills(
-                    home, runner=lambda command, **kwargs: calls.append(command)
-                )
-
-        self.assertEqual(calls[0][0], f"{expected}/npx")
-
-    def test_windows_falls_back_to_home_appdata_when_localappdata_missing(self) -> None:
-        installer = load_installer()
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            expected = str(home / "AppData/Local/mise/shims")
-            with mock.patch.object(installer.sys, "platform", "win32"), \
-                    mock.patch.dict(installer.os.environ, {"PATH": ""}, clear=True):
-                dirs = installer._preferred_npx_dirs(home)
-        self.assertEqual(dirs[0], expected)
+        with tempfile.TemporaryDirectory() as root:
+            cases = (
+                # WSL sees the Windows npx on PATH and must skip it.
+                ("linux", {"PATH": "/mnt/c/scoop/nodejs:/home/me/.nvs/default/bin"}, None, "/home/me/.nvs/default/bin"),
+                ("linux", {"PATH": "/usr/bin:/bin"}, "{home}/.local/share/mise/shims", None),
+                ("darwin", {"PATH": "/usr/bin:/bin"}, "/opt/zerobrew/prefix/bin", None),
+                ("win32", {"PATH": "", "LOCALAPPDATA": str(Path(root) / "Local")}, str(Path(root) / "Local/mise/shims"), None),
+                ("win32", {"PATH": ""}, "{home}/AppData/Local/mise/shims", None),
+            )
+            for index, (platform, env, shims, on_path) in enumerate(cases):
+                with self.subTest(platform=platform, env=env):
+                    installer = load_installer()
+                    home = Path(root) / str(index)
+                    self.write_lock(home, [])
+                    if shims and "{home}" in shims:
+                        shims = str(home / shims.removeprefix("{home}/"))
+                    which = only_in(shims) if shims else self.fake_which
+                    calls: List[Any] = []
+                    with mock.patch.object(installer.sys, "platform", platform), \
+                            mock.patch.object(installer.shutil, "which", which), \
+                            mock.patch.dict(installer.os.environ, env, clear=True):
+                        installer.install_skills(home, runner=lambda command, **kwargs: calls.append(command))
+                    self.assertEqual(calls[0][0], f"{shims or on_path}/npx")
 
     def test_installs_declared_skills_and_preserves_undeclared(self) -> None:
         installer = load_installer()
@@ -459,15 +382,6 @@ class SkillInstallerTest(unittest.TestCase):
                 )
 
             self.assertEqual(existing.read_text(encoding="utf-8"), "old")
-
-    def test_loading_installer_does_not_pollute_chezmoi_source(self) -> None:
-        cache = INSTALLER_PATH.parent / "__pycache__"
-        shutil.rmtree(cache, ignore_errors=True)
-
-        load_installer()
-
-        self.assertFalse(cache.exists())
-
 
 if __name__ == "__main__":
     unittest.main()

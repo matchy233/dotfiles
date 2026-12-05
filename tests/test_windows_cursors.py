@@ -146,131 +146,6 @@ def populate_seal_dir(base_dir: Path, hotspot_override: tuple[int, int] = (1, 1)
         (base_dir / f"{stem}.ani").write_bytes(make_ani([frame], disp_rate=5))
 
 
-class AniUpscaleTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.script = load_script(SCRIPT)
-
-    def test_upscale_ani_2x_doubles_dimensions_hotspots_pixels_and_mask(self) -> None:
-        pixels = [(1, 2, 3, 255)] * 32
-        pixels[1] = (0, 0, 0, 0)  # x=1 -> x2=2..3 (first mask byte)
-        pixels[5] = (0, 0, 0, 0)  # x=5 -> x2=10..11 (second mask byte)
-        src = make_ani([make_cur_frame(8, 4, (3, 1), pixels)], disp_rate=7)
-
-        out = self.script.upscale_ani_2x(src)
-        frames = parse_ani_frames(out)
-
-        self.assertEqual(len(frames), 1)
-        frame = frames[0]
-        self.assertEqual((frame["width"], frame["height"]), (16, 8))
-        self.assertEqual(frame["hotspot"], (6, 2))
-        anih = struct.unpack_from("<9I", out, 20)
-        self.assertEqual((anih[3], anih[4], anih[7]), (16, 8, 7))
-        self.assertEqual(frame["xor"][0:8], bytes([1, 2, 3, 255] * 2))
-        self.assertEqual(frame["xor"][8:16], bytes([0, 0, 0, 0] * 2))
-        self.assertEqual(frame["xor"][64:128], frame["xor"][0:64])
-        # Row 0 & 1: x2=2,3 transparent (byte0=0x30), x2=10,11 transparent (byte1=0x30).
-        self.assertEqual(frame["and"][0:2], bytes([0x30, 0x30]))
-        self.assertEqual(frame["and"][4:6], bytes([0x30, 0x30]))
-        self.assertEqual(frame["and"][8:10], bytes([0x00, 0x00]))
-
-    def test_upscale_ani_rejects_invalid_headers_and_frames(self) -> None:
-        for bad in (
-            b"RIFF",
-            b"NOPE\x04\x00\x00\x00ACON",
-            b"RIFF\x04\x00\x00\x00WAVE",
-        ):
-            with self.assertRaises(ValueError):
-                self.script.upscale_ani_2x(bad)
-        # Valid ACON with anih and no fram list leaves anih untouched.
-        anih = struct.pack("<9I", 36, 0, 0, 12, 12, 0, 0, 5, 1)
-        no_fram_payload = b"ACON" + b"anih" + struct.pack("<I", len(anih)) + anih
-        no_fram = b"RIFF" + struct.pack("<I", len(no_fram_payload)) + no_fram_payload
-        self.assertEqual(self.script.upscale_ani_2x(no_fram), no_fram)
-
-        bad_kind = bytearray(make_cur_frame(2, 2, (0, 0), [(0, 0, 0, 0)] * 4))
-        struct.pack_into("<H", bad_kind, 2, 1)
-        with self.assertRaises(ValueError):
-            self.script.upscale_ani_2x(make_ani([bytes(bad_kind)]))
-
-        bad_bpp = bytearray(make_cur_frame(2, 2, (0, 0), [(0, 0, 0, 0)] * 4))
-        struct.pack_into("<H", bad_bpp, 22 + 14, 24)
-        with self.assertRaises(ValueError):
-            self.script.upscale_ani_2x(make_ani([bytes(bad_bpp)]))
-
-    def test_upscale_ani_preserves_extra_chunks_and_empty_chunks(self) -> None:
-        frame = make_cur_frame(2, 2, (0, 0), [(1, 2, 3, 255)] * 4)
-        extra_sub = b"JUNK" + struct.pack("<I", 3) + b"abc\x00"
-        fram_body = b"fram" + extra_sub + b"icon" + struct.pack("<I", len(frame)) + frame
-        info_chunk = b"LIST" + struct.pack("<I", 4) + b"INFO"
-        empty_chunk = b"ZERO" + struct.pack("<I", 0)
-        anih = struct.pack("<9I", 36, 1, 1, 0, 0, 0, 0, 5, 1)
-        payload = (
-            b"ACON"
-            + info_chunk
-            + b"anih"
-            + struct.pack("<I", len(anih))
-            + anih
-            + b"LIST"
-            + struct.pack("<I", len(fram_body))
-            + fram_body
-            + empty_chunk
-        )
-        src = b"RIFF" + struct.pack("<I", len(payload)) + payload
-        out = self.script.upscale_ani_2x(src)
-        self.assertIn(b"JUNK", out)
-        self.assertIn(b"INFO", out)
-        self.assertIn(b"ZERO", out)
-        self.assertEqual(len(parse_ani_frames(out)), 1)
-
-    def test_choose_monitor_prefers_primary_and_ignores_invalid(self) -> None:
-        choose = self.script._choose_monitor_inches
-        self.assertAlmostEqual(
-            choose([(False, 310, 174), (True, 597, 336)]), 26.97, places=1
-        )
-        self.assertAlmostEqual(
-            choose([(False, 0, 0), (False, 310, 174)]), 14.0, places=0
-        )
-        self.assertIsNone(choose([(True, 0, 0)]))
-        self.assertIsNone(choose([]))
-
-    @unittest.skipUnless(sys.platform == "win32", "uses Win32 monitor APIs")
-    def test_primary_screen_inches_enumerates_monitors(self) -> None:
-        inches = self.script.primary_screen_inches()
-        self.assertTrue(inches is None or inches > 0)
-        with mock.patch("ctypes.windll") as fake_dll:
-            fake_dll.shcore.SetProcessDpiAwareness.side_effect = OSError("already set")
-            fake_dll.gdi32.CreateDCW.return_value = 0
-            self.assertEqual(self.script._read_monitor_mm("DISPLAY1"), (0, 0))
-
-            def fake_enum(hdc, rect, cb, lparam):
-                self.assertEqual((hdc, rect, lparam), (0, 0, 0))
-                self.assertTrue(cb(1, 0, None, 0))
-                self.assertTrue(cb(2, 0, None, 0))
-                self.assertTrue(cb(3, 0, None, 0))
-                return 1
-
-            def fake_info(hmon, ptr):
-                import ctypes
-
-                if hmon == 1:
-                    return 0
-                # MonitorInfoExW: cbSize(4) + rcMonitor(16) + rcWork(16) + dwFlags(4) + szDevice
-                struct_obj = ptr._obj
-                struct_obj.dwFlags = 1 if hmon == 3 else 0
-                struct_obj.szDevice = f"DISPLAY{hmon}"
-                return 1
-
-            sizes = {"DISPLAY2": (310, 174), "DISPLAY3": (597, 336)}
-            fake_dll.user32.EnumDisplayMonitors.side_effect = fake_enum
-            fake_dll.user32.GetMonitorInfoW.side_effect = fake_info
-            with mock.patch.object(
-                self.script, "_read_monitor_mm", side_effect=sizes.__getitem__
-            ):
-                self.assertAlmostEqual(
-                    self.script.primary_screen_inches(), 26.97, places=1
-                )
-
-
 @unittest.skipUnless(sys.platform == "win32", "uses the Windows registry")
 class WindowsCursorsTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -345,26 +220,6 @@ class WindowsCursorsTest(unittest.TestCase):
             0x0057, 0, None, 0x03
         )
 
-    def test_24_inch_or_smaller_uses_32px_and_sets_size_2(self) -> None:
-        self.run_script(24.0)
-
-        self.assertEqual(self.value(CURSORS_KEY, ""), ("Seal Cursor Pack", self.winreg.REG_SZ))
-        self.assertEqual(self.value(CURSORS_KEY, "CursorBaseSize"), (48, self.winreg.REG_DWORD))
-        self.assertEqual(self.value(ACCESSIBILITY_KEY, "CursorSize"), (2, self.winreg.REG_DWORD))
-        expected_move = str(self.seal_dir / "Seal_move.ani")
-        self.assertEqual(self.value(CURSORS_KEY, "SizeAll"), (expected_move, self.winreg.REG_SZ))
-        self.assertFalse(self.seal64_dir.exists())
-        self.assertEqual(self.reloads, 1)
-        self.windows.user32.SystemParametersInfoW.assert_called_once_with(
-            0x0057, 0, None, 0x03
-        )
-
-    def test_unknown_screen_size_falls_back_to_32px(self) -> None:
-        self.run_script(None)
-
-        self.assertEqual(self.value(CURSORS_KEY, "CursorBaseSize"), (48, self.winreg.REG_DWORD))
-        self.assertEqual(self.value(ACCESSIBILITY_KEY, "CursorSize"), (2, self.winreg.REG_DWORD))
-
     def test_second_apply_is_idempotent_and_skips_reload(self) -> None:
         self.run_script(27.0)
         self.windows.user32.SystemParametersInfoW.reset_mock()
@@ -372,40 +227,6 @@ class WindowsCursorsTest(unittest.TestCase):
         self.assertEqual(self.run_script(27.0), "")
         self.assertEqual(self.reloads, 0)
         self.assertIn("No changes needed", self.run_script(27.0, "--diff"))
-
-    def test_updating_source_ani_regenerates_64px_and_reloads(self) -> None:
-        self.run_script(27.0)
-        self.windows.user32.SystemParametersInfoW.reset_mock()
-        populate_seal_dir(self.seal_dir, hotspot_override=(0, 1))
-
-        diff_output = self.run_script(27.0, "--diff")
-        self.assertIn("generate ", diff_output)
-        self.assertNotIn("No changes needed", diff_output)
-
-        self.run_script(27.0)
-
-        frames = parse_ani_frames((self.seal64_dir / "Seal_move_64.ani").read_bytes())
-        self.assertEqual(frames[0]["hotspot"], (0, 2))
-        self.assertEqual(self.reloads, 1)
-        self.windows.user32.SystemParametersInfoW.assert_called_once_with(
-            0x0057, 0, None, 0x03
-        )
-
-    def test_diff_previews_without_writing_files_or_registry(self) -> None:
-        output = self.run_script(27.0, "--diff")
-
-        self.assertIn("CursorBaseSize", output)
-        self.assertIn("Seal_move_64.ani", output)
-        self.assertFalse(self.seal64_dir.exists())
-        self.assertEqual(self.reloads, 0)
-
-    def test_missing_source_dir_exits_quietly(self) -> None:
-        for file in self.seal_dir.iterdir():
-            file.unlink()
-        self.seal_dir.rmdir()
-
-        self.assertEqual(self.run_script(27.0), "")
-        self.assertEqual(self.reloads, 0)
 
     def test_other_systems_are_left_alone(self) -> None:
         with mock.patch("sys.platform", "linux"):

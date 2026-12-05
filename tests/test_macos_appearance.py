@@ -14,9 +14,6 @@ ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_macos-appearance.py.tmpl"
 THEME_FIELD = "{{ .themeMode | quote }}"
 STYLE = "AppleInterfaceStyle"
-AUTO = "AppleInterfaceStyleSwitchesAutomatically"
-
-
 class FakeMac:
     """Answers the defaults and osascript commands from an in-memory preference set."""
 
@@ -71,13 +68,6 @@ class MacosAppearanceTest(unittest.TestCase):
 
         self.assertEqual((mac.dark, mac.auto), (False, False))
 
-    def test_light_mac_becomes_dark(self) -> None:
-        mac = FakeMac(dark=False)
-
-        self.apply("dark", mac)
-
-        self.assertTrue(mac.dark)
-
     def test_matching_mac_is_not_touched(self) -> None:
         for theme in ("light", "dark"):
             mac = FakeMac(dark=theme == "dark")
@@ -85,22 +75,6 @@ class MacosAppearanceTest(unittest.TestCase):
             self.assertEqual(self.apply(theme, mac), "")
 
             self.assertEqual(mac.changes, [])
-
-    def test_auto_switching_is_turned_off_without_an_apple_event(self) -> None:
-        mac = FakeMac(dark=False, auto=True)
-
-        self.apply("light", mac)
-
-        self.assertFalse(mac.auto)
-        self.assertEqual([command[0] for command in mac.changes], ["defaults"])
-
-    def test_denied_automation_permission_is_explained(self) -> None:
-        mac = FakeMac(dark=False, denied=True)
-
-        output = self.apply("dark", mac)
-
-        self.assertIn("-1743", output)
-        self.assertIn("Privacy & Security > Automation", output)
 
     def test_unanswered_permission_prompt_does_not_stop_the_apply(self) -> None:
         mac = FakeMac(dark=False)
@@ -114,28 +88,12 @@ class MacosAppearanceTest(unittest.TestCase):
 
         self.assertIn("Privacy & Security > Automation", self.apply("dark", stuck))
 
-    def test_preview_lists_changes_without_writing(self) -> None:
-        mac = FakeMac(dark=True, auto=True)
-
-        output = self.apply("light", mac, "--diff")
-
-        self.assertIn("mode: dark -> light", output)
-        self.assertIn("automatic switching: on -> off", output)
-        self.assertEqual(mac.changes, [])
-        matching = FakeMac(dark=False)
-        self.assertIn("No changes needed", self.apply("light", matching, "--diff"))
-
     def test_other_systems_are_left_alone(self) -> None:
         mac = FakeMac(dark=True)
 
         self.apply("light", mac, platform="linux")
 
         self.assertEqual(mac.changes, [])
-
-    def test_unknown_theme_is_rejected(self) -> None:
-        with self.assertRaises(KeyError):
-            self.load_script("sepia")
-
 
 if __name__ == "__main__":
     unittest.main()

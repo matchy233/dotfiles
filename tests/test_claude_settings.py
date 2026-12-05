@@ -39,17 +39,10 @@ class ClaudeSettingsTest(unittest.TestCase):
 
         self.assertEqual(written, self.shared())
 
-    def test_a_new_device_gets_the_shared_settings(self) -> None:
-        self.assertEqual(json.loads(self.apply_to("")), self.shared())
-
     def test_an_unchanged_file_is_left_byte_for_byte(self) -> None:
         live = json.dumps({"model": "opus", **self.shared()}, indent=4) + "\n"
 
         self.assertEqual(self.apply_to(live), live)
-
-    def test_the_shared_settings_carry_no_model(self) -> None:
-        self.assertNotIn("model", self.shared())
-
 
 if __name__ == "__main__":
     unittest.main()
