@@ -19,3 +19,9 @@ umask = 0o022
 {{ end -}}
 [data]
     role = {{ $role | quote }}
+{{- /* Set by hand on each machine; init rewrites this file, so carry it over. */}}
+{{- with dig "paseo" "tailscaleIp" "" . }}
+
+[data.paseo]
+    tailscaleIp = {{ . | quote }}
+{{- end }}
