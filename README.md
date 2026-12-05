@@ -319,6 +319,22 @@ Each `paseoHosts` entry has:
 
 `privateNames` lists further names the pre-push check must keep out of commits.
 
+## SSH Host Keys
+
+`~/.ssh/known_hosts.fleet` holds the ed25519 host keys of your own devices, so a
+new device trusts the others without a prompt. The SSH config reads it next to
+`~/.ssh/known_hosts`, which stays unmanaged because `ssh` writes to it. The
+source is encrypted because it names the devices. After adding or reinstalling a
+device, take its key from its own `ssh_host_ed25519_key.pub` (in `/etc/ssh`, or
+`C:\ProgramData\ssh` on Windows), not from `ssh-keyscan`, and edit the list with:
+
+```sh
+chezmoi edit-encrypted "$(chezmoi source-path ~/.ssh/known_hosts.fleet)"
+```
+
+An entry names the `HostName` from the SSH config, as `[host]:port` when the port
+is not 22.
+
 ## Sync All Devices
 
 `python scripts/sync-hosts.py` pulls and runs a full `chezmoi apply --no-tty
