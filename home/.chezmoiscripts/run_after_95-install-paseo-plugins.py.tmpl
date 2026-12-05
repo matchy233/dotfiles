@@ -11,7 +11,11 @@ import shutil
 import subprocess
 import sys
 
-EVERYWHERE = {"t3-themes": "matchy233/t3-themes", "zerosub": "kapybara-org/zerosub"}
+EVERYWHERE = {
+    "t3-themes": "matchy233/t3-themes",
+    "zerosub": "kapybara-org/zerosub",
+    "token-tally": "matchy233/token-tally",
+}
 ROLE = '{{ dig "role" "server" . }}'
 KEEPS_WINDOWS_AWAKE = '{{ includeTemplate "keeps-windows-awake" . }}'
 # Only where someone sits in front of the app.
