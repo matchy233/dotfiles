@@ -44,7 +44,10 @@ class DefaultPythonTest(unittest.TestCase):
             status = self.script.install_default_python(self.home, self.runner)
 
         self.assertEqual(status, 0)
-        self.assertEqual(self.calls, [[str(uv), "python", "install", "3.14", "--default"]])
+        [[program, *arguments]] = self.calls
+        # shutil.which on Windows takes the extension's case from PATHEXT.
+        self.assertEqual(Path(program), uv)
+        self.assertEqual(arguments, ["python", "install", "3.14", "--default"])
 
     def test_missing_uv_fails_so_chezmoi_retries_on_the_next_apply(self) -> None:
         with mock.patch.dict("os.environ", {"PATH": ""}):
