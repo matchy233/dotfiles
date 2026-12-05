@@ -21,6 +21,7 @@ class PluginTest(unittest.TestCase):
         self.list_code = 0
         self.install_code = 0
         self.role = "server"
+        self.keeps_windows_awake = ""
         self.paseo = "/home/me/.local/bin/paseo"
 
     def fake_run(self, args, **kwargs):
@@ -37,6 +38,7 @@ class PluginTest(unittest.TestCase):
     def run_main(self):
         with contextlib.redirect_stdout(io.StringIO()) as out, \
              mock.patch.object(self.script, "ROLE", self.role), \
+             mock.patch.object(self.script, "KEEPS_WINDOWS_AWAKE", self.keeps_windows_awake), \
              mock.patch.object(self.script.shutil, "which", return_value=self.paseo), \
              mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
             code = self.script.main()
@@ -61,6 +63,13 @@ class PluginTest(unittest.TestCase):
             self.installs(),
             ["matchy233/t3-themes", "lthieu96/chat-polish", "matchy233/better-alerts"],
         )
+
+    def test_a_machine_that_keeps_windows_awake_also_gets_that_plugin(self):
+        self.keeps_windows_awake = "true"
+
+        self.run_main()
+
+        self.assertEqual(self.installs(), ["matchy233/t3-themes", "hichamboushaba/keep-awake"])
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
         self.installed = ["t3-themes"]

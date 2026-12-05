@@ -1,0 +1,13 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Only customCommand is managed: mode is switched from the app and must survive apply. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $command := printf "/usr/bin/python3 %q {pid}" (print .chezmoi.homeDir "/.paseo/keep-awake-windows.py") -}}
+{{- if eq .chezmoi.os "windows" -}}
+{{- $command = printf "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File %q -WatchPid {pid}" (print .chezmoi.homeDir "/.paseo/keep-awake-linger.ps1") -}}
+{{- end -}}
+{{- $defaults := dict "values" (dict "mode" "auto" "keepDisplayAwake" false) -}}
+{{- $managed := dict "version" 2 "values" (dict "customCommand" $command) -}}
+{{- $merged := mergeOverwrite $defaults (deepCopy $current) $managed -}}
+{{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
+{{ end -}}

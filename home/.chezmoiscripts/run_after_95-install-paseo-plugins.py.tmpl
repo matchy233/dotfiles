@@ -13,6 +13,7 @@ import sys
 
 EVERYWHERE = {"t3-themes": "matchy233/t3-themes"}
 ROLE = '{{ dig "role" "server" . }}'
+KEEPS_WINDOWS_AWAKE = '{{ includeTemplate "keeps-windows-awake" . }}'
 # Only where someone sits in front of the app.
 DESKTOP = {
     "paseo-chat-polish": "lthieu96/chat-polish",
@@ -24,8 +25,16 @@ def run(args, **kwargs):
     return subprocess.run(args, capture_output=True, text=True, **kwargs)
 
 
-def wanted(role):
-    return {**EVERYWHERE, **(DESKTOP if role == "desktop" else {})}
+# Its settings run the linger script chezmoi writes for the same machines.
+KEEP_AWAKE = {"keep-awake": "hichamboushaba/keep-awake"}
+
+
+def wanted(role, keeps_windows_awake):
+    return {
+        **EVERYWHERE,
+        **(DESKTOP if role == "desktop" else {}),
+        **(KEEP_AWAKE if keeps_windows_awake else {}),
+    }
 
 
 def main():
@@ -38,7 +47,7 @@ def main():
         print(f"paseo-plugins: daemon not reachable, skipping: {listing.stderr.strip()}")
         return 0
     installed = {plugin["id"]: plugin["enabled"] for plugin in json.loads(listing.stdout)}
-    plugins = wanted(ROLE)
+    plugins = wanted(ROLE, KEEPS_WINDOWS_AWAKE)
     unlisted = sorted(plugin for plugin, enabled in installed.items() if enabled and plugin not in plugins)
     if unlisted:
         print(f"paseo-plugins: only on this machine, not in the list: {', '.join(unlisted)}")

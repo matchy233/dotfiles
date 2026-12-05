@@ -259,11 +259,20 @@ The Windows desktop app and the Linux and macOS daemons all use the `matchy233/p
 - Plugins: `run_after_95-install-paseo-plugins.py.tmpl` installs missing plugins from
   the Paseo registry and leaves installed ones to `paseo plugin update`: the
   `matchy233/t3-themes` themes everywhere, plus Chat Polish and Better alerts on
-  desktops. It names every enabled plugin that is not in its list, so a plugin
+  desktops, and keep-awake where the keep-awake switch below is on. It names every
+  enabled plugin that is not in its list, so a plugin
   installed by hand shows up on each apply until it is listed. Paseo records
   installs in `~/.paseo/config.json`, which is a modify template: apply merges
   the keys in `.chezmoitemplates/paseo-config.json` over the live file and keeps
   the rest.
+- Keep awake (Windows and WSL, off by default): Windows does not count remote
+  chat as use, so it can sleep as soon as the plugin releases. Answer yes to the
+  `keepAwakeLinger` prompt of `chezmoi init` on a machine to keep it awake for 30
+  minutes after the last agent turn. Turn it on for both Windows and its WSL; the
+  WSL wrapper runs the script the Windows side writes to `~/.paseo`. Only the
+  plugin's `customCommand` is managed, so the mode chosen in the app survives
+  apply. Switching the plugin to Off can leave the machine held for up to 30
+  minutes.
 - Plugin settings (role `desktop`): the files under
   `~/.paseo/plugin-settings/` that chezmoi manages (today Chat Polish's
   `timeline.json`). After changing a setting in the app, capture it with

@@ -1,0 +1,1 @@
+{{- if and (dig "keepAwakeLinger" false .) (or (eq .chezmoi.os "windows") (includeTemplate "is-wsl" .)) -}}true{{- end -}}

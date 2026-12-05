@@ -3,6 +3,8 @@
        dev     = base + dev
        desktop = base + dev; GUI apps via `install-packages.py --desktop` on Windows */ -}}
 {{- $role := promptChoiceOnce . "role" "Machine role" (list "server" "dev" "desktop") -}}
+{{- /* Windows and WSL only; each side answers for itself. */ -}}
+{{- $keepAwakeLinger := promptBoolOnce . "keepAwakeLinger" "Stay awake 30 minutes after the last Paseo agent turn" false -}}
 encryption = "age"
 # Target modes must not depend on the umask of the shell that runs chezmoi.
 umask = 0o022
@@ -19,6 +21,7 @@ umask = 0o022
 {{ end -}}
 [data]
     role = {{ $role | quote }}
+    keepAwakeLinger = {{ $keepAwakeLinger }}
 {{- /* Set by hand on each machine; init rewrites this file, so carry it over. */}}
 {{- with dig "paseo" "tailscaleIp" "" . }}
 

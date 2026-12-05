@@ -35,8 +35,23 @@ Documents
 .gnupg
 .zprofile
 {{- end }}
+{{- $keepsWindowsAwake := includeTemplate "keeps-windows-awake" . }}
 {{- if ne $role "desktop" }}
+{{- if $keepsWindowsAwake }}
+.paseo/plugin-settings/*
+!.paseo/plugin-settings/keep-awake
+{{- else }}
 .paseo/plugin-settings
+{{- end }}
+{{- end }}
+{{- if not $keepsWindowsAwake }}
+.paseo/plugin-settings/keep-awake
+{{- end }}
+{{- if not (and $keepsWindowsAwake (eq .chezmoi.os "windows")) }}
+.paseo/keep-awake-linger.ps1
+{{- end }}
+{{- if not (and $keepsWindowsAwake (eq .chezmoi.os "linux")) }}
+.paseo/keep-awake-windows.py
 {{- end }}
 {{- if and (ne .chezmoi.os "windows") (not (and (eq .chezmoi.os "darwin") (eq $role "desktop"))) }}
 .local/share/sounds
