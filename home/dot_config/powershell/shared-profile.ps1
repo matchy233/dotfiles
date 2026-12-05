@@ -115,6 +115,11 @@ function Save-TerminalScheme {
     python @arguments
 }
 
+# Over SSH too: the task starts Paseo in the desktop session, where Credential Manager works.
+function Restart-Paseo {
+    schtasks /run /tn PaseoRestart
+}
+
 function touch_custom {
     foreach ($path in $args) {
         if (Test-Path -LiteralPath $path) {

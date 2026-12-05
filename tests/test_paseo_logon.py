@@ -47,6 +47,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
     def setUp(self):
         self.script = load_script(SCRIPT)
         self.registry = FakeRegistry()
+        self.commands = []
 
     def run_main(self, settings=None, installed=True, platform="win32"):
         settings = desktop_settings(False) if settings is None else settings
@@ -60,14 +61,19 @@ class KeepPaseoDaemonTest(unittest.TestCase):
             if settings:
                 settings_file.parent.mkdir(parents=True)
                 settings_file.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-            env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming)}
+            env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming), "USERPROFILE": directory}
             with contextlib.redirect_stdout(io.StringIO()) as out, \
                  mock.patch.dict(self.script.os.environ, env, clear=True), \
                  mock.patch.object(self.script.sys, "platform", platform), \
-                 mock.patch.object(self.script, "winreg", self.registry):
+                 mock.patch.object(self.script, "winreg", self.registry),                  mock.patch.object(self.script.shutil, "which", lambda name: f"C:/pwsh/{name}.exe"),                  mock.patch.object(self.script.subprocess, "run", self.record):
                 code = self.script.main()
             saved = json.loads(settings_file.read_text(encoding="utf-8")) if settings else None
+        self.home = Path(directory)
         return code, out.getvalue(), saved
+
+    def record(self, args, **kwargs):
+        self.commands.append(args)
+        return mock.Mock(returncode=0, stdout="", stderr="")
 
     def test_paseo_starts_at_logon_and_its_settings_are_left_to_the_app(self):
         code, _, saved = self.run_main()
@@ -75,6 +81,17 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.registry.values, {(RUN_KEY, "Paseo"): f'"{self.app}"'})
         self.assertEqual(saved, desktop_settings(False))
+
+    def test_a_restart_task_runs_the_restart_script_in_the_desktop_session(self):
+        self.run_main()
+
+        self.assertEqual(len(self.commands), 1)
+        command = " ".join(self.commands[0])
+        script = self.home / ".config/powershell/restart-paseo.ps1"
+        self.assertIn("Register-ScheduledTask -TaskName PaseoRestart", command)
+        self.assertIn("-LogonType Interactive", command)
+        self.assertIn(f"-Execute 'C:/pwsh/pwsh.exe'", command)
+        self.assertIn(str(script), command)
 
     def test_the_user_is_told_to_keep_the_daemon_after_quit_until_it_is_on(self):
         cases = (("off", desktop_settings(False), True), ("never ran", {}, True), ("on", desktop_settings(True), False))
@@ -89,7 +106,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
             with self.subTest(name):
                 code, output, _ = self.run_main(**options)
 
-                self.assertEqual((code, output, self.registry.values), (0, "", {}))
+                self.assertEqual((code, output, self.registry.values, self.commands), (0, "", {}, []))
 
 
 if __name__ == "__main__":

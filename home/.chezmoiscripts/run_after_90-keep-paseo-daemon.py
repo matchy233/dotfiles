@@ -4,11 +4,15 @@
 Paseo starts at logon and its daemon keeps running after the window closes.
 Desktop stays the daemon's manager: it replaces only daemons it launched when
 the app updates, so a `paseo daemon start` daemon would stay on the old version.
+Restart-Paseo runs the PaseoRestart task so the daemon starts in the desktop
+session: one started from an SSH key logon cannot read Credential Manager.
 """
 
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 
 try:
@@ -17,11 +21,25 @@ except ImportError:
     winreg = None
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RESTART_TASK = "PaseoRestart"
 
 
 def start_at_logon(app):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         winreg.SetValueEx(key, "Paseo", 0, winreg.REG_SZ, f'"{app}"')
+
+
+def register_restart_task(script):
+    pwsh = shutil.which("pwsh")
+    register = (
+        f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "
+        f"-Argument '-NoProfile -WindowStyle Hidden -File \"{script}\"'; "
+        "$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive; "
+        f"Register-ScheduledTask -TaskName {RESTART_TASK} -Action $action -Principal $principal -Force | Out-Null"
+    )
+    result = subprocess.run([pwsh, "-NoProfile", "-Command", register], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        print(f"paseo: could not register the {RESTART_TASK} task: {result.stderr.strip()}")
 
 
 def keeps_daemon_after_quit(settings_file):
@@ -39,6 +57,7 @@ def main():
     if not app.is_file():
         return 0
     start_at_logon(app)
+    register_restart_task(Path(os.environ["USERPROFILE"]) / ".config/powershell/restart-paseo.ps1")
     # Desktop caches its settings and writes them back, so the user flips this one in the app.
     if not keeps_daemon_after_quit(settings_file):
         print("paseo: turn on Settings > Daemon > Keep daemon running after quit")
