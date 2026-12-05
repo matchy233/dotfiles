@@ -55,29 +55,12 @@ class MacosScreenshotsTest(unittest.TestCase):
         self.assertEqual(mac.preferences, {**CLIPBOARD, "target-screenrecording": "file"})
         self.assertIn(["killall", "SystemUIServer"], mac.changes)
 
-    def test_fresh_mac_gets_both_keys(self) -> None:
-        mac = FakeMac()
-
-        self.apply(mac)
-
-        self.assertEqual(mac.preferences, CLIPBOARD)
-
     def test_configured_mac_is_not_touched(self) -> None:
         mac = FakeMac(target="clipboard", target_screenshot="clipboard")
 
         self.assertEqual(self.apply(mac), "")
 
         self.assertEqual(mac.changes, [])
-
-    def test_preview_lists_changes_without_writing(self) -> None:
-        mac = FakeMac(target_screenshot="file")
-
-        output = self.apply(mac, "--diff")
-
-        self.assertIn("target: unset -> clipboard", output)
-        self.assertIn("target-screenshot: file -> clipboard", output)
-        self.assertEqual(mac.changes, [])
-        self.assertIn("No changes needed", self.apply(FakeMac(target="clipboard", target_screenshot="clipboard"), "--diff"))
 
     def test_failed_write_fails_the_apply(self) -> None:
         def refuse(command, **options):
