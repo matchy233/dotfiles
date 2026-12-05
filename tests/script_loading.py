@@ -15,8 +15,15 @@ def load_script(path: Path) -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     previous = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
+    # @dataclass with deferred annotations looks its module up in sys.modules.
+    shadowed = sys.modules.get(name)
+    sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
     finally:
         sys.dont_write_bytecode = previous
+        if shadowed is None:
+            del sys.modules[name]
+        else:
+            sys.modules[name] = shadowed
     return module
