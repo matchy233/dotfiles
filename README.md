@@ -217,6 +217,16 @@ chezmoi execute-template -f home/.chezmoiscripts/run_after_macos-appearance.py.t
     python3 - --diff
 ```
 
+## macOS Screenshots
+
+On every apply, `run_after_macos-screenshots.py` sends screenshots to the
+clipboard instead of the Desktop. Screen recordings are still saved as files. To
+preview the changes:
+
+```sh
+python3 home/.chezmoiscripts/run_after_macos-screenshots.py --diff
+```
+
 ## Paseo Hosts
 
 The Windows desktop app and the Linux and macOS daemons all use the `matchy233/paseo` fork.
