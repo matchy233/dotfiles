@@ -5,5 +5,7 @@
 {{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
 {{- $managed := includeTemplate "paseo-config.json" . | fromJson -}}
 {{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
+{{- /* Merging never removes a key, so providers this repo has retired are dropped here. */ -}}
+{{- $_ := unset (dig "agents" "providers" dict $merged) "claude-tesla" -}}
 {{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
 {{ end -}}

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -81,7 +82,6 @@ class TargetLayoutTest(unittest.TestCase):
                 ".claude/settings.json": ".agents/claude/settings.json",
                 ".claude/skills": ".agents/skills",
                 ".claude/themes": ".agents/claude/themes",
-                ".claude.tesla/settings.json": ".agents/claude/settings.json",
                 ".claude.tesla/keybindings.json": ".agents/claude/keybindings.json",
                 ".claude.tesla/themes": ".agents/claude/themes",
                 ".gemini/AGENTS.md": ".agents/AGENTS.md",
@@ -91,6 +91,30 @@ class TargetLayoutTest(unittest.TestCase):
                 link = home / link_name
                 self.assertTrue(link.is_symlink(), link_name)
                 self.assertEqual(link.resolve(), (home / target_name).resolve())
+
+    def test_the_old_claude_provider_goes_but_its_account_folder_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            config = home / ".paseo/config.json"
+            config.parent.mkdir()
+            config.write_text(json.dumps({"agents": {"providers": {
+                "claude-tesla": {"extends": "claude"},
+                "mine": {"extends": "claude"},
+            }}}), encoding="utf-8")
+            account = home / ".claude.tesla"
+            account.mkdir()
+            (account / "settings.json").write_text('{"from": "zerosub"}', encoding="utf-8")
+
+            self.apply(home)
+
+            merged = json.loads(config.read_text(encoding="utf-8"))
+            self.assertNotIn("claude-tesla", merged["agents"]["providers"])
+            self.assertIn("mine", merged["agents"]["providers"])
+            self.assertNotIn("claude-tesla", config.read_text(encoding="utf-8"))
+            self.assertEqual(
+                (account / "settings.json").read_text(encoding="utf-8"),
+                '{"from": "zerosub"}',
+            )
 
     def test_repository_only_files_are_absent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

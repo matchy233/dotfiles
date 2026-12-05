@@ -16,18 +16,18 @@
     "autoArchiveAfterMerge": true,
     "agentProfiles": [
       {
-        "id": "t3-opus-tesla",
+        "id": "t3-opus-ui",
         "name": "Opus 5.5 · UI work",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "medium",
         "notes": "T3 default model. Use for UI / frontend implementation: components, styling, layout, client-side visual polish. Also the default for interactive discussion threads."
       },
       {
-        "id": "t3-opus-tesla-design",
+        "id": "t3-opus-design",
         "name": "Opus 5.5 · Plans & design",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
@@ -36,7 +36,7 @@
       {
         "id": "t3-opus-orchestrator",
         "name": "Opus 5.5 · Orchestrator",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "bypassPermissions",
         "thinkingOptionId": "high",
@@ -45,7 +45,7 @@
       {
         "id": "t3-sonnet-general",
         "name": "Sonnet 5.5 · General",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-sonnet-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
@@ -98,7 +98,7 @@
       {
         "id": "t3-haiku-lookup",
         "name": "Haiku 5.5 · Explore",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-haiku-5-5",
         "modeId": "plan",
         "thinkingOptionId": "low",
@@ -107,7 +107,7 @@
       {
         "id": "t3-fable-verdict",
         "name": "Fable 5.2 · Short verdict",
-        "provider": "claude-tesla",
+        "provider": "claude",
         "model": "claude-fable-5-2",
         "modeId": "plan",
         "thinkingOptionId": "high",
@@ -124,15 +124,6 @@
           "plan_mode": true
         },
         "notes": "Expensive. Use only in /crew autopilot runs or when the user asks. Read and review only, reply with a short verdict (pass/block + at most 3 blocking points, 15 lines max). Never ask it to write code, plans or long text."
-      },
-      {
-        "id": "t3-opus-personal",
-        "name": "Opus 5.5 · Personal account",
-        "provider": "claude",
-        "model": "claude-opus-5-5",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "notes": "Same as Opus UI work but on the personal Claude account. Use only when the Tesla account is rate-limited or the user asks."
       },
       {
         "id": "t3-codex-terra",
@@ -178,13 +169,6 @@
   "pluginsEnabled": true,
   "agents": {
     "providers": {
-      "claude-tesla": {
-        "extends": "claude",
-        "label": "Claude (Tesla)",
-        "env": {
-          "CLAUDE_CONFIG_DIR": {{ joinPath .chezmoi.homeDir ".claude.tesla" | toJson }}
-        }
-      },
       "antigravity": {
         "env": {
           "AGY_CLI_DISABLE_AUTO_UPDATE": "true",

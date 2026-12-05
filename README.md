@@ -11,7 +11,9 @@ Claude Code and Codex to the shared files they need.
 - Shared agent instructions: `~/.agents/AGENTS.md`.
 - Shared and custom skills: `~/.agents/skills/`.
 - Claude Code settings and links below `~/.claude/`.
-- The same shared settings for the T3 Code Claude profile in `~/.claude.tesla/`.
+- Shared links for the second Claude account folder, `~/.claude.tesla/`, which
+  [ZeroSub](https://github.com/kapybara-org/zerosub) uses. Sign in once per
+  machine; ZeroSub generates that folder's `settings.json` from `~/.claude/`.
 - Codex shared defaults, custom agent profiles, and links below `~/.codex/`.
 - Windows PowerShell 5.1 and PowerShell 7 profiles that load shared settings.
 
@@ -391,7 +393,7 @@ Running agents and the Paseo daemon pick up a change when they restart.
 
 ## Claude Code Settings
 
-`~/.agents/claude/settings.json` (linked from `~/.claude/` and `~/.claude.tesla/`)
+`~/.agents/claude/settings.json` (linked from `~/.claude/`)
 is a modify template: apply writes `home/.chezmoitemplates/claude-settings.json`
 and keeps only the device's own `model`, so each machine picks its default model
 with `/model` and no sync overwrites it. Every other key is reset to the shared
@@ -457,7 +459,7 @@ Review the lock diff and run the tests before committing it.
 
 Claude Code only reads skills from `<config dir>/skills`. `~/.claude/skills`
 links to `~/.agents/skills` as a whole. Profiles with a custom
-`CLAUDE_CONFIG_DIR`, such as the T3 Code profile `~/.claude.tesla`, cannot do
+`CLAUDE_CONFIG_DIR`, such as the account folder `~/.claude.tesla`, cannot do
 that: their own claude.ai sync writes `skills/synced/` there. On every apply,
 `run_after_91-link-claude-profile-skills.py` links each shared skill into
 those profiles one by one, and removes links to skills that no longer exist.
@@ -487,7 +489,7 @@ Tampermonkey updates an installed script through its `@updateURL` only when
 `-- home/
     |-- dot_agents/               # becomes ~/.agents
     |-- dot_claude/               # shared Claude Code links
-    |-- dot_claude.tesla/         # same links for the T3 Code profile
+    |-- dot_claude.tesla/         # links for the second account
     |-- dot_codex/                # shared Codex links and modify template
     |-- dot_zshrc
     `-- dot_dircolors
