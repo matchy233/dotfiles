@@ -20,6 +20,7 @@
 - Prefer Python over bash / PowerShell to avoid quoting/escaping bugs; use shell only for trivial one-liners or native CLI pipelines.
 - On Windows, run commands in PowerShell, never Git Bash (`$VAR` expansion and `/mnt/c/...` rewriting break `wsl`); write WSL scripts to a file and run `wsl bash <path>`.
 - Single-repo toolchains stay pinned in that repo (`.python-version`, `rust-toolchain.toml`, `.node-version`, `go.mod`, or `pixi.toml` for conda-forge/bioconda), never chezmoi `packages.yaml`; ask before adding machine-wide installs.
+- Use pnpm for global JS CLIs, never `npm -g`; inside a project, use the package manager it already uses.
 - Keep tool output small: `rg -l` / `rg -m 5`, read targeted ranges (no full-file `cat`), pipe logs/tests through `tail -40` or `head -40` without re-reading quoted logs, read changed hunks or first 50 lines of diffs/generated files, and compact or hand off with a 2–3k brief past ~120k context.
 
 ## Environment & Boundaries
