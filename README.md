@@ -258,7 +258,7 @@ The Windows desktop app and the Linux and macOS daemons all use the `matchy233/p
   `~/.paseo/service.log`.
 - Plugins: `run_after_95-install-paseo-plugins.py.tmpl` installs missing plugins from
   the Paseo registry and leaves installed ones to `paseo plugin update`: the
-  `matchy233/t3-themes` themes everywhere, plus Chat Polish and Better alerts on
+  `matchy233/t3-themes` themes and ZeroSub (account switching) everywhere, plus Chat Polish and Better alerts on
   desktops, and keep-awake where the keep-awake switch below is on. It names every
   enabled plugin that is not in its list, so a plugin
   installed by hand shows up on each apply until it is listed. Paseo records

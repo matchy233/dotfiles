@@ -51,7 +51,7 @@ class PluginTest(unittest.TestCase):
         code, output = self.run_main()
 
         self.assertEqual(code, 0)
-        self.assertEqual(self.installs(), ["matchy233/t3-themes"])
+        self.assertEqual(self.installs(), ["matchy233/t3-themes", "kapybara-org/zerosub"])
         self.assertIn("installed t3-themes", output)
 
     def test_a_desktop_also_gets_the_app_plugins(self):
@@ -61,7 +61,7 @@ class PluginTest(unittest.TestCase):
 
         self.assertEqual(
             self.installs(),
-            ["matchy233/t3-themes", "lthieu96/chat-polish", "matchy233/better-alerts"],
+            ["matchy233/t3-themes", "kapybara-org/zerosub", "lthieu96/chat-polish", "matchy233/better-alerts"],
         )
 
     def test_a_machine_that_keeps_windows_awake_also_gets_that_plugin(self):
@@ -69,10 +69,10 @@ class PluginTest(unittest.TestCase):
 
         self.run_main()
 
-        self.assertEqual(self.installs(), ["matchy233/t3-themes", "hichamboushaba/keep-awake"])
+        self.assertEqual(self.installs(), ["matchy233/t3-themes", "kapybara-org/zerosub", "hichamboushaba/keep-awake"])
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
-        self.installed = ["t3-themes"]
+        self.installed = ["t3-themes", "zerosub"]
 
         code, output = self.run_main()
 
