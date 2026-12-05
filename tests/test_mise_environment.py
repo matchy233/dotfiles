@@ -66,14 +66,19 @@ class MiseEnvironmentTest(unittest.TestCase):
         windows = self.render("dot_zshenv.tmpl", os_name="windows")
 
         self.assertIn('"$HOME/.local/share/mise/shims"', linux)
+        self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', linux)
+        self.assertIn('"$PNPM_HOME/bin"', linux)
         self.assertEqual(linux, wsl)
         self.assertIn("/opt/zerobrew/prefix/bin", darwin)
         self.assertIn("/opt/zerobrew/bin", darwin)
         self.assertIn("/opt/homebrew/bin", darwin)
         self.assertIn("ZEROBREW_ROOT", darwin)
         self.assertIn("ZEROBREW_PREFIX", darwin)
+        self.assertIn('export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"', darwin)
+        self.assertIn('"$PNPM_HOME/bin"', darwin)
         self.assertIn('"$HOME/.local/share/mise/shims"', darwin)
         self.assertNotIn("mise/shims", windows)
+        self.assertNotIn("PNPM_HOME", windows)
         self.assertIn('export PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$PATH"', windows)
 
     @unittest.skipUnless(shutil.which("sh"), "runs a POSIX shell")
@@ -86,7 +91,7 @@ class MiseEnvironmentTest(unittest.TestCase):
                 [
                     "sh",
                     "-c",
-                    'HOME=$1; PATH=$2; . "$3"; . "$3"; printf "%s\\n" "$PATH"',
+                    'HOME=$1; PATH=$2; unset PNPM_HOME XDG_DATA_HOME; . "$3"; . "$3"; printf "%s\\n%s\\n" "$PNPM_HOME" "$PATH"',
                     "sh",
                     directory,
                     CLEAN_PATH,
@@ -98,7 +103,10 @@ class MiseEnvironmentTest(unittest.TestCase):
             )
         self.assertEqual(
             result.stdout.splitlines(),
-            [f"{directory}/.local/share/mise/shims:{CLEAN_PATH}"],
+            [
+                f"{directory}/.local/share/pnpm",
+                f"{directory}/.local/share/mise/shims:{directory}/.local/share/pnpm/bin:{CLEAN_PATH}",
+            ],
         )
 
     @unittest.skipUnless(
@@ -139,7 +147,11 @@ class MiseEnvironmentTest(unittest.TestCase):
                 check=True,
             )
         self.assertIn(
-            f"PATH={directory}/.local/share/mise/shims:{baseline_path}",
+            f"PNPM_HOME={directory}/.local/share/pnpm",
+            result.stdout.splitlines(),
+        )
+        self.assertIn(
+            f"PATH={directory}/.local/share/mise/shims:{directory}/.local/share/pnpm/bin:{baseline_path}",
             result.stdout.splitlines(),
         )
 

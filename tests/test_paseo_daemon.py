@@ -103,8 +103,9 @@ class DaemonTest(unittest.TestCase):
         lines = unit.read_text(encoding="utf-8").splitlines()
 
         self.assertEqual([line for line in lines if line.startswith("ExecStart=")], [NEW_UNIT.strip()])
+        self.assertIn("Environment=PNPM_HOME=%h/.local/share/pnpm", lines)
         self.assertIn(
-            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
+            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
             lines,
         )
 
@@ -415,12 +416,13 @@ class LaunchAgentTest(unittest.TestCase):
             (agent["Label"], agent["RunAtLoad"], agent["KeepAlive"]), ("sh.paseo.daemon", True, True)
         )
         self.assertEqual(agent["EnvironmentVariables"]["PASEO_HOME"], "/Users/someone/.paseo")
+        self.assertEqual(agent["EnvironmentVariables"]["PNPM_HOME"], "/Users/someone/Library/pnpm")
         self.assertEqual(
             agent["EnvironmentVariables"]["PATH"].split(":"),
             [
                 "/Users/someone/.local/share/paseo/npm/bin", "/Users/someone/.local/share/mise/shims",
-                "/Users/someone/.local/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin", "/usr/local/bin",
-                "/usr/bin", "/bin",
+                "/Users/someone/.local/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin",
+                "/Users/someone/Library/pnpm/bin", "/usr/local/bin", "/usr/bin", "/bin",
             ],
         )
 

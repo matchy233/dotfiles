@@ -8,9 +8,11 @@ if [ -z "${SSL_CERT_FILE:-}" ] && [ -f "$ZEROBREW_PREFIX/opt/ca-certificates/sha
     export SSL_CERT_FILE="$ZEROBREW_PREFIX/opt/ca-certificates/share/ca-certificates/cacert.pem"
     export CURL_CA_BUNDLE="${CURL_CA_BUNDLE:-$SSL_CERT_FILE}"
 fi
-for _dir in /opt/homebrew/bin "$ZEROBREW_BIN" /opt/zerobrew/bin /opt/zerobrew/prefix/bin "$HOME/.local/share/mise/shims"; do
+export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"
+for _dir in "$PNPM_HOME/bin" /opt/homebrew/bin "$ZEROBREW_BIN" /opt/zerobrew/bin /opt/zerobrew/prefix/bin "$HOME/.local/share/mise/shims"; do
 {{- else -}}
-for _dir in "$HOME/.local/share/mise/shims"; do
+export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
+for _dir in "$PNPM_HOME/bin" "$HOME/.local/share/mise/shims"; do
 {{- end }}
     case ":${PATH-}:" in
         *":$_dir:"*) ;;

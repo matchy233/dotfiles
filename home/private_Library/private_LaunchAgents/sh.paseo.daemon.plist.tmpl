@@ -18,9 +18,11 @@
 	<dict>
 		<key>PASEO_HOME</key>
 		<string>{{ .chezmoi.homeDir }}/.paseo</string>
+		<key>PNPM_HOME</key>
+		<string>{{ .chezmoi.homeDir }}/Library/pnpm</string>
 		<!-- The daemon's updater needs npm on PATH, and agents need their CLIs. -->
 		<key>PATH</key>
-		<string>{{ .chezmoi.homeDir }}/.local/share/paseo/npm/bin:{{ .chezmoi.homeDir }}/.local/share/mise/shims:{{ .chezmoi.homeDir }}/.local/bin:/opt/zerobrew/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+		<string>{{ .chezmoi.homeDir }}/.local/share/paseo/npm/bin:{{ .chezmoi.homeDir }}/.local/share/mise/shims:{{ .chezmoi.homeDir }}/.local/bin:/opt/zerobrew/bin:/opt/homebrew/bin:{{ .chezmoi.homeDir }}/Library/pnpm/bin:/usr/local/bin:/usr/bin:/bin</string>
 	</dict>
 	<key>RunAtLoad</key>
 	<true/>

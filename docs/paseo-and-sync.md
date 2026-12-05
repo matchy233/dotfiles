@@ -22,7 +22,7 @@ All platforms track the `matchy233/paseo` fork.
 - **Daemon & CLI** (`home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl`):
   - Installs the stable fork tarball (`paseo-cli.tgz`) into `~/.local/share/paseo/npm` when missing or not a `-matchy.` build, using `--allow-remote=all` and `--allow-scripts=esbuild,node-pty,msgpackr-extract`.
   - Subsequent upgrades are handled by the Paseo app's "Update all hosts" in the same prefix.
-  - Manages `~/.config/systemd/user/paseo.service` (with explicit `PATH` including `~/.local/share/mise/shims` and `~/.local/bin`) and restarts it after an install or unit change (stopping active agents). After confirming the running version, it removes legacy `cli-*` and `node-*` directories.
+  - Manages `~/.config/systemd/user/paseo.service` (with explicit `PNPM_HOME` and `PATH` including `~/.local/share/mise/shims`, `~/.local/share/pnpm/bin`, and `~/.local/bin`) and restarts it after an install or unit change (stopping active agents). After confirming the running version, it removes legacy `cli-*` and `node-*` directories.
   - Checks systemd lingering and enables it without prompting if possible; otherwise prints `sudo loginctl enable-linger "$USER"`.
   - WSL daemons listen on a separate loopback port from Windows (configured in `home/.chezmoitemplates/paseo-config.json`) because WSL mirrored networking shares Windows loopback.
 

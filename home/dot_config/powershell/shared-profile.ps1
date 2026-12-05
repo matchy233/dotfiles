@@ -1,5 +1,14 @@
 ### ENV VARS ###
 $env:STARSHIP_CONFIG = "$HOME\.config\starship.toml"
+$localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME 'AppData\Local' }
+if (-not $env:PNPM_HOME -or $env:PNPM_HOME -match '(?i)[\\/]scoop[\\/]apps[\\/]pnpm([\\/]|$)') {
+    $env:PNPM_HOME = Join-Path $localAppData 'pnpm'
+}
+$pnpmBin = Join-Path $env:PNPM_HOME 'bin'
+if (($env:Path -split ';') -notcontains $pnpmBin) {
+    $env:Path += ";$pnpmBin"
+}
+Remove-Variable localAppData, pnpmBin
 if (($env:Path -split ';') -notcontains "$HOME\.local\bin") {
     $env:Path += ";$HOME\.local\bin"
 }
