@@ -24,7 +24,6 @@ Documents
 {{- end }}
 .local/bin/install-packages.py
 .local/bin/paseo.cmd
-.local/share/sounds
 {{- if ne .chezmoi.os "darwin" }}
 .local/share/cursors
 {{- end }}
@@ -38,6 +37,9 @@ Documents
 {{- end }}
 {{- if ne $role "desktop" }}
 .paseo/plugin-settings
+{{- end }}
+{{- if and (ne .chezmoi.os "windows") (not (and (eq .chezmoi.os "darwin") (eq $role "desktop"))) }}
+.local/share/sounds
 {{- end }}
 {{- if or (eq .chezmoi.os "linux") (ne $role "desktop") }}
 .local/bin/install-fonts.py

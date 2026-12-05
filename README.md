@@ -142,6 +142,7 @@ from Windows. The bell sound and Terminal settings are Windows only.
 - The bell sound is `~/.local/share/sounds/Iota +4.5 dB.wav`, stored
   age-encrypted because the repository is public. Without the age key, Windows
   Terminal keeps the machine's own bell.
+  macOS desktops get the file too, for the Paseo alert sounds.
 - `run_after_windows-terminal-settings.py.tmpl` sets the color scheme, font,
   opacity, bell, and Shift+Enter on every apply, and removes per-profile
   overrides of those values. Ubuntu WSL profiles keep the `Ubuntu` scheme
