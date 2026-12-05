@@ -56,6 +56,7 @@ class PublishCheckTest(unittest.TestCase):
             "[user]\n\tname = Sam\n\temail = sam@example.org\n", encoding="utf-8"
         )
         self.decrypt_fails = False
+        self.broken_ciphertext = b"unreadable"
         self.leaks: list[str] = []
         real_run = self.script.run
 
@@ -66,7 +67,14 @@ class PublishCheckTest(unittest.TestCase):
                 raise subprocess.CalledProcessError(1, args, stderr="no identity")
             return json.dumps(HOSTS)
 
+        def decrypt(data: bytes) -> bytes:
+            """Stands in for age: git cannot see the CR a `<CR>` becomes."""
+            if data == self.broken_ciphertext:
+                raise subprocess.CalledProcessError(1, "decrypt", stderr=b"bad header")
+            return data.replace(b"<CR>", b"\r")
+
         for patcher in (
+            mock.patch.object(self.script, "decrypt", decrypt),
             mock.patch.dict(
                 os.environ,
                 {
@@ -100,7 +108,7 @@ class PublishCheckTest(unittest.TestCase):
         for name, text in files.items():
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_bytes(text.encode())
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", message)
         return self.git("rev-parse", "HEAD")
@@ -199,6 +207,34 @@ class PublishCheckTest(unittest.TestCase):
         self.commit("add a note", {"s.age": armor + "note: thinkbox\n"})
 
         self.assert_refused("thinkbox")
+
+    def test_encrypted_text_with_crlf_is_refused(self) -> None:
+        self.commit("add a secret", {"my hosts/s.age": "a<CR>\nb<CR>\n"})
+
+        code, output = self.push()
+
+        self.assertEqual(code, 1, output)
+        self.assertIn("my hosts/s.age: decrypted text has CRLF", output)
+
+    def test_only_the_line_endings_being_published_matter(self) -> None:
+        self.commit("add secrets", {"a.age": "a<CR>\n", "b.age": "b<CR>\n"})
+        (self.repo / "b.age").unlink()
+        self.commit("fix one, drop one", {"a.age": "a\n"})
+
+        self.assert_allowed()
+
+    def test_encrypted_binary_may_hold_crlf_bytes(self) -> None:
+        self.commit("add a cursor", {"c.age": "RIFF\0\0<CR>\n"})
+
+        self.assert_allowed()
+
+    def test_encrypted_file_that_cannot_be_decrypted_stops_the_push(self) -> None:
+        self.commit("add a secret", {"s.age": "unreadable"})
+
+        code, output = self.push()
+
+        self.assertEqual(code, 1, output)
+        self.assertIn("bad header", output)
 
     def test_removing_a_private_name_is_allowed(self) -> None:
         leaked = self.commit("leak", {"a.txt": "thinkbox\n"})

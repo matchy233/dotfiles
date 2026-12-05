@@ -91,7 +91,7 @@ git push
 python scripts/sync-hosts.py
 ```
 
-- `git push` runs `.githooks/pre-push` (enabled on every apply), which blocks any unpublished commit containing private hostnames, SSH logins, tailnet IPs, or secrets found by `gitleaks`.
+- `git push` runs `.githooks/pre-push` (enabled on every apply), which blocks any unpublished commit containing private hostnames, SSH logins, tailnet IPs, or secrets found by `gitleaks`, and any pushed encrypted text file with CRLF line endings.
 - `python scripts/sync-hosts.py` pulls and runs `chezmoi apply --no-tty --keep-going` in parallel across every host marked `chezmoi` in the encrypted host list.
 
 To pull and inspect on a single device instead:
@@ -167,7 +167,7 @@ chezmoi re-add <file>
 - **macOS appearance script prints a System Events permission hint**: run `chezmoi apply` once in a local terminal on that Mac and allow Automation access to System Events (System Settings > Privacy & Security > Automation).
 - **Linux Paseo daemon stops after logout**: run the one-time `sudo loginctl enable-linger "$USER"` command printed during apply.
 - **WSL SSH enabled systemd for the first time**: run `wsl --terminate <distro>` when nothing is running in it, then rerun `chezmoi apply`.
-- **`git push` rejected by `pre-push`**: remove the flagged private hostname, SSH login, tailnet address, or secret from the outgoing commit(s) and push again. In tests, use made-up names and addresses from the reserved test subnet allowed in `.githooks/check_publish.py`.
+- **`git push` rejected by `pre-push`**: remove the flagged private hostname, SSH login, tailnet address, or secret from the outgoing commit(s), or re-encrypt a file reported for CRLF line endings with LF and commit it, then push again. In tests, use made-up names and addresses from the reserved test subnet allowed in `.githooks/check_publish.py`.
 
 ## Verification & Rollback
 

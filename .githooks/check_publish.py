@@ -1,4 +1,5 @@
-"""Refuse a push that would publish a device name, ssh login, tailnet address or secret.
+"""Refuse a push that would publish a device name, ssh login, tailnet address or secret,
+or leave CRLF line endings inside an encrypted text file.
 
 The names come from the encrypted host list and ~/.ssh, so none are written here.
 git passes the remote name as the first argument and one
@@ -35,6 +36,16 @@ def run(*args: str) -> str:
         check=True,
         timeout=120,
     ).stdout
+
+
+def output_bytes(*args: str, data: bytes | None = None) -> bytes:
+    return subprocess.run(
+        list(args), input=data, capture_output=True, check=True, timeout=120
+    ).stdout
+
+
+def decrypt(data: bytes) -> bytes:
+    return output_bytes("chezmoi", "decrypt", data=data)
 
 
 def host_list_terms(data: dict) -> Terms:
@@ -184,14 +195,41 @@ def secret_findings(commits: list[str]) -> list[str]:
     return []
 
 
-def outgoing(remote: str, updates: TextIO) -> list[str]:
+def pushed_tips(updates: TextIO) -> list[str]:
+    shas = (update.split()[1] for update in updates)
+    return [sha for sha in shas if set(sha) != {"0"}]
+
+
+def outgoing(remote: str, tips: list[str]) -> list[str]:
     commits: list[str] = []
-    for update in updates:
-        local = update.split()[1]
-        if set(local) != {"0"}:
-            listed = run("git", "rev-list", local, "--not", f"--remotes={remote}")
-            commits += listed.split()
+    for tip in tips:
+        commits += run("git", "rev-list", tip, "--not", f"--remotes={remote}").split()
     return list(dict.fromkeys(commits))
+
+
+def git_paths(*args: str) -> set[str]:
+    return set(output_bytes("git", *args).decode().split("\0")) - {""}
+
+
+def crlf_findings(commits: list[str], tips: list[str]) -> list[str]:
+    """Check the encrypted files these commits touch, as each tip leaves them.
+
+    git cannot normalize line endings inside ciphertext, so neither
+    core.autocrlf nor .gitattributes reaches them.
+    """
+    touched: set[str] = set()
+    for commit in commits:
+        touched |= git_paths(
+            "show", "--format=", "--name-only", "-z", "--diff-merges=first-parent", commit
+        )
+    problems = []
+    for tip in tips:
+        kept = git_paths("ls-tree", "-r", "--name-only", "-z", tip) & touched
+        for path in sorted(name for name in kept if name.endswith(".age")):
+            plain = decrypt(output_bytes("git", "cat-file", "blob", f"{tip}:{path}"))
+            if b"\r\n" in plain and b"\0" not in plain:
+                problems.append(f"{path}: decrypted text has CRLF line endings; re-encrypt it with LF")
+    return problems
 
 
 def _valid_invocation(argv: list[str], updates: TextIO) -> bool:
@@ -205,15 +243,17 @@ def main(argv: list[str], updates: TextIO) -> int:
             file=sys.stderr,
         )
         return 2
-    commits = outgoing(argv[0], updates)
+    tips = pushed_tips(updates)
+    commits = outgoing(argv[0], tips)
     if not commits:
         return 0
     try:
         root = Path(run("git", "rev-parse", "--show-toplevel").strip())
         terms = private_terms(root)
+        line_endings = crlf_findings(commits, tips)
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         detail = getattr(error, "stderr", None) or error
-        print(f"pre-push: cannot read the private names, refusing to push: {detail}")
+        print(f"pre-push: cannot read the private names or encrypted files, refusing to push: {detail}")
         return 1
     try:
         leaks = secret_findings(commits)
@@ -223,11 +263,11 @@ def main(argv: list[str], updates: TextIO) -> int:
         return 1
     wanted = patterns(terms, run("git", "config", "user.name").strip())
     problems = [line for commit in commits for line in findings(commit, wanted)]
-    problems += leaks
+    problems += leaks + line_endings
     for line in problems:
         print(f"pre-push: {line}")
     if problems:
-        print("pre-push: this repository is public; remove these and push again.")
+        print("pre-push: this repository is public; fix these and push again.")
     return 1 if problems else 0
 
 

@@ -94,4 +94,5 @@ Enabled automatically on every apply by `home/.chezmoiscripts/run_after_94-enabl
 
 - Blocks any match for device names, hostnames, SSH logins, `privateNames`, or tailnet IPv4 addresses (sources: `home/.encrypted/paseo-hosts.json.age`, `~/.ssh/config*`, and local hostname). Refuses the push if it cannot read those sources.
 - Runs `gitleaks detect` over the same commits and refuses the push if a secret is found or `gitleaks` fails/is missing.
+- Refuses an encrypted text file that has CRLF line endings in the version being pushed: git cannot normalize text inside age ciphertext.
 - In unit tests, use invented names, addresses from the reserved test subnet defined in `.githooks/check_publish.py`, and construct secret-shaped strings at runtime.
