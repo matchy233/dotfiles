@@ -20,6 +20,7 @@ class PluginTest(unittest.TestCase):
         self.installed = []
         self.list_code = 0
         self.install_code = 0
+        self.install_error = "registry unreachable"
         self.role = "server"
         self.keeps_windows_awake = ""
         self.paseo = "/home/me/.local/bin/paseo"
@@ -32,7 +33,7 @@ class PluginTest(unittest.TestCase):
             return mock.Mock(returncode=self.list_code, stdout=listing, stderr="connect ECONNREFUSED")
         if args[1:3] == ["plugin", "install"]:
             self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL)
-            return mock.Mock(returncode=self.install_code, stdout="{}", stderr="registry unreachable")
+            return mock.Mock(returncode=self.install_code, stdout="{}", stderr=self.install_error)
         raise AssertionError(f"unexpected command: {args}")
 
     def run_main(self):
@@ -94,6 +95,32 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.installs(), [])
         self.assertIn("ECONNREFUSED", output)
+
+    def test_each_install_is_announced_before_it_starts_so_it_does_not_look_hung(self):
+        seen = []
+        fake_run = self.fake_run
+
+        def watching_run(args, **kwargs):
+            if args[1:3] == ["plugin", "install"]:
+                seen.append(self.script.sys.stdout.getvalue())
+            return fake_run(args, **kwargs)
+
+        self.fake_run = watching_run
+
+        self.run_main()
+
+        self.assertIn("installing t3-themes", seen[0])
+        self.assertIn("installing zerosub", seen[1])
+
+    def test_a_plugin_that_an_interrupted_run_finished_installing_is_not_a_failure(self):
+        self.install_code = 1
+        self.install_error = r'"message": "Plugin ID \"zerosub\" is already configured; choose another ID with --id"'
+
+        code, output = self.run_main()
+
+        self.assertEqual(code, 0)
+        self.assertNotIn("failed", output)
+        self.assertIn("zerosub is already installed", output)
 
     def test_a_failed_install_fails_the_script(self):
         self.install_code = 1

@@ -55,13 +55,23 @@ def main():
     for plugin, source in plugins.items():
         if plugin in installed:
             continue
-        done = run([paseo, "plugin", "install", source, "--json"], stdin=subprocess.DEVNULL)
-        if done.returncode != 0:
-            print(f"paseo-plugins: installing {plugin} failed: {done.stderr.strip()}")
+        if not install(paseo, plugin, source):
             code = 1
-        else:
-            print(f"paseo-plugins: installed {plugin} from {source}")
     return code
+
+
+def install(paseo, plugin, source):
+    print(f"paseo-plugins: installing {plugin} from {source}, this can take a minute", flush=True)
+    done = run([paseo, "plugin", "install", source, "--json"], stdin=subprocess.DEVNULL)
+    if done.returncode == 0:
+        print(f"paseo-plugins: installed {plugin} from {source}")
+        return True
+    # The daemon finishes an install whose client was interrupted, possibly after `ls` ran.
+    if "is already configured" in done.stderr:
+        print(f"paseo-plugins: {plugin} is already installed")
+        return True
+    print(f"paseo-plugins: installing {plugin} failed: {done.stderr.strip()}")
+    return False
 
 
 if __name__ == "__main__":
