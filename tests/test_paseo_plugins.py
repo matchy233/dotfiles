@@ -10,7 +10,7 @@ from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
-SCRIPT = ROOT / "home/.chezmoiscripts/run_after_95-install-paseo-plugins.py"
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_95-install-paseo-plugins.py.tmpl"
 
 
 class PluginTest(unittest.TestCase):
@@ -20,7 +20,7 @@ class PluginTest(unittest.TestCase):
         self.installed = []
         self.list_code = 0
         self.install_code = 0
-        self.platform = "linux"
+        self.role = "server"
         self.paseo = "/home/me/.local/bin/paseo"
 
     def fake_run(self, args, **kwargs):
@@ -36,7 +36,7 @@ class PluginTest(unittest.TestCase):
 
     def run_main(self):
         with contextlib.redirect_stdout(io.StringIO()) as out, \
-             mock.patch.object(self.script.sys, "platform", self.platform), \
+             mock.patch.object(self.script, "ROLE", self.role), \
              mock.patch.object(self.script.shutil, "which", return_value=self.paseo), \
              mock.patch.object(self.script.subprocess, "run", side_effect=self.fake_run):
             code = self.script.main()
@@ -51,6 +51,16 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.installs(), ["matchy233/t3-themes"])
         self.assertIn("installed t3-themes", output)
+
+    def test_a_desktop_also_gets_the_app_plugins(self):
+        self.role = "desktop"
+
+        self.run_main()
+
+        self.assertEqual(
+            self.installs(),
+            ["matchy233/t3-themes", "lthieu96/chat-polish", "matchy233/better-alerts"],
+        )
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
         self.installed = ["t3-themes"]

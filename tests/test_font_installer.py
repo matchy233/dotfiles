@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -15,14 +16,6 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/dot_local/bin/install-fonts.py"
-
-
-def ar_archive(members: dict[str, bytes]) -> bytes:
-    output = b"!<arch>\n"
-    for name, content in members.items():
-        header = f"{name:<16}{0:<12}{0:<6}{0:<6}{'100644':<8}{len(content):<10}`\n"
-        output += header.encode() + content + b"\n" * (len(content) % 2)
-    return output
 
 
 class FontInstallerTest(unittest.TestCase):
@@ -50,7 +43,7 @@ class FontInstallerTest(unittest.TestCase):
 
     def install(self, fonts: list[dict]) -> list[str]:
         return self.installer.install(
-            fonts, self.user_fonts, self.system_fonts, self.registered.append
+            fonts, self.user_fonts, [self.system_fonts], self.registered.append
         )
 
     def test_missing_font_is_downloaded_under_its_target_name_and_registered(self) -> None:
@@ -81,6 +74,29 @@ class FontInstallerTest(unittest.TestCase):
 
         self.assertEqual(self.install([entry]), [])
 
+    def test_font_the_system_ships_under_another_name_is_not_downloaded(self) -> None:
+        (self.system_fonts / "Charter.ttc").write_bytes(b"bundled")
+        entry = {
+            "url": "file:///does/not/exist",
+            "sha256": "0",
+            "files": ["Charter Regular.ttf"],
+            "installed_as": ["Charter.ttc"],
+        }
+
+        self.assertEqual(self.install([entry]), [])
+
+    @unittest.skipUnless(sys.platform == "darwin", "installs into a macOS home")
+    def test_run_on_macos_installs_into_the_user_library(self) -> None:
+        entry = self.entry("asset.ttf", b"glyphs", ["ci-only-font.ttf"])
+        home = self.user_fonts
+
+        with mock.patch.dict("os.environ", {"HOME": str(home)}):
+            with mock.patch("sys.stdin", io.StringIO(json.dumps([entry]))):
+                self.installer.main()
+
+        installed = home / "Library/Fonts/ci-only-font.ttf"
+        self.assertEqual(installed.read_bytes(), b"glyphs")
+
     def test_wrong_hash_installs_nothing(self) -> None:
         entry = self.entry("asset.ttf", b"glyphs", ["a.ttf"])
         entry["sha256"] = "0" * 64
@@ -100,23 +116,20 @@ class FontInstallerTest(unittest.TestCase):
 
         self.assertEqual(self.install(entries), ["a.ttf", "b.ttf"])
 
-    @unittest.skipUnless(os.name == "nt", "archives are extracted with Windows tar.exe")
-    def test_font_is_taken_from_a_debian_package(self) -> None:
+    @unittest.skipIf(sys.platform == "linux", "fonts are installed on Windows and macOS")
+    def test_font_is_taken_from_a_source_tarball(self) -> None:
         data = io.BytesIO()
-        with tarfile.open(fileobj=data, mode="w:gz") as inner:
-            member = tarfile.TarInfo("usr/share/fonts/Mono[wght].ttf")
+        with tarfile.open(fileobj=data, mode="w:gz") as archive:
+            member = tarfile.TarInfo("fonts-1.0/Mono[wght].ttf")
             member.size = len(b"glyphs")
-            inner.addfile(member, io.BytesIO(b"glyphs"))
-        package = ar_archive(
-            {"debian-binary": b"2.0\n", "data.tar.gz": data.getvalue()}
-        )
-        entry = self.entry("fonts.deb", package, ["Mono[wght].ttf"])
+            archive.addfile(member, io.BytesIO(b"glyphs"))
+        entry = self.entry("fonts.orig.tar.gz", data.getvalue(), ["Mono[wght].ttf"])
 
         self.assertEqual(self.install([entry]), ["Mono[wght].ttf"])
 
         self.assertEqual((self.user_fonts / "Mono[wght].ttf").read_bytes(), b"glyphs")
 
-    @unittest.skipUnless(os.name == "nt", "archives are extracted with Windows tar.exe")
+    @unittest.skipIf(sys.platform == "linux", "fonts are installed on Windows and macOS")
     def test_broken_archive_stops_the_install(self) -> None:
         entry = self.entry("broken.zip", b"not an archive", ["a.ttf"])
 
@@ -152,7 +165,7 @@ class FontInstallerTest(unittest.TestCase):
         ).stdout.upper()
         self.assertIn(b"APPLICATION PACKAGES", acl)
 
-    @unittest.skipUnless(os.name == "nt", "archives are extracted with Windows tar.exe")
+    @unittest.skipIf(sys.platform == "linux", "fonts are installed on Windows and macOS")
     def test_only_missing_listed_files_are_taken_from_an_archive(self) -> None:
         archive = self.upstream / "build.zip"
         with zipfile.ZipFile(archive, "w") as output:

@@ -130,9 +130,10 @@ PowerShell 7.
 
 ## Fonts, Bell Sound, and Windows Terminal
 
-Windows only; WSL reads the fonts from Windows.
+Fonts install on Windows and macOS desktops (role `desktop`); WSL reads them
+from Windows. The bell sound and Terminal settings are Windows only.
 
-- `home/.chezmoidata/fonts.yaml` lists the fonts every machine has, with a
+- `home/.chezmoidata/fonts.yaml` lists the fonts these machines have, with a
   pinned URL and SHA-256 for each download. When the list changes,
   `run_onchange_after_30-install-fonts.py` installs the missing files for the
   current user. It never replaces an installed font.
@@ -241,15 +242,15 @@ The Windows desktop app and the Linux and macOS daemons all use the `matchy233/p
   runs only while the user is logged in to the GUI, so a Mac that should be
   reachable after a reboot needs automatic login or a manual login. Logs go to
   `~/.paseo/service.log`.
-- Plugins: `run_after_95-install-paseo-plugins.py` installs missing plugins from
+- Plugins: `run_after_95-install-paseo-plugins.py.tmpl` installs missing plugins from
   the Paseo registry and leaves installed ones to `paseo plugin update`: the
   `matchy233/t3-themes` themes everywhere, plus Chat Polish and Better alerts on
-  Windows. It names every enabled plugin that is not in its list, so a plugin
+  desktops. It names every enabled plugin that is not in its list, so a plugin
   installed by hand shows up on each apply until it is listed. Paseo records
   installs in `~/.paseo/config.json`, which is a modify template: apply merges
   the keys in `.chezmoitemplates/paseo-config.json` over the live file and keeps
   the rest.
-- Plugin settings (Windows only): the files under
+- Plugin settings (role `desktop`): the files under
   `~/.paseo/plugin-settings/` that chezmoi manages (today Chat Polish's
   `timeline.json`). After changing a setting in the app, capture it with
   `chezmoi re-add <file>`, then commit, push and sync. Until then apply keeps the

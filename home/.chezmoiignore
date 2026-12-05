@@ -23,9 +23,7 @@ Documents
 !.config/environment.d/zz-mise.conf
 {{- end }}
 .local/bin/install-packages.py
-.local/bin/install-fonts.py
 .local/bin/paseo.cmd
-.paseo/plugin-settings
 .local/share/sounds
 {{- if ne .chezmoi.os "darwin" }}
 .local/share/cursors
@@ -37,6 +35,12 @@ Documents
 {{- if ne .chezmoi.os "darwin" }}
 .gnupg
 .zprofile
+{{- end }}
+{{- if ne $role "desktop" }}
+.paseo/plugin-settings
+{{- end }}
+{{- if or (eq .chezmoi.os "linux") (ne $role "desktop") }}
+.local/bin/install-fonts.py
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
 {{- if and (eq .chezmoi.os "linux") $daemonRole }}

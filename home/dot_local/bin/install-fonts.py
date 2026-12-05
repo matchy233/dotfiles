@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Install the shared fonts for the current Windows user.
+"""Install the shared fonts for the current Windows or macOS user.
 
 Reads the font list (.chezmoidata/fonts.yaml) as JSON on stdin. A font that is
 already installed is never replaced.
 """
+
+from __future__ import annotations
 
 import ctypes
 import hashlib
@@ -18,13 +20,15 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
-ARCHIVE_SUFFIXES = (".7z", ".zip", ".deb")
+ARCHIVE_SUFFIXES = (".7z", ".zip", ".gz")
 REGISTRY_KEY = r"Software\Microsoft\Windows NT\CurrentVersion\Fonts"
 # ALL APPLICATION PACKAGES and ALL RESTRICTED APPLICATION PACKAGES.
 PACKAGED_APP_SIDS = ("*S-1-15-2-1", "*S-1-15-2-2")
 
 
 def missing_files(font: dict, present: set[str]) -> list[str]:
+    if any(name.lower() in present for name in font.get("installed_as", [])):
+        return []
     return [name for name in font["files"] if name.lower() not in present]
 
 
@@ -33,16 +37,21 @@ def download(url: str, sha256: str, destination: Path) -> None:
     with urllib.request.urlopen(request, timeout=60) as response:
         with destination.open("wb") as output:
             shutil.copyfileobj(response, output)
+    digest = hashlib.sha256()
     with destination.open("rb") as downloaded:
-        actual = hashlib.file_digest(downloaded, "sha256").hexdigest()
-    if actual != sha256:
-        raise ValueError(f"sha256 mismatch for {url}: got {actual}")
+        while chunk := downloaded.read(1 << 20):
+            digest.update(chunk)
+    if digest.hexdigest() != sha256:
+        raise ValueError(f"sha256 mismatch for {url}: got {digest.hexdigest()}")
 
 
 def extract(archive: Path, destination: Path) -> None:
     destination.mkdir(exist_ok=True)
-    # Windows' bsdtar reads 7z, zip and deb; a GNU tar earlier on PATH does not.
-    tar = Path(os.environ["SystemRoot"]) / "System32/tar.exe"
+    # The system bsdtar reads 7z, zip and tar.gz; a GNU tar earlier on PATH does not.
+    if sys.platform == "darwin":
+        tar = Path("/usr/bin/tar")
+    else:
+        tar = Path(os.environ["SystemRoot"]) / "System32/tar.exe"
     subprocess.run([tar, "-xf", archive, "-C", destination], check=True)
 
 
@@ -55,9 +64,6 @@ def fetch(font: dict, names: list[str], workdir: Path) -> dict[str, Path]:
 
     extracted = workdir / "extracted"
     extract(payload, extracted)
-    # A .deb is an ar archive that holds its files in a second, inner tarball.
-    for inner in extracted.glob("data.tar.*"):
-        extract(inner, extracted)
     found = {path.name: path for path in extracted.rglob("*") if path.is_file()}
     return {name: found[name] for name in names}
 
@@ -74,12 +80,12 @@ def place(source: Path, destination: Path, register: Callable[[Path], None]) -> 
 def install(
     fonts: list[dict],
     user_dir: Path,
-    system_dir: Path,
+    system_dirs: list[Path],
     register: Callable[[Path], None],
 ) -> list[str]:
     present = {
         path.name.lower()
-        for directory in (user_dir, system_dir)
+        for directory in (user_dir, *system_dirs)
         if directory.is_dir()
         for path in directory.iterdir()
     }
@@ -126,15 +132,31 @@ def activate(paths: list[Path]) -> None:
     )
 
 
-def main() -> None:
-    fonts = json.load(sys.stdin)
+def install_for_macos(fonts: list[dict]) -> list[str]:
+    system_dirs = [
+        Path("/Library/Fonts"),
+        Path("/System/Library/Fonts"),
+        Path("/System/Library/Fonts/Supplemental"),
+    ]
+    # macOS activates whatever lands in the user's Library; nothing to register.
+    return install(fonts, Path.home() / "Library/Fonts", system_dirs, lambda path: None)
+
+
+def install_for_windows(fonts: list[dict]) -> list[str]:
     user_dir = Path(os.environ["LOCALAPPDATA"]) / "Microsoft/Windows/Fonts"
     system_dir = Path(os.environ["SystemRoot"]) / "Fonts"
     allow_packaged_apps(user_dir)
-    installed = install(fonts, user_dir, system_dir, register_for_user)
+    installed = install(fonts, user_dir, [system_dir], register_for_user)
     if installed:
         activate([user_dir / name for name in installed])
-    print(f"Fonts installed: {len(installed)}")
+    return installed
+
+
+def main() -> None:
+    fonts = json.load(sys.stdin)
+    on_macos = sys.platform == "darwin"
+    installer = install_for_macos if on_macos else install_for_windows
+    print(f"Fonts installed: {len(installer(fonts))}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
-# Fonts every Windows machine has; WSL reads them from Windows.
+# Fonts every Windows and macOS desktop has; WSL reads them from Windows.
 # ~/.local/bin/install-fonts.py adds the missing files and never replaces one.
 #   files: names under which the font counts as installed (system or user)
+#   installed_as: optional other file name that already provides the font
 fonts:
   # Windows Terminal's font (run_after_windows-terminal-settings.py).
   - url: "https://github.com/matchy233/dotfiles/releases/download/fonts-xiaolai-nerd-3.126/XiaolaiMonoNerdFont-3.126.ttf"
@@ -16,9 +17,10 @@ fonts:
   - url: "https://github.com/be5invis/Sarasa-Gothic/releases/download/v1.0.44/Sarasa-TTC-1.0.44.7z"
     sha256: "39db5a49a5917e6f2534e90d0316566599fcdacb2eaf06687e10f5aa64e77d8c"
     files: ["Sarasa-ExtraLight.ttc", "Sarasa-ExtraLightItalic.ttc", "Sarasa-Light.ttc", "Sarasa-LightItalic.ttc", "Sarasa-Regular.ttc", "Sarasa-Italic.ttc", "Sarasa-SemiBold.ttc", "Sarasa-SemiBoldItalic.ttc", "Sarasa-Bold.ttc", "Sarasa-BoldItalic.ttc"]
-  # The variable build WSL's Ubuntu setup also installs.
-  - url: "https://launchpad.net/ubuntu/+archive/primary/+files/fonts-ubuntu_0.869+git20240321-0ubuntu2_all.deb"
-    sha256: "f406a58d53ba6f1b7d0c8b9641ee599181cfaaf433c4fd1276a7fe2f10ae9e38"
+  # The variable build WSL's Ubuntu setup also installs. Taken from the source
+  # package because macOS tar cannot open the zstd-compressed .deb.
+  - url: "https://launchpad.net/ubuntu/+archive/primary/+files/fonts-ubuntu_0.869+git20240321.orig.tar.gz"
+    sha256: "a3583a3d112b3a19957189474507ec13431187a582f484d600a46a34150233e8"
     files: ["UbuntuMono[wght].ttf", "UbuntuMono-Italic[wght].ttf"]
   - url: "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/Variable/OTF/SourceHanSansSC-VF.otf"
     sha256: "e4fb7711890d8237bd2dfbbcf14f2fd26c2c5cedb29a44fcc60bef1447690422"
@@ -35,3 +37,4 @@ fonts:
   - url: "https://practicaltypography.com/fonts/Charter%20210112.zip"
     sha256: "b40297f1a615f94594bdad0995848eb2223fb53ccb4ea197cabf24439bd811c9"
     files: ["Charter Regular.ttf", "Charter Italic.ttf", "Charter Bold.ttf", "Charter Bold Italic.ttf"]
+    installed_as: ["Charter.ttc"]

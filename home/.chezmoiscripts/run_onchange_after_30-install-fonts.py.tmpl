@@ -1,4 +1,4 @@
-{{ if eq .chezmoi.os "windows" -}}
+{{ if and (ne .chezmoi.os "linux") (eq (dig "role" "server" .) "desktop") -}}
 #!/usr/bin/env python3
 # Install the fonts in .chezmoidata/fonts.yaml that this machine lacks.
 # Re-runs when the font list changes.
