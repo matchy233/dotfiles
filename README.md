@@ -36,7 +36,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
 ## New Machine
 
 1. Install `git`, `chezmoi`, and `python3` (plus `scoop` on Windows for CLI packages).
-2. Place your age private key at `~/age-key.txt`. Without it, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, bell sound, Windows cursors) are skipped or unavailable.
+2. Install `age` 1.3 or newer (`scoop install age` on Windows), then place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1…`), which chezmoi's built-in age cannot read, so `age` must be on `PATH`. Without it, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, bell sound, Windows cursors) are skipped or unavailable.
 3. Initialize without applying:
 
    ```sh
