@@ -331,6 +331,14 @@
       "skillPath": "SKILL.md",
       "computedHash": "e0ab965e4367a86ece58520732a16d1a9bd4d5dcca3f49aabd440c7a01d300f0"
     },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "8d403d1d53310c6d3066e2395a1a2598c83855cafc6f3b61d56308bfb6d30e0e",
+      "installMode": "copy"
+    },
     "unslop": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
