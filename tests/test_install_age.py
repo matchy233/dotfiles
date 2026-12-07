@@ -100,11 +100,10 @@ class InstallAgeTest(unittest.TestCase):
         self.assertEqual(self.apply(machine, "win32"), "")
         self.assertEqual(machine.commands, [["scoop", "bucket", "add", "extras"], ["scoop", "install", "age"]])
 
-    def test_new_mac_prefers_zerobrew_and_falls_back_to_homebrew(self) -> None:
-        machine = Machine(self.home, {"zb": "", "brew": ""})
-        machine.failing = {"zb"}
+    def test_new_mac_installs_with_zerobrew(self) -> None:
+        machine = Machine(self.home, {"zb": ""})
         self.assertEqual(self.apply(machine, "darwin"), "")
-        self.assertEqual(machine.commands, [["zb", "install", "age"], ["brew", "install", "age"]])
+        self.assertEqual(machine.commands, [["zb", "install", "age"]])
 
     def test_linux_replaces_the_old_apt_age_with_the_verified_release(self) -> None:
         machine = Machine(self.home, {"age": "1.2.1"})
@@ -118,6 +117,7 @@ class InstallAgeTest(unittest.TestCase):
             ("linux", self.github(digest="sha256:0"), "checksum"),
             ("linux", OSError("offline"), "offline"),
             ("win32", None, "not on PATH"),
+            ("darwin", None, "not on PATH"),
         ]
         for system, download, message in cases:
             self.assertIn(message, self.apply(Machine(self.home, {}), system, download))

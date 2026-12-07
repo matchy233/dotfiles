@@ -9,7 +9,6 @@ hand, so keep it a plain .py.
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import platform
 import re
@@ -22,7 +21,6 @@ import urllib.request
 MINIMUM = (1, 3)
 RELEASE = "https://api.github.com/repos/FiloSottile/age/releases/latest"
 LINUX_ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
-DARWIN_BIN_DIRS = ("/opt/zerobrew/prefix/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin", "/usr/local/bin")
 
 
 def new_enough(age):
@@ -44,11 +42,9 @@ def install_windows():
 
 
 def install_darwin():
-    path = os.pathsep.join([*os.get_exec_path(), *DARWIN_BIN_DIRS])
-    for name in ("zb", "brew"):
-        manager = shutil.which(name, path=path)
-        if manager and subprocess.run([manager, "install", "age"], check=False).returncode == 0:
-            return
+    zb = shutil.which("zb")
+    if zb:
+        subprocess.run([zb, "install", "age"], check=False)
 
 
 def install_linux():
