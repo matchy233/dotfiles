@@ -24,6 +24,8 @@ ARCHIVE_SUFFIXES = (".7z", ".zip", ".gz")
 REGISTRY_KEY = r"Software\Microsoft\Windows NT\CurrentVersion\Fonts"
 # ALL APPLICATION PACKAGES and ALL RESTRICTED APPLICATION PACKAGES.
 PACKAGED_APP_SIDS = ("*S-1-15-2-1", "*S-1-15-2-2")
+MACOS_SCOPE_PERSISTENT = 2
+MACOS_ALREADY_REGISTERED = 105
 
 
 def missing_files(font: dict, present: set[str]) -> list[str]:
@@ -132,14 +134,63 @@ def activate(paths: list[Path]) -> None:
     )
 
 
+def load_macos_frameworks() -> tuple[ctypes.CDLL, ctypes.CDLL]:
+    cf = ctypes.CDLL(
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+    )
+    ct = ctypes.CDLL("/System/Library/Frameworks/CoreText.framework/CoreText")
+    cf.CFURLCreateFromFileSystemRepresentation.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_char_p,
+        ctypes.c_long,
+        ctypes.c_bool,
+    ]
+    cf.CFURLCreateFromFileSystemRepresentation.restype = ctypes.c_void_p
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+    cf.CFErrorGetCode.argtypes = [ctypes.c_void_p]
+    cf.CFErrorGetCode.restype = ctypes.c_long
+    ct.CTFontManagerRegisterFontsForURL.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    ct.CTFontManagerRegisterFontsForURL.restype = ctypes.c_bool
+    return cf, ct
+
+
+def register_for_macos(paths: list[Path]) -> None:
+    # fontd skips ~/Library/Fonts if it did not exist at daemon start; explicit
+    # registration after placement notifies fontd without requiring a reboot.
+    cf, ct = load_macos_frameworks()
+    for path in paths:
+        raw = os.fsencode(path)
+        url = cf.CFURLCreateFromFileSystemRepresentation(None, raw, len(raw), False)
+        err = ctypes.c_void_p()
+        try:
+            if not ct.CTFontManagerRegisterFontsForURL(
+                url, MACOS_SCOPE_PERSISTENT, ctypes.byref(err)
+            ):
+                code = cf.CFErrorGetCode(err.value) if err.value else 0
+                if code != MACOS_ALREADY_REGISTERED:
+                    raise OSError(f"CoreText font registration failed for {path}: {code}")
+        finally:
+            if err.value:
+                cf.CFRelease(err.value)
+            cf.CFRelease(url)
+
+
 def install_for_macos(fonts: list[dict]) -> list[str]:
+    user_dir = Path.home() / "Library/Fonts"
     system_dirs = [
         Path("/Library/Fonts"),
         Path("/System/Library/Fonts"),
         Path("/System/Library/Fonts/Supplemental"),
     ]
-    # macOS activates whatever lands in the user's Library; nothing to register.
-    return install(fonts, Path.home() / "Library/Fonts", system_dirs, lambda path: None)
+    # CoreText reads the file at its final URL, so registration runs after place().
+    installed = install(fonts, user_dir, system_dirs, lambda path: None)
+    if installed:
+        register_for_macos([user_dir / name for name in installed])
+    return installed
 
 
 def install_for_windows(fonts: list[dict]) -> list[str]:

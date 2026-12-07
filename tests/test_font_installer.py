@@ -1,3 +1,4 @@
+import ctypes
 import hashlib
 import io
 import json
@@ -63,17 +64,86 @@ class FontInstallerTest(unittest.TestCase):
         self.assertEqual(self.install([entry]), [])
         self.assertEqual(self.registered, [])
 
+    def fake_macos_frameworks(
+        self, register_ok: bool = True, error_ptr: int = 0, error_code: int = 0
+    ) -> tuple[mock.MagicMock, mock.MagicMock]:
+        cf, ct = mock.MagicMock(), mock.MagicMock()
+        cf.CFURLCreateFromFileSystemRepresentation.return_value = 0x1234
+        cf.CFErrorGetCode.return_value = error_code
+
+        def register_font(url, scope, err_ref):
+            if error_ptr:
+                ctypes.cast(err_ref, ctypes.POINTER(ctypes.c_void_p)).contents.value = error_ptr
+            return register_ok
+
+        ct.CTFontManagerRegisterFontsForURL.side_effect = register_font
+        return cf, ct
+
     @unittest.skipUnless(sys.platform == "darwin", "installs into a macOS home")
-    def test_run_on_macos_installs_into_the_user_library(self) -> None:
+    def test_run_on_macos_installs_into_the_user_library_and_registers_persistently(self) -> None:
         entry = self.entry("asset.ttf", b"glyphs", ["ci-only-font.ttf"])
         home = self.user_fonts
+        cf, ct = self.fake_macos_frameworks(register_ok=True)
+        frameworks = {
+            "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation": cf,
+            "/System/Library/Frameworks/CoreText.framework/CoreText": ct,
+        }
 
         with mock.patch.dict("os.environ", {"HOME": str(home)}):
-            with mock.patch("sys.stdin", io.StringIO(json.dumps([entry]))):
-                self.installer.main()
+            with mock.patch("ctypes.CDLL", side_effect=frameworks.__getitem__):
+                for _ in range(2):
+                    with mock.patch("sys.stdin", io.StringIO(json.dumps([entry]))):
+                        self.installer.main()
 
         installed = home / "Library/Fonts/ci-only-font.ttf"
         self.assertEqual(installed.read_bytes(), b"glyphs")
+        raw = os.fsencode(installed)
+        cf.CFURLCreateFromFileSystemRepresentation.assert_called_once_with(
+            None, raw, len(raw), False
+        )
+        ct.CTFontManagerRegisterFontsForURL.assert_called_once()
+        url_arg, scope_arg, _ = ct.CTFontManagerRegisterFontsForURL.call_args.args
+        self.assertEqual((url_arg, scope_arg), (0x1234, 2))
+        cf.CFRelease.assert_called_once_with(0x1234)
+
+    def test_macos_registration_accepts_already_registered_and_rejects_other_errors(self) -> None:
+        font = self.user_fonts / "a.ttf"
+
+        cf, ct = self.fake_macos_frameworks(register_ok=False, error_ptr=0x5678, error_code=105)
+        with mock.patch.object(self.installer, "load_macos_frameworks", return_value=(cf, ct)):
+            self.installer.register_for_macos([font])
+        cf.CFErrorGetCode.assert_called_once_with(0x5678)
+        self.assertEqual(cf.CFRelease.call_args_list, [mock.call(0x5678), mock.call(0x1234)])
+
+        cf, ct = self.fake_macos_frameworks(register_ok=False, error_ptr=0x5678, error_code=104)
+        with mock.patch.object(self.installer, "load_macos_frameworks", return_value=(cf, ct)):
+            with self.assertRaisesRegex(OSError, r": 104$"):
+                self.installer.register_for_macos([font])
+        self.assertEqual(cf.CFRelease.call_args_list, [mock.call(0x5678), mock.call(0x1234)])
+
+        cf, ct = self.fake_macos_frameworks(register_ok=False, error_ptr=0)
+        with mock.patch.object(self.installer, "load_macos_frameworks", return_value=(cf, ct)):
+            with self.assertRaisesRegex(OSError, r": 0$"):
+                self.installer.register_for_macos([font])
+        cf.CFErrorGetCode.assert_not_called()
+        cf.CFRelease.assert_called_once_with(0x1234)
+
+    @unittest.skipUnless(sys.platform == "darwin", "loads macOS CoreText frameworks")
+    def test_load_macos_frameworks_binds_coretext_signatures(self) -> None:
+        cf, ct = self.installer.load_macos_frameworks()
+        self.assertEqual(
+            cf.CFURLCreateFromFileSystemRepresentation.argtypes,
+            [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool],
+        )
+        self.assertIs(cf.CFURLCreateFromFileSystemRepresentation.restype, ctypes.c_void_p)
+        self.assertEqual(cf.CFRelease.argtypes, [ctypes.c_void_p])
+        self.assertEqual(cf.CFErrorGetCode.argtypes, [ctypes.c_void_p])
+        self.assertIs(cf.CFErrorGetCode.restype, ctypes.c_long)
+        self.assertEqual(
+            ct.CTFontManagerRegisterFontsForURL.argtypes,
+            [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+        )
+        self.assertIs(ct.CTFontManagerRegisterFontsForURL.restype, ctypes.c_bool)
 
     def test_wrong_hash_installs_nothing(self) -> None:
         entry = self.entry("asset.ttf", b"glyphs", ["a.ttf"])
