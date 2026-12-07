@@ -19,15 +19,16 @@ def apt_installed(package: str) -> bool:
     return result.returncode == 0 and result.stdout == "installed"
 
 
-def install_apt(packages: list[str]) -> None:
+def install_apt(packages: list[str]) -> bool:
     missing = [package for package in packages if not apt_installed(package)]
     if not missing:
-        return
+        return True
     command = ["sudo", "apt-get", "install", "-y", *missing]
     if sys.stdin.isatty():
         subprocess.run(command, check=True)
-    else:
-        print(shlex.join(command), flush=True)
+        return True
+    print(shlex.join(command), flush=True)
+    return False
 
 
 def link_executable(link: Path, target: Path) -> None:
@@ -141,7 +142,7 @@ def install_linux_packages(home: Path, role: str, packages: list[dict]) -> None:
     apt = [entry["apt"] for entry in packages if "apt" in entry]
     if role in ("dev", "desktop"):
         apt.append("build-essential")
-    install_apt(apt)
+    apt_ready = install_apt(apt)
 
     for entry in packages:
         if executable := entry.get("apt_executable"):
@@ -149,3 +150,6 @@ def install_linux_packages(home: Path, role: str, packages: list[dict]) -> None:
         if (tool := entry.get("installer")) and not user_tool_exists(tool):
             print(f"Installing {tool} for the current user", flush=True)
             install_user_tool(tool, home)
+    if not apt_ready:
+        # Exit non-zero, or chezmoi never runs this run_onchange script again.
+        raise SystemExit("apt packages missing and no terminal for sudo: run the command above, then chezmoi apply")
