@@ -5,7 +5,7 @@ The app's "Update all hosts" owns upgrades after the fork is installed.
 Restarting for a migration, unit or plist change ends agents running in the daemon.
 """
 # unit-sha256: {{ include "dot_config/private_systemd/private_user/paseo.service" | sha256sum }}
-# agent-sha256: {{ include "private_Library/private_LaunchAgents/sh.paseo.daemon.plist.tmpl" | sha256sum }}
+# agent-sha256: {{ include "private_Library/private_LaunchAgents/sh.paseo.daemon.plist.tmpl" | sha256sum }}{{ if eq .chezmoi.os "linux" }}{{ "\n# systemd: " }}{{ if stat "/run/systemd/system" }}yes{{ else }}no{{ end }}{{ end }}
 
 import json
 import os

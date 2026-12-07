@@ -46,8 +46,8 @@ def find_mise(home: Path) -> Optional[str]:
 def install_mise_tools(home: Path, runner: Runner = subprocess.run) -> int:
     mise = find_mise(home)
     if mise is None:
-        print("mise: mise not found, skipped", file=sys.stderr)
-        return 0
+        print("mise: mise not found; the next apply retries", file=sys.stderr)
+        return 1
     result = runner([mise, "install", "--yes"], cwd=home, check=False)
     return result.returncode
 

@@ -126,9 +126,6 @@ def build(tool: Path, uv: str) -> None:
 
 def main() -> None:
     tools = sorted(p for p in TOOLS.glob("*") if (p / "pyproject.toml").is_file())
-    if not tools:
-        print(f"no tools under {TOOLS}; nothing to build")
-        return
     uv = None
     for tool in tools:
         if tool.name in SOURCES and (tool / ".git").exists():
@@ -139,6 +136,9 @@ def main() -> None:
         uv = uv or find_uv()
         build(tool, uv)
         print(f"{tool.name}: built")
+    missing = sorted(set(SOURCES) - {tool.name for tool in tools})
+    if missing:
+        raise SystemExit(f"not cloned under {TOOLS}, apply again to retry: {', '.join(missing)}")
 
 
 if __name__ == "__main__":

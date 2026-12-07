@@ -60,7 +60,8 @@ def _run_shell_installer(name: str, search_path: str, runner: Runner) -> int:
         return runner([shell, "-NoProfile", "-Command", f"irm {url} | iex"], check=False).returncode
 
     shell_bin, url = UNIX_INSTALLERS[name]
-    return runner([shell_bin, "-c", f"curl -fsSL {url} | {shell_bin}"], check=False).returncode
+    # Without pipefail a failed download feeds the shell nothing, which exits 0.
+    return runner(["bash", "-o", "pipefail", "-c", f"curl -fsSL {url} | {shell_bin}"], check=False).returncode
 
 
 def install_agent_clis(home: Path, role: str, runner: Optional[Runner] = None) -> int:

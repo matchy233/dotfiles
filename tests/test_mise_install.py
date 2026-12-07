@@ -54,7 +54,7 @@ class MiseConfigTest(unittest.TestCase):
 
 
 class MiseInstallTest(unittest.TestCase):
-    def test_skips_cleanly_when_mise_is_missing(self) -> None:
+    def test_a_missing_mise_is_retried_on_the_next_apply(self) -> None:
         script = load_script(SCRIPT)
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -64,7 +64,7 @@ class MiseInstallTest(unittest.TestCase):
                  contextlib.redirect_stderr(stderr):
                 code = script.install_mise_tools(home)
 
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
         self.assertIn("mise not found", stderr.getvalue())
 
     def test_finds_mise_in_local_bin_or_darwin_package_bins_and_installs(self) -> None:

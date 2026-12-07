@@ -1,6 +1,10 @@
 """A step must not assume something that only a later step, or a person, provides."""
 
+import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -9,9 +13,66 @@ from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
+SCRIPTS = ROOT / "home/.chezmoiscripts"
+
+# chezmoi records a run_onchange script as done when it exits 0 and never runs it again.
+# Add a script here only once every path that did not do the work exits non-zero,
+# or the script's content changes when it can do it.
+CHECKED = {
+    "20-install-packages",
+    "22-mise-install",
+    "24-install-agent-clis",
+    "25-paseo-daemon",
+    "30-install-fonts",
+    "32-agy-auto-compact",
+    "90-install-agent-skills",
+    "91-bootstrap-ub-tools",
+    "96-install-default-python",
+}
+
+
+def render(name: str, **chezmoi_data: str) -> str:
+    return subprocess.run(
+        ["chezmoi", "--source", str(ROOT), "execute-template",
+         "--override-data", json.dumps({"chezmoi": chezmoi_data}), "--file", str(SCRIPTS / name)],
+        capture_output=True, encoding="utf-8", check=True,
+    ).stdout
 
 
 class ApplyOrderTest(unittest.TestCase):
+    def test_every_run_onchange_script_was_checked_for_silent_success(self) -> None:
+        found = {path.name.split("_after_")[1].split(".")[0] for path in SCRIPTS.glob("run_onchange_*")}
+        self.assertEqual(found, CHECKED)
+
+    @unittest.skipIf(sys.platform == "win32", "irm | iex already fails when the download does")
+    def test_an_agent_cli_that_could_not_be_downloaded_is_retried(self) -> None:
+        script = load_script(ROOT / "home/.chezmoitemplates/install-agent-clis.py")
+        unreachable = {name: ("sh", "file:///nonexistent/install.sh") for name in script.UNIX_INSTALLERS}
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.dict(script.UNIX_INSTALLERS, unreachable),
+            mock.patch.object(script.shutil, "which", return_value=None),
+            mock.patch("builtins.print"),
+        ):
+            quiet = lambda command, **kwargs: subprocess.run(command, capture_output=True, **kwargs)
+            self.assertEqual(script.install_agent_clis(Path(home), "dev", runner=quiet), 1)
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+    def test_ub_tools_that_were_not_cloned_are_built_on_a_later_apply(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            script = Path(home) / "bootstrap.py"
+            script.write_text(render("run_onchange_after_91-bootstrap-ub-tools.py.tmpl", homeDir=home), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("mutator", done.stderr)
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+    def test_the_paseo_daemon_script_runs_again_once_linux_has_systemd(self) -> None:
+        name = "run_onchange_after_25-paseo-daemon.py.tmpl"
+        state = "yes" if Path("/run/systemd/system").is_dir() else "no"
+        self.assertIn(f"\n# systemd: {state}\n", render(name, os="linux"))
+        self.assertNotIn("# systemd:", render(name, os="darwin"))
+
     def test_apt_packages_that_could_not_be_installed_are_retried_on_the_next_apply(self) -> None:
         script = load_script(ROOT / "home/.chezmoitemplates/install-linux-packages.py")
         packages = [{"name": "jq", "apt": "jq"}, {"name": "uv", "installer": "uv"}]
