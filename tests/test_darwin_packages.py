@@ -16,7 +16,6 @@ TEMPLATE = ROOT / "home/.chezmoitemplates/install-darwin-packages.py"
 
 
 ZB = "/opt/zerobrew/prefix/bin/zb"
-BREW = "/opt/homebrew/bin/brew"
 
 
 class DarwinPackagesTest(unittest.TestCase):
@@ -36,7 +35,7 @@ class DarwinPackagesTest(unittest.TestCase):
             lines = render(".chezmoiignore", os_name).splitlines()
             self.assertEqual(".gnupg" in lines, ignored, os_name)
 
-    def install(self, tools, packages, *, listed=None, failing=(), tty=False):
+    def install(self, tools, packages, *, listed="", failing=(), tty=False):
         """Run the installer with only `tools` found; return the module's effects."""
         module = load_script(TEMPLATE)
         commands = []
@@ -45,11 +44,10 @@ class DarwinPackagesTest(unittest.TestCase):
             command = list(command)
             commands.append(command)
             if "list" in command:
-                stdout = (listed or {}).get(tuple(command[:3])) or (listed or {}).get(tuple(command[:2]), "")
-                return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+                return subprocess.CompletedProcess(command, 0, stdout=listed, stderr="")
             if command[0] == ZB:
-                self.assertFalse(kwargs.get("check", False), "a zb failure must fall through to brew")
-            if command[:2] == [BREW, "install"] or command[0] in ("curl", "sh"):
+                self.assertFalse(kwargs.get("check", False), "one zb failure must not stop the rest")
+            if command[0] in ("curl", "sh"):
                 self.assertTrue(kwargs.get("check"), command)
             code = int(command[0] == ZB and command[-1] in failing)
             return subprocess.CompletedProcess(command, code, stdout="", stderr="unsupported" if code else "")
@@ -65,41 +63,24 @@ class DarwinPackagesTest(unittest.TestCase):
             path = module.os.environ["PATH"]
         return commands, stdout.getvalue(), stderr.getvalue(), path
 
-    def test_zerobrew_is_preferred_with_brew_as_fallback_and_installed_ones_skipped(self) -> None:
+    def test_zerobrew_installs_what_is_missing_even_when_homebrew_is_present(self) -> None:
         packages = [
             {"name": "starship", "brew": "starship"},
             {"name": "mise", "brew": "mise"},
-            {"name": "unusual", "brew": "unusual-formula"},
             {"name": "1password-cli", "cask": "1password-cli"},
-            {"name": "unusual-cask", "cask": "unusual-cask"},
-            {"name": "already-cask", "cask": "already-cask"},
             {"name": "rustup", "installer": "rustup"},
         ]
-        listed = {
-            (ZB, "list"): "starship 1.0.0\n",
-            (BREW, "list", "--formula"): "git\n",
-            (BREW, "list", "--cask"): "already-cask\n",
-        }
-        tools = {"zb": ZB, "brew": BREW, "rustup": "/Users/someone/.cargo/bin/rustup"}
+        tools = {"zb": ZB, "brew": "/opt/homebrew/bin/brew", "rustup": "/Users/someone/.cargo/bin/rustup"}
 
-        commands, _, _, path = self.install(tools, packages, listed=listed, failing={"unusual-formula", "unusual-cask"})
+        commands, _, _, path = self.install(tools, packages, listed="starship 1.0.0\n")
 
-        for directory in ("/opt/zerobrew/prefix/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin"):
+        for directory in ("/opt/zerobrew/prefix/bin", "/opt/zerobrew/bin"):
             self.assertIn(directory, path)
-        self.assertIn([ZB, "install", "mise"], commands)
-        self.assertIn([ZB, "install", "1password-cli"], commands)
-        self.assertIn([BREW, "install", "unusual-formula"], commands)
-        self.assertIn([BREW, "install", "--cask", "unusual-cask"], commands)
-        self.assertNotIn([ZB, "install", "starship"], commands)
-        self.assertNotIn([BREW, "install", "--cask", "already-cask"], commands)
-        self.assertEqual([command for command in commands if command[0] == "curl"], [])
-
-        brew_only = self.install({"brew": BREW}, packages[:2], listed={(BREW, "list", "--formula"): "starship\n"})[0]
-        self.assertIn([BREW, "install", "mise"], brew_only)
-        self.assertNotIn([BREW, "install", "starship"], brew_only)
-
-        rerun = self.install({"brew": BREW}, packages[:2], listed={(BREW, "list", "--formula"): "starship\nmise\n"})[0]
-        self.assertEqual([command for command in rerun if "install" in command], [])
+        self.assertEqual(
+            [command for command in commands if "install" in command],
+            [[ZB, "install", "mise"], [ZB, "install", "1password-cli"]],
+        )
+        self.assertEqual({command[0] for command in commands}, {ZB})
 
     def test_what_cannot_be_installed_is_explained(self) -> None:
         packages = [{"name": "mise", "brew": "mise"}, {"name": "rustup", "installer": "rustup"}]

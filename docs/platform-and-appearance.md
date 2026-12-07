@@ -18,7 +18,7 @@ Reference for multi-platform package installation, runtimes, unified color theme
     python ~/.local/bin/install-packages.py --desktop          # add --dry-run to preview
     ```
 - **Linux (Ubuntu)**: installs missing `apt` packages (prompts for `sudo` in a TTY, or prints the exact `sudo apt-get install -y ...` command when non-interactive), checks `build-essential` on `dev`/`desktop`, links `fd` -> `fdfind` and `bat` -> `batcat` in `~/.local/bin`, and runs official user-level installers for tools outside apt. Update apt packages with `sudo apt update && sudo apt upgrade`.
-- **macOS**: prefers `zerobrew` (`zb`) for formulas and casks (bootstrapping `zb` in an interactive shell if neither `zb` nor `brew` exists), falling back to `brew` for anything `zb` cannot install, then runs standalone Unix installers (such as `rustup`).
+- **macOS**: installs formulas and casks with `zerobrew` (`zb`), bootstrapping it in an interactive shell if it is missing and listing anything `zb` cannot install, then runs standalone Unix installers (such as `rustup`).
 
 ## Runtimes & Coding Agent CLIs
 
@@ -93,7 +93,7 @@ Reference for multi-platform package installation, runtimes, unified color theme
 
 ## Shell, tmux & Userscripts
 
-- **zsh (Linux / macOS / WSL)**: manages `~/.zshrc`, `~/.zshenv`, `~/.dircolors`, `~/.config/starship.toml`, `~/.zshrc.wsl` (WSL `op.exe` and Windows scoop shims), and `~/.zprofile` (macOS PATH ordering so `~/.local/bin` stays ahead of system paths). `~/.zshenv` exports `PNPM_HOME` (`~/Library/pnpm` on macOS, `${XDG_DATA_HOME:-~/.local/share}/pnpm` on Linux) and adds `$PNPM_HOME/bin` to `PATH` after `mise` shims and zerobrew/Homebrew. Uses `zinit`, `starship`, and `zoxide`.
+- **zsh (Linux / macOS / WSL)**: manages `~/.zshrc`, `~/.zshenv`, `~/.dircolors`, `~/.config/starship.toml`, `~/.zshrc.wsl` (WSL `op.exe` and Windows scoop shims), and `~/.zprofile` (macOS PATH ordering so `~/.local/bin` stays ahead of system paths). `~/.zshenv` exports `PNPM_HOME` (`~/Library/pnpm` on macOS, `${XDG_DATA_HOME:-~/.local/share}/pnpm` on Linux) and adds `$PNPM_HOME/bin` to `PATH` after `mise` shims and zerobrew. Uses `zinit`, `starship`, and `zoxide`.
 - **Non-interactive PATH on native Linux**: `modify_dot_profile` and `modify_dot_bashrc` prepend a managed `mise` and `pnpm` block before Ubuntu Bash's non-interactive return so SSH commands find Node, npm, and pnpm global CLIs; `~/.config/environment.d/zz-mise.conf` exposes `PNPM_HOME` and both `bin` directories to systemd user services (`systemctl --user daemon-reload` to refresh).
 - **PowerShell & Windows pnpm**: both PowerShell 5.1 (`Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1`) and PowerShell 7 (`Documents/PowerShell/Microsoft.PowerShell_profile.ps1`) load `~/.config/powershell/shared-profile.ps1` and then `~/.config/powershell/local-profile.ps1`. Shared profile provides cached `starship`/`zoxide` init, `eza`-backed `ls`, `Save-TerminalScheme`, `Restart-Paseo`, `codex` wrapper, and `PNPM_HOME` (`%LOCALAPPDATA%\pnpm`) + `%LOCALAPPDATA%\pnpm\bin` on `Path`. `home/.chezmoiscripts/run_after_windows-pnpm-env.py` persists the same user `PNPM_HOME`/`Path` in `HKCU\Environment` and clears scoop junction overrides from `%LOCALAPPDATA%\pnpm\config\config.yaml`.
 - **SSH into Windows**: `home/.chezmoiscripts/run_after_windows-ssh-shell.py` sets the OpenSSH `DefaultShell` to PowerShell 7, so SSH sessions load `$PROFILE` (asks for admin once when the apply is not elevated). It does not install or configure `sshd`.

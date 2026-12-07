@@ -2,7 +2,7 @@
 # the package is not installed that way.
 #   scoop / winget: Windows
 #   apt: Ubuntu package; apt_executable: its executable if it needs a local alias
-#   brew / cask: macOS formula (zerobrew or Homebrew) / Homebrew cask
+#   brew / cask: macOS formula / cask, installed with zerobrew
 #   installer: official user-level Unix installer
 # Linux also takes delta, gitleaks, lazygit, pnpm, starship, pixi and typst from mise
 # (dot_config/mise/config.toml.tmpl), so their entries have no apt or installer field.

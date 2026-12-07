@@ -4,7 +4,7 @@
 {{- if eq .chezmoi.os "linux" }}
 # Linux: apt and official user-level installers.
 {{- else if eq .chezmoi.os "darwin" }}
-# macOS: zerobrew (preferred) / Homebrew formulas, casks, and user-level installers.
+# macOS: zerobrew formulas and casks, plus user-level installers.
 {{- end }}
 # Re-runs when the package list or the machine role changes.
 # packages-sha256: {{ .packages | toJson | sha256sum }}
