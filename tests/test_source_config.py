@@ -43,7 +43,7 @@ class SourceConfigTest(unittest.TestCase):
             capture_output=True,
         ).stdout.split(b"\0")
         for relative in tracked_files:
-            if not relative:
+            if not relative or relative.endswith(b".age"):
                 continue
             path = ROOT / relative.decode()
             content = path.read_text(encoding="utf-8")
