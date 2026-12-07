@@ -59,6 +59,7 @@ Keep interactive threads on the user's model. Before delegating, call `list_prof
 ## Tests & Deliverables
 
 - `tdd` / `ub-mode` scaffolding tests stay untracked or in `brain/`, never committed; before shipping a feature, rewrite shipped PR tests from scratch around real business scenarios and later corner-case regressions.
+- Fix the code, not the check: never skip a test, loosen a threshold, add a lint or type ignore, or edit an expected value just to make a failing check pass; if the check itself is wrong, say why and ask first.
 - Write final-state self-contained deliverables; fold feedback cleanly without mentioning drafts, versions, review rounds, or superseded decisions unless requested.
 
 ## Brain (Code Repos)
