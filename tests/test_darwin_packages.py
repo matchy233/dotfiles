@@ -47,7 +47,7 @@ class DarwinPackagesTest(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout=listed, stderr="")
             if command[0] == ZB:
                 self.assertFalse(kwargs.get("check", False), "one zb failure must not stop the rest")
-            if command[0] in ("curl", "sh"):
+            if command[0] in ("curl", "sh") or command[1:2] == ["global"]:
                 self.assertTrue(kwargs.get("check"), command)
             code = int(command[0] == ZB and command[-1] in failing)
             return subprocess.CompletedProcess(command, code, stdout="", stderr="unsupported" if code else "")
@@ -63,14 +63,13 @@ class DarwinPackagesTest(unittest.TestCase):
             path = module.os.environ["PATH"]
         return commands, stdout.getvalue(), stderr.getvalue(), path
 
-    def test_zerobrew_installs_what_is_missing_even_when_homebrew_is_present(self) -> None:
+    def test_zerobrew_installs_only_what_is_missing(self) -> None:
         packages = [
             {"name": "starship", "brew": "starship"},
             {"name": "mise", "brew": "mise"},
-            {"name": "1password-cli", "cask": "1password-cli"},
             {"name": "rustup", "installer": "rustup"},
         ]
-        tools = {"zb": ZB, "brew": "/opt/homebrew/bin/brew", "rustup": "/Users/someone/.cargo/bin/rustup"}
+        tools = {"zb": ZB, "rustup": "/Users/someone/.cargo/bin/rustup"}
 
         commands, _, _, path = self.install(tools, packages, listed="starship 1.0.0\n")
 
@@ -78,29 +77,46 @@ class DarwinPackagesTest(unittest.TestCase):
             self.assertIn(directory, path)
         self.assertEqual(
             [command for command in commands if "install" in command],
-            [[ZB, "install", "mise"], [ZB, "install", "1password-cli"]],
+            [[ZB, "install", "mise"]],
         )
-        self.assertEqual({command[0] for command in commands}, {ZB})
 
-    def test_what_cannot_be_installed_is_explained(self) -> None:
-        packages = [{"name": "mise", "brew": "mise"}, {"name": "rustup", "installer": "rustup"}]
+    def test_a_formula_that_fails_is_retried_on_the_next_apply(self) -> None:
+        packages = [
+            {"name": "x", "brew": "weird-pkg"},
+            {"name": "jq", "brew": "jq"},
+            {"name": "rustup", "installer": "rustup"},
+        ]
+        commands = []
 
-        commands, stdout, _, _ = self.install({}, packages)
+        # chezmoi records a run_onchange script as done only when it exits 0.
+        with self.assertRaisesRegex(SystemExit, "weird-pkg") as stopped:
+            self.install({"zb": ZB}, packages, failing={"weird-pkg"}, commands=commands)
 
-        self.assertIn("https://zerobrew.rs/install", stdout)
-        self.assertTrue(any(command[0] == "curl" and "sh.rustup.rs" in command[-1] for command in commands))
+        self.assertNotIn("jq", str(stopped.exception))
+        self.assertIn([ZB, "install", "jq"], commands)
         self.assertTrue(any(command[0] == "sh" and "--no-modify-path" in command for command in commands))
 
-        at_a_terminal = self.install({}, [], tty=True)[0]
+    def test_without_zerobrew_the_formulas_wait_for_the_next_apply(self) -> None:
+        packages = [{"name": "mise", "brew": "mise"}, {"name": "quarto", "installer": "quarto"}]
+        commands = []
+
+        with self.assertRaisesRegex(SystemExit, "mise"):
+            self.install({}, packages, commands=commands)
+
+        self.assertEqual(commands, [])
+        at_a_terminal = []
+        self.install({}, [], tty=True, commands=at_a_terminal)
         self.assertTrue(any("zerobrew.rs/install" in " ".join(command) for command in at_a_terminal))
 
-        stderr = self.install(
-            {"zb": ZB},
-            [{"name": "x", "brew": "weird-pkg"}, {"name": "y", "cask": "weird-cask"}],
-            failing={"weird-pkg", "weird-cask"},
-        )[2]
-        self.assertIn("formulas manually: weird-pkg", stderr)
-        self.assertIn("casks manually: weird-cask", stderr)
+    def test_quarto_comes_from_conda_forge_because_zerobrew_cannot_install_its_pkg(self) -> None:
+        packages = [{"name": "quarto", "installer": "quarto"}]
+        pixi = "/opt/zerobrew/bin/pixi"
+
+        commands = self.install({"zb": ZB, "pixi": pixi}, packages)[0]
+
+        self.assertIn([pixi, "global", "install", "quarto"], commands)
+        installed = self.install({"zb": ZB, "pixi": pixi, "quarto": "/Users/someone/.pixi/bin/quarto"}, packages)[0]
+        self.assertNotIn([pixi, "global", "install", "quarto"], installed)
 
     def test_cross_platform_scripts_defer_annotations_for_macos_python39(self) -> None:
         for rel in (

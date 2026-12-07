@@ -52,15 +52,20 @@ def _bootstrap_zerobrew() -> str | None:
     return None
 
 
-def _install_packages(packages: list[str], zb: str, kind: str) -> None:
+def _install_formulas(formulas: list[str], zb: str) -> list[str]:
     installed = _installed_packages([zb, "list"])
-    failed = [
-        pkg
-        for pkg in packages
-        if pkg not in installed and subprocess.run([zb, "install", pkg], check=False).returncode != 0
+    return [
+        formula
+        for formula in formulas
+        if formula not in installed and subprocess.run([zb, "install", formula], check=False).returncode != 0
     ]
-    if failed:
-        print(f"Install remaining {kind} manually: {shlex.join(failed)}", file=sys.stderr)
+
+
+def _install_quarto() -> None:
+    # zerobrew cannot install the quarto cask, which is a .pkg.
+    pixi = shutil.which("pixi")
+    if pixi:
+        subprocess.run([pixi, "global", "install", "quarto"], check=True)
 
 
 def _run_unix_installer(tool: str, home: Path) -> None:
@@ -70,6 +75,8 @@ def _run_unix_installer(tool: str, home: Path) -> None:
         "pixi": ("https://pixi.sh/install.sh", [], {"PIXI_BIN_DIR": str(home / ".local/bin"), "PIXI_NO_PATH_UPDATE": "1"}),
         "mise": ("https://mise.run", [], {"MISE_INSTALL_PATH": str(home / ".local/bin/mise"), "MISE_QUIET": "1"}),
     }
+    if tool == "quarto":
+        _install_quarto()
     if tool not in installers:
         return
     url, args, extra_env = installers[tool]
@@ -82,7 +89,7 @@ def _run_unix_installer(tool: str, home: Path) -> None:
 def _install_standalone_tools(home: Path, packages: list[dict]) -> None:
     for entry in packages:
         tool = entry.get("installer")
-        if tool and not entry.get("brew") and not entry.get("cask") and not shutil.which(tool):
+        if tool and not entry.get("brew") and not shutil.which(tool):
             print(f"Installing {tool} for the current user", flush=True)
             _run_unix_installer(tool, home)
 
@@ -90,12 +97,9 @@ def _install_standalone_tools(home: Path, packages: list[dict]) -> None:
 def install_darwin_packages(home: Path, role: str, packages: list[dict]) -> None:
     use_darwin_path(home)
     (home / ".local/bin").mkdir(parents=True, exist_ok=True)
+    formulas = [e["brew"] for e in packages if e.get("brew")]
     zb = _bootstrap_zerobrew()
-    if zb:
-        formulas = [e["brew"] for e in packages if e.get("brew")]
-        casks = [e["cask"] for e in packages if e.get("cask")]
-        if formulas:
-            _install_packages(formulas, zb, "formulas")
-        if casks:
-            _install_packages(casks, zb, "casks")
+    missing = _install_formulas(formulas, zb) if zb else formulas
     _install_standalone_tools(home, packages)
+    if missing:
+        raise SystemExit(f"zb packages still missing, apply again to retry: {shlex.join(missing)}")

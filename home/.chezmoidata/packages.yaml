@@ -2,7 +2,7 @@
 # the package is not installed that way.
 #   scoop / winget: Windows
 #   apt: Ubuntu package; apt_executable: its executable if it needs a local alias
-#   brew / cask: macOS formula / cask, installed with zerobrew
+#   brew: macOS formula, installed with zerobrew
 #   installer: official user-level Unix installer
 # Linux also takes delta, gitleaks, lazygit, pnpm, starship, pixi and typst from mise
 # (dot_config/mise/config.toml.tmpl), so their entries have no apt or installer field.
@@ -70,9 +70,9 @@ packages:
       # The C++ workload rustup's msvc toolchain needs. Asks for admin (UAC) once.
       winget_override: "--wait --quiet --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
     - {name: typst, scoop: typst, brew: typst}
-    - {name: quarto, scoop: extras/quarto, cask: quarto, installer: quarto}
+    - {name: quarto, scoop: extras/quarto, installer: quarto}
     - {name: ffmpeg, scoop: ffmpeg, apt: ffmpeg, brew: ffmpeg}
-    - {name: 7zip, scoop: 7zip, apt: 7zip-standalone, brew: 7zip}
+    - {name: 7zip, scoop: 7zip, apt: 7zip-standalone, brew: sevenzip}
   desktop:
     - {name: VS Code, winget: Microsoft.VisualStudioCode}
     - {name: Winc, winget: DEEIX-AI.Winc, login: true}

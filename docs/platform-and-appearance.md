@@ -18,7 +18,7 @@ Reference for multi-platform package installation, runtimes, unified color theme
     python ~/.local/bin/install-packages.py --desktop          # add --dry-run to preview
     ```
 - **Linux (Ubuntu)**: installs missing `apt` packages (prompts for `sudo` in a TTY, or prints the exact `sudo apt-get install -y ...` command when non-interactive), checks `build-essential` on `dev`/`desktop`, links `fd` -> `fdfind` and `bat` -> `batcat` in `~/.local/bin`, and runs official user-level installers for tools outside apt. Update apt packages with `sudo apt update && sudo apt upgrade`.
-- **macOS**: installs formulas and casks with `zerobrew` (`zb`), bootstrapping it in an interactive shell if it is missing and listing anything `zb` cannot install, then runs standalone Unix installers (such as `rustup`).
+- **macOS**: installs formulas with `zerobrew` (`zb`), bootstrapping it in an interactive shell if it is missing, then runs standalone installers (such as `rustup`, and `quarto` through `pixi global`). If any formula is still missing the script exits non-zero, so the next apply retries it.
 
 ## Runtimes & Coding Agent CLIs
 

@@ -55,7 +55,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
    python3 "$(chezmoi source-path)/.chezmoiscripts/run_before_00-install-age.py"
    chezmoi diff
    chezmoi apply --dry-run --verbose
-   chezmoi apply
+   chezmoi apply --keep-going
    ```
 
    On **Windows** (from PowerShell; checks Developer Mode symlinks and safely backs up any legacy `~/.agents` Git checkout):
@@ -64,6 +64,8 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
    $sourceDir = chezmoi source-path
    & (Join-Path (Split-Path -Parent $sourceDir) "setup.ps1")
    ```
+
+   `--keep-going` lets the later steps run when one fails (a package that did not install, say); run the apply again to retry it.
 
    To apply files without running scripts: `chezmoi apply --exclude=scripts`.
 

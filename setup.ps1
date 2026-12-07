@@ -164,7 +164,7 @@ function Invoke-DotfilesSetup {
     }
 
     $null = Backup-LegacyAgentsRepository
-    Invoke-CheckedCommand -Name "chezmoi" -Arguments @("apply")
+    Invoke-CheckedCommand -Name "chezmoi" -Arguments @("apply", "--keep-going")
 
     Write-Host "Chezmoi setup finished. Run 'chezmoi status' to verify it."
 }
