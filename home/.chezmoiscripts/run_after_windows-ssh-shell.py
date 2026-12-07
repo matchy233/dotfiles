@@ -41,7 +41,7 @@ def main():
         return 0
     pwsh = Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe"
     if not pwsh.is_file():
-        print("ssh: PowerShell 7 is missing; run install-packages.py --desktop, then chezmoi apply")
+        print("ssh: PowerShell 7 is missing; run install-packages.py, then chezmoi apply")
         return 0
     if current_shell() == str(pwsh):
         return 0

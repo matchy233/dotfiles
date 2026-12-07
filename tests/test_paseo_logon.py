@@ -58,14 +58,19 @@ class KeepPaseoDaemonTest(unittest.TestCase):
             if installed:
                 self.app.parent.mkdir(parents=True)
                 self.app.write_bytes(b"")
+            pwsh = Path(directory, "Program Files/PowerShell/7/pwsh.exe")
+            pwsh.parent.mkdir(parents=True)
+            pwsh.write_bytes(b"")
             if settings:
                 settings_file.parent.mkdir(parents=True)
                 settings_file.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-            env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming), "USERPROFILE": directory}
+            env = {"LOCALAPPDATA": str(local), "APPDATA": str(roaming), "USERPROFILE": directory,
+                   "ProgramFiles": str(Path(directory, "Program Files"))}
             with contextlib.redirect_stdout(io.StringIO()) as out, \
                  mock.patch.dict(self.script.os.environ, env, clear=True), \
                  mock.patch.object(self.script.sys, "platform", platform), \
-                 mock.patch.object(self.script, "winreg", self.registry),                  mock.patch.object(self.script.shutil, "which", lambda name: f"C:/pwsh/{name}.exe"),                  mock.patch.object(self.script.subprocess, "run", self.record):
+                 mock.patch.object(self.script, "winreg", self.registry), \
+                 mock.patch.object(self.script.subprocess, "run", self.record):
                 code = self.script.main()
             saved = json.loads(settings_file.read_text(encoding="utf-8")) if settings else None
         self.home = Path(directory)

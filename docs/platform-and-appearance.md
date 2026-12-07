@@ -12,7 +12,7 @@ Reference for multi-platform package installation, runtimes, unified color theme
 
 `home/.chezmoiscripts/run_onchange_after_20-install-packages.py.tmpl` installs missing packages whenever `packages.yaml` or `role` changes:
 
-- **Windows**: runs `~/.local/bin/install-packages.py` using `scoop` (CLI tools) and `winget` (`Git.Git`, `Microsoft.VisualStudio.2022.BuildTools`).
+- **Windows**: runs `~/.local/bin/install-packages.py` using `scoop` (CLI tools) and `winget` (`Git.Git`, `Microsoft.PowerShell`, `Microsoft.VisualStudio.2022.BuildTools`).
   - GUI apps in the `desktop` tier are never installed during `chezmoi apply` because many open and prompt for login. Install them manually when ready:
     ```powershell
     python ~/.local/bin/install-packages.py --desktop          # add --dry-run to preview

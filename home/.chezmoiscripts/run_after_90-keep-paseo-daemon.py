@@ -11,7 +11,6 @@ session: one started from an SSH key logon cannot read Credential Manager.
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -30,7 +29,11 @@ def start_at_logon(app):
 
 
 def register_restart_task(script):
-    pwsh = shutil.which("pwsh")
+    # Not PATH: in the apply that installs PowerShell 7, PATH does not have it yet.
+    pwsh = Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe"
+    if not pwsh.is_file():
+        print("paseo: PowerShell 7 is missing, so Restart-Paseo is not set up")
+        return
     register = (
         f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "
         f"-Argument '-NoProfile -WindowStyle Hidden -File \"{script}\"'; "

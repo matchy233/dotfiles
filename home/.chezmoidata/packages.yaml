@@ -55,6 +55,10 @@ packages:
     - {name: eza, scoop: eza, brew: eza}
     # The chezmoi repo's pre-push hook refuses to push without it.
     - {name: gitleaks, scoop: gitleaks, brew: gitleaks}
+    # sshd's DefaultShell, Restart-Paseo and sync-hosts.py need it, so apply installs it.
+    # winget's default installer for this id is MSIX, which lives under WindowsApps with a
+    # versioned path that sshd (DefaultShell) cannot start. wix is the MSI: C:\Program Files\PowerShell\7\pwsh.exe.
+    - {name: PowerShell 7, winget: Microsoft.PowerShell, winget_installer_type: wix}
   dev:
     - {name: rustup, scoop: rustup, installer: rustup}
     # Per-project conda-forge/bioconda environments; conda and mamba are not used.
@@ -73,9 +77,6 @@ packages:
     - {name: VS Code, winget: Microsoft.VisualStudioCode}
     - {name: Winc, winget: DEEIX-AI.Winc, login: true}
     - {name: Windows Terminal, winget: Microsoft.WindowsTerminal}
-    # winget's default installer for this id is MSIX, which lives under WindowsApps with a
-    # versioned path that sshd (DefaultShell) cannot start. wix is the MSI: C:\Program Files\PowerShell\7\pwsh.exe.
-    - {name: PowerShell 7, winget: Microsoft.PowerShell, winget_installer_type: wix}
     - {name: 1Password, winget: AgileBits.1Password, login: true}
     - {name: Obsidian, winget: Obsidian.Obsidian, login: true}
     - {name: Telegram, winget: Telegram.TelegramDesktop, login: true}

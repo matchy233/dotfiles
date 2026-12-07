@@ -92,7 +92,7 @@ class WindowsSshShellTest(unittest.TestCase):
         registry = FakeWinreg(shell=None, elevated=True)
         _calls, output = self.apply(registry, installed=False)
         self.assertIsNone(registry.shell)
-        self.assertIn("install-packages.py --desktop", output)
+        self.assertIn("install-packages.py", output)
 
 
 if __name__ == "__main__":
