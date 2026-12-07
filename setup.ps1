@@ -126,7 +126,7 @@ function Backup-LegacyAgentsRepository {
 function Invoke-DotfilesSetup {
     $ErrorActionPreference = "Stop"
 
-    foreach ($command in @("git", "chezmoi", "npx", "python")) {
+    foreach ($command in @("git", "chezmoi", "python")) {
         if (-not (Test-CommandAvailable -Name $command)) {
             throw "Required command is unavailable: $command"
         }
