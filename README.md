@@ -102,7 +102,7 @@ To pull and inspect on a single device instead:
 ```sh
 chezmoi update --apply=false
 chezmoi diff
-chezmoi apply
+chezmoi apply --keep-going
 ```
 
 To capture a live change made outside chezmoi back into source:
