@@ -191,7 +191,6 @@ def _preferred_npx_dirs(root: Path) -> List[str]:
         dirs.extend([
             "/opt/zerobrew/prefix/bin",
             "/opt/zerobrew/bin",
-            "/opt/homebrew/bin",
             "/usr/local/bin",
         ])
     return dirs

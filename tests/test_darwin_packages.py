@@ -29,16 +29,16 @@ class DarwinPackagesTest(unittest.TestCase):
                 capture_output=True, encoding="utf-8", check=True,
             ).stdout
 
-        conf = render("private_dot_gnupg/private_gpg-agent.conf.tmpl", "darwin")
-        self.assertRegex(conf, r"\Apinentry-program /opt/[a-z]+/bin/pinentry-mac\s*\Z")
+        conf = (ROOT / "home/private_dot_gnupg/private_gpg-agent.conf").read_text(encoding="utf-8")
+        self.assertEqual(conf, "pinentry-program /opt/zerobrew/bin/pinentry-mac\n")
         for os_name, ignored in (("darwin", False), ("linux", True), ("windows", True)):
             lines = render(".chezmoiignore", os_name).splitlines()
             self.assertEqual(".gnupg" in lines, ignored, os_name)
 
-    def install(self, tools, packages, *, listed="", failing=(), tty=False):
+    def install(self, tools, packages, *, listed="", failing=(), tty=False, commands=None):
         """Run the installer with only `tools` found; return the module's effects."""
         module = load_script(TEMPLATE)
-        commands = []
+        commands = [] if commands is None else commands
 
         def fake_run(command, **kwargs):
             command = list(command)

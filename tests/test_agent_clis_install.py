@@ -77,14 +77,13 @@ class AgentClisInstallTest(unittest.TestCase):
                 code = script.install_agent_clis(home, "desktop", runner=fail_run)
         self.assertEqual(code, 1)
 
-    def test_darwin_search_path_includes_zerobrew_and_homebrew(self) -> None:
+    def test_darwin_search_path_includes_zerobrew(self) -> None:
         script = load_script(SCRIPT)
         with tempfile.TemporaryDirectory() as directory:
             with mock.patch.object(script.sys, "platform", "darwin"), \
                  mock.patch.dict(script.os.environ, {"PATH": "/usr/bin"}, clear=True):
                 entries = script._agent_search_path(Path(directory)).split(":")
         self.assertIn("/opt/zerobrew/prefix/bin", entries)
-        self.assertIn("/opt/homebrew/bin", entries)
 
 
 if __name__ == "__main__":

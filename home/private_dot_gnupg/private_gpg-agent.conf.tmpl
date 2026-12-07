@@ -1,2 +1,0 @@
-pinentry-program {{ if and (not (stat "/opt/zerobrew/bin/pinentry-mac")) (stat "/opt/homebrew/bin/pinentry-mac") -}}
-/opt/homebrew{{ else }}/opt/zerobrew{{ end }}/bin/pinentry-mac

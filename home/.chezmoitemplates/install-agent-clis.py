@@ -41,7 +41,6 @@ def _agent_search_path(home: Path) -> str:
             entries.extend([
                 "/opt/zerobrew/prefix/bin",
                 "/opt/zerobrew/bin",
-                "/opt/homebrew/bin",
                 "/usr/local/bin",
             ])
 

@@ -71,7 +71,6 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertEqual(linux, wsl)
         self.assertIn("/opt/zerobrew/prefix/bin", darwin)
         self.assertIn("/opt/zerobrew/bin", darwin)
-        self.assertIn("/opt/homebrew/bin", darwin)
         self.assertIn("ZEROBREW_ROOT", darwin)
         self.assertIn("ZEROBREW_PREFIX", darwin)
         self.assertIn('export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"', darwin)
