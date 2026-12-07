@@ -53,7 +53,7 @@ Keep interactive threads on the user's model. Before delegating, call `list_prof
 - Design to KISS and SOLID: when they conflict, take the simplest design that meets the requirement.
 - Back every performance claim with a before/after measurement on the same input, never by reading the code; vet the number with `~/.agents/skills/benchmark-checklist/SKILL.md` (manual-only, read it directly).
 - Cover everything a requested reference implementation supports, or list omissions explicitly.
-- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`.
+- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`; for a function over CRAP 10, add tests first and split only when the extracted piece has a clear name and purpose of its own (a one-caller helper split off just to lower the score is not an improvement).
 - **Code comments** (docstrings count): default none; add only for non-inferable verified facts — (1) invariant, ordering, or trap a refactor must preserve, (2) sync tag or link to issue/spec/ADR, or (3) one-line durable why / rejected alternative. Never restate code, describe plans, or invent rationales; enforce conventions via types/tests/lint/AGENTS.md, and update or delete comments with the code.
 
 ## Tests & Deliverables
