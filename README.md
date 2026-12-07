@@ -36,7 +36,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
 ## New Machine
 
 1. Install `git`, `chezmoi`, and `python3` (plus `scoop` on Windows for CLI packages).
-2. Install `age` 1.3 or newer (`scoop install age` on Windows), then place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1…`), which chezmoi's built-in age cannot read, so `age` must be on `PATH`. Without it, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, bell sound, Windows cursors) are skipped or unavailable.
+2. Place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1…`), which chezmoi's built-in age cannot read; `age` 1.3 or newer is installed for you (`home/.chezmoiscripts/run_before_00-install-age.py`: scoop on Windows, zerobrew or Homebrew on macOS, the official release into `~/.local/bin` on Linux, which must be on `PATH`). Without the key, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, bell sound, Windows cursors) are skipped or unavailable.
 3. Initialize without applying:
 
    ```sh
@@ -49,9 +49,10 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
 
 4. Preview, then apply:
 
-   On **Linux / macOS**:
+   On **Linux / macOS** (the first line installs `age`, which `diff` needs to decrypt):
 
    ```sh
+   python3 "$(chezmoi source-path)/.chezmoiscripts/run_before_00-install-age.py"
    chezmoi diff
    chezmoi apply --dry-run --verbose
    chezmoi apply

@@ -126,7 +126,7 @@ function Backup-LegacyAgentsRepository {
 function Invoke-DotfilesSetup {
     $ErrorActionPreference = "Stop"
 
-    foreach ($command in @("git", "chezmoi", "npx")) {
+    foreach ($command in @("git", "chezmoi", "npx", "python")) {
         if (-not (Test-CommandAvailable -Name $command)) {
             throw "Required command is unavailable: $command"
         }
@@ -139,6 +139,11 @@ function Invoke-DotfilesSetup {
             "rerun setup.ps1."
         )
     }
+
+    # Before the review: diff has to decrypt, and a dry run does not run scripts.
+    Invoke-CheckedCommand -Name "python" -Arguments @(
+        (Join-Path $PSScriptRoot "home/.chezmoiscripts/run_before_00-install-age.py")
+    )
 
     Write-Host "Reviewing the current chezmoi changes."
     Invoke-CheckedCommand -Name "chezmoi" -Arguments @("diff")
