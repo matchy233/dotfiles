@@ -30,7 +30,7 @@
       "commit": "cf909094580c88d2cfb25a565e44a464f25e63ac",
       "sourceType": "github",
       "skillPath": "skills/axiomatic-design/SKILL.md",
-      "computedHash": "5eb7bdf0a2d00fc8ffa0f7f4a3aae2a184a67bfc2caa5b28643386b824d42dd9",
+      "computedHash": "30095a414e02eb1ca54a253f94d765c67fb7af341675afa1bb4c4400cfee0df0",
       "installMode": "copy"
     },
     "benchmark-checklist": {
@@ -66,10 +66,10 @@
     },
     "chezmoi": {
       "source": "matchy233/skills",
-      "commit": "5b55fbd63903b140cbf0a895fe44870aeade5014",
+      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
       "sourceType": "github",
       "skillPath": "skills/chezmoi/SKILL.md",
-      "computedHash": "5594003e9afed27f59ddd060e3b8072436190f7070952a0af28525c101852f74"
+      "computedHash": "7f18f57c9e09728189013c4697a29c57ae9e3155e517571c97e56613ccad2f1f"
     },
     "correct": {
       "source": "matchy233/skills",
@@ -120,10 +120,10 @@
     },
     "grilling": {
       "source": "mattpocock/skills",
-      "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
+      "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
       "sourceType": "github",
       "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": "485451958784497cd4c4dbea13cb5bbb579da58fac0d0e45f3bcb310fab68ac7",
+      "computedHash": "2ec305e94fd9cc7fb73af2d068c70ab9afe7f9a90d5a0dfb982b00a8f8f350a3",
       "installMode": "copy"
     },
     "how": {
@@ -176,10 +176,10 @@
     },
     "macos": {
       "source": "matchy233/skills",
-      "commit": "f2c1d267344523db66e3e46e554cf6fa878d4199",
+      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
       "sourceType": "github",
       "skillPath": "skills/macos/SKILL.md",
-      "computedHash": "460b3250f92b24591e27e89792ec7653cddc6a72e4d14cdb0e6d53c64969e18d",
+      "computedHash": "630a19f7d57f2a53c00490136fdb6784fa8661781824584093173a7d89bc840c",
       "installMode": "copy"
     },
     "maintain-formal-verification-skill": {
@@ -200,10 +200,10 @@
     },
     "modern-web-guidance": {
       "source": "GoogleChrome/modern-web-guidance",
-      "commit": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
+      "commit": "583b65a74d801452949eee62242c1e432b804b1e",
       "sourceType": "github",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "3bbe99737af239ef4acf33763f7cdf2c9695a0f9a46d07597908a264708d7002",
+      "computedHash": "43dcfbde51ea1f9a77ba9bc5ff3ab80bd7326fcc3a2551e0a06b8e99643f0fbd",
       "installMode": "copy"
     },
     "no-comments": {
@@ -216,10 +216,10 @@
     },
     "poteto-mode": {
       "source": "cursor/plugins",
-      "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+      "commit": "bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a",
       "sourceType": "github",
       "skillPath": "harness/pstack/claude-code/skills/poteto-mode/SKILL.md",
-      "computedHash": "242e3e3fb18685b92be57cd105828c146006d1e56d4585b9d39c2eccfd7a3c84",
+      "computedHash": "67a77f5d3b134feb7e2b656f6aeaf9414aa924b013f2fb293f8c4aac83ec2385",
       "installMode": "copy"
     },
     "recall": {
@@ -333,10 +333,10 @@
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
-      "commit": "d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f",
+      "commit": "ad81b313fe9708039bde40a286605540bab736e9",
       "sourceType": "github",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "8d403d1d53310c6d3066e2395a1a2598c83855cafc6f3b61d56308bfb6d30e0e",
+      "computedHash": "608f852279c8d796c1e59ddb5a020c1d4f50918d4fea47fe0a8bc6571729cf59",
       "installMode": "copy"
     },
     "unslop": {
