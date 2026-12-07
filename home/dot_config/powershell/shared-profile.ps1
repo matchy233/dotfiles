@@ -19,7 +19,8 @@ if (($env:Path -split ';') -notcontains "$HOME\.local\bin") {
 # its own System.Runtime.InteropServices.RuntimeInformation without
 # OSArchitecture, which shadows the real type and breaks installer scripts.
 $commandLineArgs = [Environment]::GetCommandLineArgs()
-$isInteractiveShell = [Environment]::UserInteractive -and (
+# Not [Environment]::UserInteractive: it is False in every SSH session, because sshd is a service.
+$isInteractiveShell = -not [Console]::IsInputRedirected -and (
     ($commandLineArgs -match '^-noexit$') -or
     -not ($commandLineArgs -match '^-(c|com|command|f|file|e|ec|enc|encodedcommand)$')
 )
