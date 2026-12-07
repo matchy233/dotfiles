@@ -97,10 +97,10 @@
     },
     "crew": {
       "source": "matchy233/skills",
-      "commit": "66a6fcfcee5efc4f1a0d1006b8781b2b1ce3e91a",
+      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
       "sourceType": "github",
       "skillPath": "skills/crew/SKILL.md",
-      "computedHash": "b18b37d5dff9e9d0406404600b65e7d5a4122d8f3b414910ab79048dca96e73c",
+      "computedHash": "c215107fb38b78cd6ea7f39b0c7aeeb9465d934722f86d302d525dc9425e3ede",
       "installMode": "copy"
     },
     "figure-it-out": {
@@ -232,10 +232,10 @@
     },
     "reflect": {
       "source": "matchy233/skills",
-      "commit": "5b55fbd63903b140cbf0a895fe44870aeade5014",
+      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
       "sourceType": "github",
       "skillPath": "skills/reflect/SKILL.md",
-      "computedHash": "780bf7c0e625e4c3ea22b165b16b8bc33a440b8358fedbb3a288c5b7cd52904e",
+      "computedHash": "c77de3f0767bc07b3c14c59c0b6efd1540dd59a3ebac8a0a702067422c278654",
       "installMode": "copy"
     },
     "reframe": {
