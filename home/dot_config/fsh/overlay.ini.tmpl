@@ -1,6 +1,55 @@
 {{- $mode := dig "themeMode" "light" . -}}
 {{- $palette := (index .themes $mode).palette -}}
-; Shared path-color overrides for fast-syntax-highlighting ({{ $mode }}).
+; Shared fast-syntax-highlighting overlay ({{ $mode }}), keeping q-jmnemonic hues readable.
 [paths]
 path = {{ $palette.accent }}
 path-to-dir = {{ $palette.accent }},underline
+{{- if eq $mode "light" }}
+
+[base]
+recursive-base = 134
+
+[background]
+correct-subtle = bg:194
+incorrect-subtle = bg:224
+subtle-bg = bg:{{ $palette.selection }}
+global-alias = bg:189
+
+[pastel]
+here-string-tri = 168
+
+[magenta-3]
+dollar-quoted-argument = 167
+double-quoted-argument = 167
+history-expansion = 167
+globbing-ext = 167
+precommand = 167
+
+[dark-khaki]
+double-hyphen-option = 101
+
+[pale-green-3]
+assign-array-bracket = 65
+back-or-dollar-double-quoted-argument = 65
+globbing = 65
+here-string-text = 65
+
+[brackets]
+bracket-level-1 = 32
+bracket-level-2 = 168
+bracket-level-3 = 136
+
+[math]
+mathnum = 167
+
+[for-loop]
+fornum = 167
+
+[case]
+case-parentheses = 168
+case-condition = bg:223
+{{- else }}
+
+[math]
+matherr = {{ $palette.danger }}
+{{- end }}

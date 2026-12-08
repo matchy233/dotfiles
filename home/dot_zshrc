@@ -71,7 +71,13 @@ zinit light zsh-users/zsh-autosuggestions
 
 zinit ice lucid atinit"ZINIT[COMPINIT_OPTS]=-C; zicompinit; zicdreplay"
 zinit light zdharma-continuum/fast-syntax-highlighting
-fast-theme -q q-jmnemonic
+if [[ -r "$HOME/.config/fsh/overlay.ini" && "$HOME/.config/fsh/overlay.ini" -nt "${FAST_WORK_DIR}/theme_overlay.zsh" ]]; then
+    command rm -f "${FAST_WORK_DIR}/theme_overlay.zsh"
+    fast-theme -q q-jmnemonic
+    fast-theme -q XDG:overlay
+else
+    fast-theme -q q-jmnemonic
+fi
 
 ### custom commands
 
