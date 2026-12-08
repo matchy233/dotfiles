@@ -145,11 +145,13 @@ class InstallCompletionsTest(unittest.TestCase):
 
                 darwin_dirs = module._search_path(home, "darwin").split(":")
                 self.assertIn("/opt/zerobrew/bin", darwin_dirs)
+                self.assertIn("/Applications/Tailscale.app/Contents/MacOS", darwin_dirs)
 
-            with mock.patch.dict(module.os.environ, {"PATH": r"C:\Windows\System32", "LOCALAPPDATA": r"C:\Users\u\AppData\Local"}, clear=True):
+            with mock.patch.dict(module.os.environ, {"PATH": r"C:\Windows\System32", "LOCALAPPDATA": r"C:\Users\u\AppData\Local", "ProgramFiles": r"C:\Program Files"}, clear=True):
                 win_dirs = module._search_path(home, "win32").split(";")
                 self.assertIn(str(home / "scoop/shims"), win_dirs)
                 self.assertIn(str(Path(r"C:\Users\u\AppData\Local") / "mise/shims"), win_dirs)
+                self.assertIn(str(Path(r"C:\Program Files") / "Tailscale"), win_dirs)
 
     @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
     def test_chezmoi_wrapper_renders_cleanly_and_profiles_wire_completions(self) -> None:

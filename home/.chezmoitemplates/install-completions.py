@@ -28,6 +28,10 @@ COMPLETION_TOOLS: tuple[tuple[str, str, tuple[str, ...] | None, tuple[str, ...] 
     ("typst", "typst", ("completions", "zsh"), ("completions", "powershell")),
     ("docker", "docker", ("completion", "zsh"), ("completion", "powershell")),
     ("zb", "zb", ("completion", "zsh"), ("completion", "powershell")),
+    ("lazygit", "lazygit", ("completion", "zsh"), ("completion", "powershell")),
+    ("tailscale", "tailscale", ("completion", "zsh"), ("completion", "powershell")),
+    ("colima", "colima", ("completion", "zsh"), ("completion", "powershell")),
+    ("limactl", "limactl", ("completion", "zsh"), ("completion", "powershell")),
 )
 
 
@@ -41,13 +45,21 @@ def _search_path(home: Path, platform_name: str) -> str:
     ]
     if platform_name == "win32":
         local_appdata = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
+        program_files = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
         entries.extend([
             str(local_appdata / "mise/shims"),
             str(local_appdata / "Microsoft/WinGet/Links"),
             str(home / "scoop/shims"),
+            str(program_files / "Tailscale"),
         ])
     elif platform_name == "darwin":
-        entries.extend(["/opt/zerobrew/prefix/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+        entries.extend([
+            "/opt/zerobrew/prefix/bin",
+            "/opt/zerobrew/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/Applications/Tailscale.app/Contents/MacOS",
+        ])
 
     for part in os.environ.get("PATH", "").split(sep):
         if part and not (platform_name.startswith("linux") and part.startswith("/mnt/")):
