@@ -37,7 +37,8 @@ All platforms track the `matchy233/paseo` fork.
   - Per-machine `data.paseo.tailscaleIp` in `~/.config/chezmoi/chezmoi.toml` is preserved across `chezmoi init` and added to `daemon.listen`.
 - **Plugins** (`home/.chezmoiscripts/run_after_95-install-paseo-plugins.py.tmpl`): installs missing plugins from the Paseo registry and leaves installed ones to `paseo plugin update`:
   - **Every machine**: `zerosub` (`kapybara-org/zerosub`), `token-tally` (`matchy233/token-tally`).
-  - **`desktop` role**: `t3-themes` (`matchy233/t3-themes`), `paseo-better-alerts` (`matchy233/better-alerts`).
+  - **`desktop` role**: `paseo-better-alerts` (`matchy233/better-alerts`).
+  - **By hand on one always-on host**: `t3-themes` (`matchy233/t3-themes`). It has only a client part, and every connected window loads that part from each host that has it, so one host serves all windows and more hosts only add copies.
   - **When `keepAwakeLinger` is enabled (Windows/WSL)**: `keep-awake` (`hichamboushaba/keep-awake`).
   - Any enabled plugin not in this list is reported on every apply until added or disabled.
 - **Desktop plugin settings** (`desktop` role): plain files under `~/.paseo/plugin-settings/<plugin-id>/`. After changing settings in the app, capture them with `chezmoi re-add <file>`, commit, push, and sync. Run `paseo plugin reload <id>` if a running plugin should pick up updated files immediately. Always check new settings files for local paths or project names before committing.
