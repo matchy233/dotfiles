@@ -11,7 +11,7 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 TEMPLATE = ROOT / "home/.chezmoitemplates/install-completions.py"
-SCRIPT = ROOT / "home/.chezmoiscripts/run_after_23-install-completions.py.tmpl"
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_97-install-completions.py.tmpl"
 
 
 class InstallCompletionsTest(unittest.TestCase):
