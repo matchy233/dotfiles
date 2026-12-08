@@ -3,6 +3,11 @@
 # Generated from .chezmoidata/themes.yaml ({{ $mode }}).
 typeset -gA HSMW_HIGHLIGHT_STYLES
 HSMW_HIGHLIGHT_STYLES[path]="fg={{ $palette.accent }}"
+HSMW_HIGHLIGHT_STYLES[variable]="fg={{ $palette.accent2 }}"
+HSMW_HIGHLIGHT_STYLES[comment]="fg={{ $palette.muted }}"
+HSMW_HIGHLIGHT_STYLES[unknown-token]="fg={{ $palette.danger }},bold"
+HSMW_HIGHLIGHT_STYLES[globbing]="fg={{ $palette.accent }},bold"
+HSMW_HIGHLIGHT_STYLES[history-expansion]="fg={{ $palette.accent }},bold"
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg={{ $palette.muted }}"
 
 export FZF_DEFAULT_OPTS='--color={{ range $i, $role := keys .themeRoles.fzf | sortAlpha }}{{ if $i }},{{ end }}{{ $role }}:{{ template "theme-spec" (dict "palette" $palette "spec" (index $.themeRoles.fzf $role)) }}{{ end }} --layout=reverse --height=40% --border=rounded --info=inline-right'
