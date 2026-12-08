@@ -2,6 +2,12 @@
 {{- $port := ternary "6768" "6767" (contains "microsoft" (dig "kernel" "osrelease" "" .chezmoi | lower)) -}}
 {
   "version": 1,
+{{- /* Sync: V: is the Dev Drive .chezmoiscripts/run_after_windows-dev-drive.py creates; until it exists Paseo keeps its default root. */}}
+{{- if and (eq .chezmoi.os "windows") (stat "V:/") }}
+  "worktrees": {
+    "root": "V:\\paseo-worktrees"
+  },
+{{- end }}
   "daemon": {
     "listen": "127.0.0.1:{{ $port }}{{ with (get (get . "paseo" | default dict) "tailscaleIp") }},{{ . }}:{{ $port }}{{ end }}",
     "mcp": {

@@ -21,6 +21,7 @@ try:
 except ImportError:
     winreg = None
 
+# Sync: home/.chezmoitemplates/paseo-config.json points Paseo worktrees at V:.
 LETTER = "V"
 DRIVE = f"{LETTER}:\\"
 LABEL = "DevDrive"
