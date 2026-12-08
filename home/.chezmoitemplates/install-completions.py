@@ -27,7 +27,7 @@ COMPLETION_TOOLS: tuple[tuple[str, str, tuple[str, ...] | None, tuple[str, ...] 
     ("op", "op", ("completion", "zsh"), ("completion", "powershell")),
     ("typst", "typst", ("completions", "zsh"), ("completions", "powershell")),
     ("docker", "docker", ("completion", "zsh"), ("completion", "powershell")),
-    ("quarto", "quarto", ("--completions", "zsh"), ("--completions", "powershell")),
+    ("zb", "zb", ("completion", "zsh"), ("completion", "powershell")),
 )
 
 
