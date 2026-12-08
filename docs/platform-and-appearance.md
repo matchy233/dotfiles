@@ -51,9 +51,9 @@ Reference for multi-platform package installation, runtimes, unified color theme
 - **Bell / Alert sound**: `~/.local/share/sounds/Iota +4.5 dB.wav` is stored age-encrypted and deployed to Windows and macOS `desktop` machines (used by Windows Terminal, Ghostty, and Paseo alerts). Without `~/age-key.txt`, Windows Terminal and Ghostty keep their existing bell.
 - **Ghostty (macOS `desktop`)** (`home/dot_config/ghostty/config.tmpl`, `home/.chezmoitemplates/ghostty-theme`):
   - Renders `~/.config/ghostty/themes/chezmoi-light` and `chezmoi-dark` from `home/.chezmoidata/terminal.json` (`defaults.light` / `defaults.dark`) and tracks macOS appearance automatically (`theme = light:chezmoi-light,dark:chezmoi-dark`).
-  - Matches Windows Terminal's `Xiaolai Mono Nerd Font`, `0.70` opacity + blur, `copy-on-select = clipboard`, bell audio, `Shift+Enter` newline binding, and `Alt+Shift+Z` split zoom.
+  - Matches Windows Terminal's `Xiaolai Mono Nerd Font`, `0.70` opacity (`macos-glass-regular` blur on macOS 26+), `copy-on-select = clipboard`, bell audio, `Shift+Enter` newline binding, `Alt+Shift+Z` split zoom, and global `Ctrl+`` ` `` Quick Terminal toggle.
 - **Windows Terminal** (`home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl`):
-  - Enforces `"theme": "system"`, `{"light", "dark"}` scheme pairs from `home/.chezmoidata/terminal.json`, `Xiaolai Mono Nerd Font`, opacity/acrylic, bell sound, `copyOnSelect` (plain text), `Shift+Enter` newline binding for coding agents, and `Alt+Shift+Z` pane zoom; drops conflicting per-profile overrides.
+  - Enforces `"theme": "system"`, `{"light", "dark"}` scheme pairs from `home/.chezmoidata/terminal.json`, `Xiaolai Mono Nerd Font`, opacity/acrylic, bell sound, `copyOnSelect` (plain text), `Shift+Enter` newline binding for coding agents, `Alt+Shift+Z` pane zoom, and `Ctrl+`` ` `` global Quake summon; drops conflicting per-profile overrides.
   - Ubuntu WSL profiles default to the `Ubuntu` scheme unless overridden in `terminal.json`. Custom schemes (such as `Romania Day` and `Diwali`) carry their full color definitions in `terminal.json` so every machine gets them.
   - Preview changes:
     ```powershell
