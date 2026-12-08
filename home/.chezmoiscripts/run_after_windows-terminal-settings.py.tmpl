@@ -2,8 +2,9 @@
 """Apply the shared Windows Terminal settings.
 
 Covers the color scheme, font, opacity, bell sound, copy on select as plain text, a
-Shift+Enter binding that inserts a newline in the coding agents, and Alt+Shift+Z to
-zoom a pane. Everything else stays as this machine has it.
+Shift+Enter binding that inserts a newline in the coding agents, Alt+Shift+Z to
+zoom a pane, and Ctrl+` to toggle the Quake dropdown terminal. Everything else
+stays as this machine has it.
 
 Run this file with --diff to preview the settings changes without writing.
 """
@@ -19,9 +20,26 @@ import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-ACTION_ID = "User.claudeShiftEnterNewline"
+SHIFT_ENTER_ID = "User.claudeShiftEnterNewline"
+QUICK_TERMINAL_ID = "User.quickTerminal"
+CUSTOM_ACTIONS = {
+    # ConPTY turns a sent LF into Ctrl+Enter, which codex submits; ESC CR arrives
+    # as Alt+Enter, a newline in Claude Code, codex, pi and agy alike.
+    SHIFT_ENTER_ID: {"action": "sendInput", "input": "\x1b\r"},
+    QUICK_TERMINAL_ID: {
+        "action": "globalSummon",
+        "name": "_quake",
+        "toggleVisibility": True,
+        "monitor": "toMouse",
+        "desktop": "toCurrent",
+    },
+}
 # Panes already move with alt+arrows and resize with alt+shift+arrows by default.
-KEYBINDINGS = {"shift+enter": ACTION_ID, "alt+shift+z": "Terminal.TogglePaneZoom"}
+KEYBINDINGS = {
+    "shift+enter": SHIFT_ENTER_ID,
+    "alt+shift+z": "Terminal.TogglePaneZoom",
+    "ctrl+`": QUICK_TERMINAL_ID,
+}
 COPY = {"copyOnSelect": True, "copyFormatting": "none"}
 # Installed by .chezmoidata/fonts.yaml.
 FONT_FACE = "Xiaolai Mono Nerd Font"
@@ -59,15 +77,17 @@ def bind_keys(settings: dict) -> None:
     actions = [
         action
         for action in settings.get("actions", [])
-        if action.get("id") != ACTION_ID
+        if action.get("id") not in CUSTOM_ACTIONS
     ]
-    # ConPTY turns a sent LF into Ctrl+Enter, which codex submits; ESC CR arrives
-    # as Alt+Enter, a newline in Claude Code, codex, pi and agy alike.
-    actions.append({"id": ACTION_ID, "command": {"action": "sendInput", "input": "\x1b\r"}})
+    actions += [
+        {"id": action_id, "command": command}
+        for action_id, command in CUSTOM_ACTIONS.items()
+    ]
+    managed_ids = set(CUSTOM_ACTIONS)
     keybindings = [
         binding
         for binding in settings.get("keybindings", [])
-        if binding.get("id") != ACTION_ID and binding.get("keys") not in KEYBINDINGS
+        if binding.get("id") not in managed_ids and binding.get("keys") not in KEYBINDINGS
     ]
     keybindings += [{"id": action, "keys": keys} for keys, action in KEYBINDINGS.items()]
     settings.update(actions=actions, keybindings=keybindings)

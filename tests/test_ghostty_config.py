@@ -94,10 +94,14 @@ class GhosttyConfigTest(unittest.TestCase):
             self.assertIn("theme = light:chezmoi-light,dark:chezmoi-dark", config_text)
             self.assertIn("font-family = Xiaolai Mono Nerd Font", config_text)
             self.assertIn("background-opacity = 0.70", config_text)
-            self.assertIn("background-blur = true", config_text)
+            self.assertIn("background-blur = macos-glass-regular", config_text)
             self.assertIn("copy-on-select = clipboard", config_text)
             self.assertIn("keybind = shift+enter=text:\\x1b\\r", config_text)
             self.assertIn("keybind = alt+shift+z=toggle_split_zoom", config_text)
+            self.assertIn(
+                "keybind = global:ctrl+grave_accent=toggle_quick_terminal",
+                config_text,
+            )
 
             for mode in ("light", "dark"):
                 scheme = TERMINAL_DATA["terminalSchemes"]["defaults"][mode]

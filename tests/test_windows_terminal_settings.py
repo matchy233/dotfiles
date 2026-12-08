@@ -96,9 +96,21 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
                 {"id": "Terminal.CopyToClipboard", "keys": "ctrl+c"},
                 {"id": "User.claudeShiftEnterNewline", "keys": "shift+enter"},
                 {"id": "Terminal.TogglePaneZoom", "keys": "alt+shift+z"},
+                {"id": "User.quickTerminal", "keys": "ctrl+`"},
             ],
         )
-        self.assertEqual(result["actions"][-1]["command"]["input"], "\x1b\r")
+        actions = {action["id"]: action["command"] for action in result["actions"]}
+        self.assertEqual(actions["User.claudeShiftEnterNewline"]["input"], "\x1b\r")
+        self.assertEqual(
+            actions["User.quickTerminal"],
+            {
+                "action": "globalSummon",
+                "name": "_quake",
+                "toggleVisibility": True,
+                "monitor": "toMouse",
+                "desktop": "toCurrent",
+            },
+        )
 
     def test_without_the_sound_file_the_local_bell_is_kept(self) -> None:
         local = copy.deepcopy(LOCAL)
