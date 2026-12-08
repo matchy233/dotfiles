@@ -30,7 +30,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
     |-- private_dot_pi/       # pi settings, extensions, themes, links
     |-- private_dot_paseo/    # Paseo config, keep-awake, desktop plugin settings
     |-- private_dot_ssh/      # age-encrypted SSH config and fleet host keys
-    `-- dot_config/           # git, mise, starship, lazygit, tmux, zsh, powershell, fontconfig
+    `-- dot_config/           # git, ghostty, mise, starship, lazygit, tmux, zsh, powershell, fontconfig
 ```
 
 ## New Machine

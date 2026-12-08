@@ -42,13 +42,16 @@ Reference for multi-platform package installation, runtimes, unified color theme
 - `tmux` (`dot_config/tmux/tmux.conf.tmpl`)
 - Claude Code (`dot_agents/claude/themes/chezmoi.json.tmpl`), Codex (`dot_codex/themes/chezmoi.tmTheme.tmpl`), and pi (`private_dot_pi/private_agent/themes/chezmoi.json.tmpl`)
 
-## Fonts, Bell Sound & Windows Terminal
+## Fonts, Bell Sound & Terminals
 
 - **Fonts** (`home/.chezmoidata/fonts.yaml` + `run_onchange_after_30-install-fonts.py.tmpl` -> `~/.local/bin/install-fonts.py`):
   - Installs missing user fonts (pinned URL + SHA-256) on Windows and macOS `desktop` machines; never overwrites installed fonts.
   - Xiaolai Mono Nerd Font is hosted as an asset on this repository's `fonts-xiaolai-nerd-3.126` release.
   - On WSL, `home/dot_config/fontconfig/fonts.conf.tmpl` exposes Windows system/user font folders and `home/run_onchange_after_wsl-font-cache.sh.tmpl` refreshes `fc-cache -f`.
-- **Bell / Alert sound**: `~/.local/share/sounds/Iota +4.5 dB.wav` is stored age-encrypted and deployed to Windows and macOS `desktop` machines (used by Windows Terminal and Paseo alerts). Without `~/age-key.txt`, Windows Terminal keeps its existing bell.
+- **Bell / Alert sound**: `~/.local/share/sounds/Iota +4.5 dB.wav` is stored age-encrypted and deployed to Windows and macOS `desktop` machines (used by Windows Terminal, Ghostty, and Paseo alerts). Without `~/age-key.txt`, Windows Terminal and Ghostty keep their existing bell.
+- **Ghostty (macOS `desktop`)** (`home/dot_config/ghostty/config.tmpl`, `home/.chezmoitemplates/ghostty-theme`):
+  - Renders `~/.config/ghostty/themes/chezmoi-light` and `chezmoi-dark` from `home/.chezmoidata/terminal.json` (`defaults.light` / `defaults.dark`) and tracks macOS appearance automatically (`theme = light:chezmoi-light,dark:chezmoi-dark`).
+  - Matches Windows Terminal's `Xiaolai Mono Nerd Font`, `0.70` opacity + blur, `copy-on-select = clipboard`, bell audio, `Shift+Enter` newline binding, and `Alt+Shift+Z` split zoom.
 - **Windows Terminal** (`home/.chezmoiscripts/run_after_windows-terminal-settings.py.tmpl`):
   - Enforces `"theme": "system"`, `{"light", "dark"}` scheme pairs from `home/.chezmoidata/terminal.json`, `Xiaolai Mono Nerd Font`, opacity/acrylic, bell sound, `copyOnSelect` (plain text), `Shift+Enter` newline binding for coding agents, and `Alt+Shift+Z` pane zoom; drops conflicting per-profile overrides.
   - Ubuntu WSL profiles default to the `Ubuntu` scheme unless overridden in `terminal.json`. Custom schemes (such as `Romania Day` and `Diwali`) carry their full color definitions in `terminal.json` so every machine gets them.
