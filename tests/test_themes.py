@@ -56,6 +56,13 @@ class ThemeTest(unittest.TestCase):
                         check=True,
                     )
 
+    def test_zsh_autosuggest_uses_muted_theme_color(self) -> None:
+        expected = {"light": 'ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#8f8070"', "dark": 'ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#9f86bd"'}
+        for mode, line in expected.items():
+            data = json.dumps({"themeMode": mode, "chezmoi": {"os": "linux"}})
+            rendered = execute_template("--override-data", data, "--file", str(ROOT / "home/dot_config/zsh/theme.zsh.tmpl"))
+            self.assertIn(line, rendered)
+
     def test_choosing_the_pi_theme_keeps_local_settings(self) -> None:
         script = ROOT / "home/private_dot_pi/private_agent/modify_private_settings.json"
 

@@ -3,5 +3,6 @@
 # Generated from .chezmoidata/themes.yaml ({{ $mode }}).
 typeset -gA HSMW_HIGHLIGHT_STYLES
 HSMW_HIGHLIGHT_STYLES[path]="fg={{ $palette.accent }}"
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg={{ $palette.muted }}"
 
 export FZF_DEFAULT_OPTS='--color={{ range $i, $role := keys .themeRoles.fzf | sortAlpha }}{{ if $i }},{{ end }}{{ $role }}:{{ template "theme-spec" (dict "palette" $palette "spec" (index $.themeRoles.fzf $role)) }}{{ end }} --layout=reverse --height=40% --border=rounded --info=inline-right'
