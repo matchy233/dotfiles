@@ -63,10 +63,10 @@ class PluginTest(unittest.TestCase):
 
                 self.assertEqual(code, 0)
                 self.assertEqual(self.installs(), [source for group in groups for source in group.values()])
-                self.assertIn("installed t3-themes", output)
+                self.assertIn("installed zerosub", output)
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
-        self.installed = ["t3-themes", "zerosub", "token-tally"]
+        self.installed = ["zerosub", "token-tally"]
 
         code, output = self.run_main()
 
