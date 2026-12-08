@@ -206,6 +206,14 @@ if ($isInteractiveShell) {
     $themeProfile = Join-Path $HOME ".config\powershell\theme.ps1"
     if (Test-Path -LiteralPath $themeProfile) { . $themeProfile }
     Remove-Variable themeProfile
+    $completionsDir = Join-Path $HOME ".local\share\powershell\Completions"
+    if (Test-Path -LiteralPath $completionsDir) {
+        foreach ($completion in Get-ChildItem -LiteralPath $completionsDir -Filter '*.ps1' -File) {
+            . $completion.FullName
+        }
+        Remove-Variable completion -ErrorAction SilentlyContinue
+    }
+    Remove-Variable completionsDir
 }
 
 # Connectors (Finances, Gmail, Drive) are for Codex desktop, which shares config.toml; keep them out of CLI sessions.

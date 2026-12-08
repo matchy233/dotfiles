@@ -69,7 +69,21 @@ zinit light zdharma-continuum/history-search-multi-word
 zinit ice wait lucid atload"_zsh_autosuggest_start"
 zinit light zsh-users/zsh-autosuggestions
 
-zinit ice lucid atinit"ZINIT[COMPINIT_OPTS]=-C; zicompinit; zicdreplay"
+for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions" /opt/homebrew/share/zsh/site-functions; do
+    if [[ -d "$_zfunc_dir" ]]; then
+        (( ! $fpath[(Ie)$_zfunc_dir] )) && fpath=("$_zfunc_dir" $fpath)
+    fi
+done
+
+ZINIT[COMPINIT_OPTS]="-C"
+for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions" /opt/homebrew/share/zsh/site-functions "${ZDOTDIR:-$HOME}/.zshrc"; do
+    if [[ -e "$_zfunc_dir" ]] && [[ ! -f "${ZDOTDIR:-$HOME}/.zcompdump" || "$_zfunc_dir" -nt "${ZDOTDIR:-$HOME}/.zcompdump" ]]; then
+        ZINIT[COMPINIT_OPTS]=""
+    fi
+done
+unset _zfunc_dir
+
+zinit ice lucid atinit"zicompinit; zicdreplay"
 zinit light zdharma-continuum/fast-syntax-highlighting
 if [[ -r "$HOME/.config/fsh/overlay.ini" ]] && [[ ! -r "${FAST_WORK_DIR}/theme_overlay.zsh" || "$HOME/.config/fsh/overlay.ini" -nt "${FAST_WORK_DIR}/theme_overlay.zsh" ]]; then
     command rm -f "${FAST_WORK_DIR}/theme_overlay.zsh"
@@ -134,7 +148,10 @@ function cd {
 
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 
-command -v mise >/dev/null && eval "$(mise activate zsh)"
+if (( $+commands[mise] )); then
+    eval "$(mise activate zsh)"
+    (( ! $+functions[_mise] )) && eval "$(mise completion zsh)"
+fi
 
 # Shared WSL-specific settings are managed separately.
 if [[ -r "$HOME/.zshrc.wsl" ]]; then
