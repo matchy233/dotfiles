@@ -1,0 +1,19 @@
+# {{ .name }}
+{{- $keys := list "black" "red" "green" "yellow" "blue" "purple" "cyan" "white" "brightBlack" "brightRed" "brightGreen" "brightYellow" "brightBlue" "brightPurple" "brightCyan" "brightWhite" }}
+{{- range $index, $key := $keys }}
+{{- if hasKey $ $key }}
+palette = {{ $index }}={{ index $ $key }}
+{{- end }}
+{{- end }}
+{{- if hasKey . "background" }}
+background = {{ .background }}
+{{- end }}
+{{- if hasKey . "foreground" }}
+foreground = {{ .foreground }}
+{{- end }}
+{{- if hasKey . "cursorColor" }}
+cursor-color = {{ .cursorColor }}
+{{- end }}
+{{- if hasKey . "selectionBackground" }}
+selection-background = {{ .selectionBackground }}
+{{- end }}

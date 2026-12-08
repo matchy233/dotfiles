@@ -18,6 +18,10 @@ Documents
 !.config/tmux/**
 !.config/zsh
 !.config/zsh/**
+{{- if and (eq .chezmoi.os "darwin") (eq $role "desktop") }}
+!.config/ghostty
+!.config/ghostty/**
+{{- end }}
 {{- if includeTemplate "mise-native-linux" . }}
 !.config/environment.d
 !.config/environment.d/zz-mise.conf
