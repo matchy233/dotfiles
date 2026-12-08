@@ -157,6 +157,7 @@ class InstallCompletionsTest(unittest.TestCase):
             ["chezmoi", "--source", str(ROOT), "execute-template", "--file", str(SCRIPT)],
             capture_output=True, encoding="utf-8", check=True,
         ).stdout
+        compile(rendered, str(SCRIPT), "exec")
         self.assertIn("install_completions", rendered)
 
         zshrc = (ROOT / "home/dot_zshrc").read_text(encoding="utf-8")
