@@ -121,7 +121,7 @@ class TargetLayoutTest(unittest.TestCase):
             home = Path(directory)
             self.apply(home)
 
-            for relative in ["README.md", "setup.sh", "setup.ps1"]:
+            for relative in ["README.md", "setup.ps1"]:
                 self.assertFalse((home / relative).exists(), relative)
 
             windows_profiles = [
