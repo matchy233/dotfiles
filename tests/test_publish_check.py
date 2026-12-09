@@ -35,6 +35,9 @@ Host build-farm *.internal
     HostName build.example.net
     User deploy42
 
+Host github.com
+    User git
+
 Host *
     User sam
 """
@@ -138,6 +141,7 @@ class PublishCheckTest(unittest.TestCase):
             "*.internal and *",
             "Written by Sam <hi@sam.example>",
             "100.64.0.9 100.9.9.9 127.0.0.1",
+            "git@github.com:owner/repo.git home/dot_config/git/config.tmpl",
         ):
             with self.subTest(text):
                 self.commit("add a line", {"a.txt": f"{text}\n"})
