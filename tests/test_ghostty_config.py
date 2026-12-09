@@ -99,7 +99,7 @@ class GhosttyConfigTest(unittest.TestCase):
             self.assertIn("keybind = shift+enter=text:\\x1b\\r", config_text)
             self.assertIn("keybind = alt+shift+z=toggle_split_zoom", config_text)
             self.assertIn(
-                "keybind = global:ctrl+grave_accent=toggle_quick_terminal",
+                "keybind = global:ctrl+cmd+grave_accent=toggle_quick_terminal",
                 config_text,
             )
 

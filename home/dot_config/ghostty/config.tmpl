@@ -6,7 +6,7 @@ background-blur = macos-glass-regular
 copy-on-select = clipboard
 keybind = shift+enter=text:\x1b\r
 keybind = alt+shift+z=toggle_split_zoom
-keybind = global:ctrl+grave_accent=toggle_quick_terminal
+keybind = global:ctrl+cmd+grave_accent=toggle_quick_terminal
 {{- $bell := joinPath .chezmoi.homeDir ".local/share/sounds/Iota +4.5 dB.wav" }}
 {{- $key := joinPath .chezmoi.homeDir "age-key.txt" }}
 {{- if or (stat $bell) (stat $key) }}

@@ -25,6 +25,7 @@ LOCAL = {
     "keybindings": [
         {"id": "Terminal.CopyToClipboard", "keys": "ctrl+c"},
         {"id": "Old.Binding", "keys": "shift+enter"},
+        {"id": "User.quickTerminal", "keys": "ctrl+`"},
     ],
     "profiles": {
         "defaults": {"font": {"face": "Sarasa Mono TC", "size": 14}, "opacity": 80},
@@ -96,7 +97,7 @@ class WindowsTerminalSettingsTest(unittest.TestCase):
                 {"id": "Terminal.CopyToClipboard", "keys": "ctrl+c"},
                 {"id": "User.claudeShiftEnterNewline", "keys": "shift+enter"},
                 {"id": "Terminal.TogglePaneZoom", "keys": "alt+shift+z"},
-                {"id": "User.quickTerminal", "keys": "ctrl+`"},
+                {"id": "User.quickTerminal", "keys": "ctrl+alt+`"},
             ],
         )
         actions = {action["id"]: action["command"] for action in result["actions"]}
