@@ -8,6 +8,9 @@
 	# The Git for Windows system config sets this to false. Developer Mode lets
 	# unelevated processes create real symlinks, so tracked links stay links.
 	symlinks = true
+	# Paths over 260 characters (node_modules, Android build output) make
+	# `git worktree remove` fail with "Filename too long" and leave the directory behind.
+	longpaths = true
 {{- end }}
 [pull]
 	rebase = true
