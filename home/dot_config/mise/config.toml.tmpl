@@ -1,3 +1,6 @@
+[settings]
+minimum_release_age = "0s"
+
 [tools]
 node = "lts"
 {{- $dev := has (dig "role" "server" .) (list "dev" "desktop") }}
