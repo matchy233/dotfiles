@@ -23,7 +23,7 @@ REASON = (
     "如果用户要的成品本身就是英文（英文的 PR、邮件、文档等），成品保持英文，只把说明部分改成中文。"
 )
 
-BANNED_WORDS = ("收口",)
+BANNED_WORDS = ("收口", "夹具")
 BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
 
 MACHINE_BLOCK = re.compile(
