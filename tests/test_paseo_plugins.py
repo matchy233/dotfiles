@@ -65,8 +65,16 @@ class PluginTest(unittest.TestCase):
                 self.assertEqual(self.installs(), [source for group in groups for source in group.values()])
                 self.assertIn("installed zerosub", output)
 
-    def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
+    def test_existing_installation_adds_only_the_local_pr_title_plugin(self):
         self.installed = ["zerosub", "token-tally"]
+
+        code, _ = self.run_main()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.installs(), [str(Path.home() / ".paseo/local-plugins/pr-title")])
+
+    def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
+        self.installed = ["zerosub", "token-tally", "pr-title"]
 
         code, output = self.run_main()
 
