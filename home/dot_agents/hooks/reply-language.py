@@ -27,13 +27,17 @@ BANNED_WORDS = ("收口", "夹具", "根因", "旧壳", "新壳", "继承壳", "
 BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
 
 MACHINE_BLOCK = re.compile(
-    r"<(system-reminder|paseo-system|task-notification|chat-history-summary|"
+    r"<(system-reminder|paseo-system|paseo-message|task-notification|chat-history-summary|"
     r"local-command-stdout|local-command-stderr|local-command-caveat|"
-    r"command-name|command-message|assistant_citations|t3_context)\b.*?</\1>",
+    r"command-name|command-message|assistant_citations|t3_context)\b.*?</\1>"
+    r"|<paseo-message\b[^>]*/>",
     re.S,
 )
 COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
 AGENT_SENT = re.compile(r"^\[[^\]]*sent this message, not the user\.\]")
+PASEO_MACHINE_EVENT = re.compile(
+    r'<paseo-message\b[^>]*\bkind="(?:agent-notification|permission-request)"|<permission-request\b'
+)
 CODE = re.compile(r"```.*?(```|$)|`[^`\n]*`|https?://\S+|[\w.~-]*[/\\][\w./\\~-]+", re.S)
 CJK = re.compile(r"[㐀-鿿豈-﫿]")
 LATIN = re.compile(r"[A-Za-z]")
@@ -45,7 +49,7 @@ MIN_CJK_SHARE = 0.1
 
 def human_text(text: str) -> str:
     """The part of a user-role message the user typed; empty when it came from a machine."""
-    if AGENT_SENT.match(text.lstrip()):
+    if AGENT_SENT.match(text.lstrip()) or PASEO_MACHINE_EVENT.search(text):
         return ""
     args = COMMAND_ARGS.findall(text)
     if args:
