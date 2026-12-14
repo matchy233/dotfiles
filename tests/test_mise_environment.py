@@ -65,9 +65,9 @@ class MiseEnvironmentTest(unittest.TestCase):
         darwin = self.render("dot_zshenv.tmpl", os_name="darwin")
         windows = self.render("dot_zshenv.tmpl", os_name="windows")
 
-        self.assertIn("export PYTHONUTF8=1", linux)
-        self.assertIn("export PYTHONUTF8=1", darwin)
-        self.assertIn("export PYTHONUTF8=1", windows)
+        self.assertIn("export PYTHONUTF8=1", linux.splitlines())
+        self.assertIn("export PYTHONUTF8=1", darwin.splitlines())
+        self.assertIn("export PYTHONUTF8=1", windows.splitlines())
         self.assertIn('"$HOME/.local/share/mise/shims"', linux)
         self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', linux)
         self.assertIn('"$PNPM_HOME/bin"', linux)
@@ -92,7 +92,7 @@ class MiseEnvironmentTest(unittest.TestCase):
                 [
                     "sh",
                     "-c",
-                    'HOME=$1; PATH=$2; unset PNPM_HOME XDG_DATA_HOME; . "$3"; . "$3"; printf "%s\\n%s\\n" "$PNPM_HOME" "$PATH"',
+                    'HOME=$1; PATH=$2; unset PNPM_HOME XDG_DATA_HOME PYTHONUTF8; . "$3"; . "$3"; printf "%s\\n%s\\n%s\\n" "$PYTHONUTF8" "$PNPM_HOME" "$PATH"',
                     "sh",
                     directory,
                     CLEAN_PATH,
@@ -105,6 +105,7 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
+                "1",
                 f"{directory}/.local/share/pnpm",
                 f"{directory}/.local/share/mise/shims:{directory}/.local/share/pnpm/bin:{CLEAN_PATH}",
             ],
