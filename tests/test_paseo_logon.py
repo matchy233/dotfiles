@@ -2,6 +2,8 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -11,6 +13,7 @@ from tests.script_loading import load_script
 
 ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_90-keep-paseo-daemon.py"
+MODIFY_SETTINGS = ROOT / "home/AppData/Roaming/Paseo/modify_desktop-settings.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
@@ -101,6 +104,21 @@ class KeepPaseoDaemonTest(unittest.TestCase):
                 code, output, _ = self.run_main(**options)
 
                 self.assertEqual((code, output, self.registry.values, self.commands), (0, "", {}, []))
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+    def test_desktop_settings_modify_keeps_migrations_and_enables_keep_running(self):
+        live = json.dumps(desktop_settings(False))
+        rendered = subprocess.run(
+            ["chezmoi", "--source", str(ROOT), "execute-template", "--file", "--with-stdin", str(MODIFY_SETTINGS)],
+            input=live,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        parsed = json.loads(rendered)
+        self.assertEqual(parsed["version"], 3)
+        self.assertEqual(parsed["migrations"], {"legacy": True})
+        self.assertTrue(parsed["settings"]["daemon"]["keepRunningAfterQuit"])
 
 
 if __name__ == "__main__":
