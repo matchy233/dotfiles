@@ -1,5 +1,5 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- /* pi keeps per-device state here (default provider and model); merge so only the compaction overrides are set. */ -}}
+{{- /* pi keeps per-device state here (default provider and model); merge so only theme and compaction overrides are set. */ -}}
 {{- /* pi compacts above contextWindow - reserveTokens, so each model needs its own reserve; windows come from the model list pi downloads. */ -}}
 {{- /* An unchanged merge returns the live file byte for byte, so key order or formatting alone never rewrites it. */ -}}
 {{- $current := dict -}}

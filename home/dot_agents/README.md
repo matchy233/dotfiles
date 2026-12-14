@@ -7,7 +7,7 @@ not a separate Git checkout.
 - `AGENTS.md` contains instructions shared by compatible agent CLIs.
 - `codex/config.shared.toml` contains only cross-device Codex defaults.
 - `codex/agents/` contains custom Codex agent profiles.
-- `claude/` contains shared Claude Code settings and a credential-free example.
+- `claude/` contains shared Claude Code settings, keybindings, and theme.
 - `skills/` contains custom and installed skills shared by multiple CLIs.
 - `skills-lock.json` declares reproducible third-party skill versions.
 - `manual-skills.json` lists locked skills that no agent may auto-invoke; the installer hides them from every agent menu, so only an explicit `/name` runs them.
