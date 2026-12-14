@@ -21,16 +21,15 @@ Internalize and follow PEP 20. In particular:
 
 ## Type Annotations
 
-Always use `typing` module types, never bare generics:
+Use modern built-in generics and union syntax (`list`, `dict`, `tuple`, `set`, `X | None`), matching Ruff `UP` rules and Python 3.11+:
 
 ```python
 # Yes
-from typing import Dict, List, Optional, Tuple, Set
-
-def process(items: List[str]) -> Dict[str, int]: ...
+def process(items: list[str]) -> dict[str, int]: ...
 
 # No
-def process(items: list[str]) -> dict[str, int]: ...
+from typing import Dict, List
+def process(items: List[str]) -> Dict[str, int]: ...
 ```
 
 ## String Formatting
