@@ -57,17 +57,6 @@
     "defaultMode": "auto"
   },
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "WebFetch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I ~/.claude/hooks/fxtwitter-webfetch.py"
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [

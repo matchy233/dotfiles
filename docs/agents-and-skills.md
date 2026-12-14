@@ -25,7 +25,7 @@ Several tools store per-device state (default model, trusted workspaces, runtime
 Additional per-agent details:
 
 - **Claude Code & ZeroSub (`~/.claude.tesla`)**:
-  - `~/.claude/` links `CLAUDE.md`, `settings.json`, `keybindings.json`, `skills`, `themes`, and `docs` into `~/.agents` and adds `~/.claude/statusline-command.py` and `~/.claude/hooks/fxtwitter-webfetch.py`.
+  - `~/.claude/` links `CLAUDE.md`, `settings.json`, `keybindings.json`, `skills`, `themes`, and `docs` into `~/.agents` and adds `~/.claude/statusline-command.py`.
   - `~/.claude.tesla/` is the second Claude account folder used by [ZeroSub](https://github.com/kapybara-org/zerosub) (which generates its `settings.json` from `~/.claude/`). Sign in once per machine.
 - **Codex**:
   - Custom agent profiles live in `home/dot_agents/codex/agents/` (linked at `~/.codex/agents`); execution rules live in `home/dot_codex/rules/`.
@@ -50,8 +50,6 @@ Running agents and the Paseo daemon pick up threshold changes after restart.
 
 - **Reply language & banned words**:
   - `home/dot_agents/hooks/reply-language.py` runs as a `Stop` hook for Claude Code, Codex, and Antigravity CLI (with an equivalent TypeScript extension for pi). It checks replies against the user's latest substantial message language and blocks configured banned words.
-- **X/Twitter WebFetch mirror (Claude Code)**:
-  - `home/dot_claude/hooks/fxtwitter-webfetch.py` runs on `PreToolUse` (`WebFetch`) and routes `x.com` / `twitter.com` URLs through `https://api.fxtwitter.com`.
 
 ## Skills Management
 
