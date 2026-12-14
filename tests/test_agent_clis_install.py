@@ -83,7 +83,7 @@ class AgentClisInstallTest(unittest.TestCase):
             with mock.patch.object(script.sys, "platform", "darwin"), \
                  mock.patch.dict(script.os.environ, {"PATH": "/usr/bin"}, clear=True):
                 entries = script._agent_search_path(Path(directory)).split(":")
-        self.assertIn("/opt/zerobrew/prefix/bin", entries)
+        self.assertIn("/opt/zerobrew/bin", entries)
 
 
 if __name__ == "__main__":

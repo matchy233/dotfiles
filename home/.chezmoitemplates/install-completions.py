@@ -54,9 +54,7 @@ def _search_path(home: Path, platform_name: str) -> str:
         ])
     elif platform_name == "darwin":
         entries.extend([
-            "/opt/zerobrew/prefix/bin",
             "/opt/zerobrew/bin",
-            "/opt/homebrew/bin",
             "/usr/local/bin",
             "/Applications/Tailscale.app/Contents/MacOS",
         ])

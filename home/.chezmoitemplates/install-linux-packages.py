@@ -120,19 +120,11 @@ def use_system_path(home: Path) -> None:
         home / ".pixi/bin",
     ]
     paths.extend(Path(path) for path in os.get_exec_path() if path)
-    os.environ["PATH"] = os.pathsep.join(
-        str(path)
-        for path in dict.fromkeys(paths)
-        if not path.resolve().is_relative_to("/nix")
-    )
+    os.environ["PATH"] = os.pathsep.join(str(path) for path in dict.fromkeys(paths))
 
 
 def user_tool_exists(tool: str) -> bool:
-    return any(
-        (found := shutil.which(tool, path=path))
-        and not Path(found).resolve().is_relative_to("/nix")
-        for path in os.get_exec_path()
-    )
+    return shutil.which(tool) is not None
 
 
 def install_linux_packages(home: Path, role: str, packages: list[dict]) -> None:

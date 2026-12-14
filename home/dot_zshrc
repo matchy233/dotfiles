@@ -69,14 +69,14 @@ zinit light zdharma-continuum/history-search-multi-word
 zinit ice wait lucid atload"_zsh_autosuggest_start"
 zinit light zsh-users/zsh-autosuggestions
 
-for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions" /opt/homebrew/share/zsh/site-functions; do
+for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions"; do
     if [[ -d "$_zfunc_dir" ]]; then
         (( ! $fpath[(Ie)$_zfunc_dir] )) && fpath=("$_zfunc_dir" $fpath)
     fi
 done
 
 ZINIT[COMPINIT_OPTS]="-C"
-for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions" /opt/homebrew/share/zsh/site-functions "${ZDOTDIR:-$HOME}/.zshrc"; do
+for _zfunc_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" "${ZEROBREW_PREFIX:-/opt/zerobrew}/share/zsh/site-functions" "${ZDOTDIR:-$HOME}/.zshrc"; do
     if [[ -e "$_zfunc_dir" ]] && [[ ! -f "${ZDOTDIR:-$HOME}/.zcompdump" || "$_zfunc_dir" -nt "${ZDOTDIR:-$HOME}/.zcompdump" ]]; then
         ZINIT[COMPINIT_OPTS]=""
     fi

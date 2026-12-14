@@ -8,7 +8,6 @@ from pathlib import Path
 
 
 DARWIN_BIN_DIRS = (
-    "/opt/zerobrew/prefix/bin",
     "/opt/zerobrew/bin",
     "/usr/local/bin",
 )

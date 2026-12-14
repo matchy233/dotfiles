@@ -29,7 +29,7 @@ BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写�
 MACHINE_BLOCK = re.compile(
     r"<(system-reminder|paseo-system|paseo-message|task-notification|chat-history-summary|"
     r"local-command-stdout|local-command-stderr|local-command-caveat|"
-    r"command-name|command-message|assistant_citations|t3_context)\b.*?</\1>"
+    r"command-name|command-message|assistant_citations)\b.*?</\1>"
     r"|<paseo-message\b[^>]*/>",
     re.S,
 )

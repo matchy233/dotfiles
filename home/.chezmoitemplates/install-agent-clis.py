@@ -39,7 +39,6 @@ def _agent_search_path(home: Path) -> str:
         ]
         if sys.platform == "darwin":
             entries.extend([
-                "/opt/zerobrew/prefix/bin",
                 "/opt/zerobrew/bin",
                 "/usr/local/bin",
             ])

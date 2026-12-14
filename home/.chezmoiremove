@@ -1,5 +1,2 @@
 # Targets that older versions of this repo created and nothing uses anymore.
-.claude/cc-deepseek.settings.json
-.agents/claude/cc-deepseek.settings.example.json
-.config/environment.d/zz-nvs.conf
 .claude/hooks/fxtwitter-webfetch.py

@@ -92,13 +92,12 @@ class TargetLayoutTest(unittest.TestCase):
                 self.assertTrue(link.is_symlink(), link_name)
                 self.assertEqual(link.resolve(), (home / target_name).resolve())
 
-    def test_the_old_claude_provider_goes_but_its_account_folder_stays(self) -> None:
+    def test_paseo_config_merge_keeps_device_providers_and_claude_tesla_settings(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             config = home / ".paseo/config.json"
             config.parent.mkdir()
             config.write_text(json.dumps({"agents": {"providers": {
-                "claude-tesla": {"extends": "claude"},
                 "mine": {"extends": "claude"},
             }}}), encoding="utf-8")
             account = home / ".claude.tesla"
@@ -108,9 +107,7 @@ class TargetLayoutTest(unittest.TestCase):
             self.apply(home)
 
             merged = json.loads(config.read_text(encoding="utf-8"))
-            self.assertNotIn("claude-tesla", merged["agents"]["providers"])
             self.assertIn("mine", merged["agents"]["providers"])
-            self.assertNotIn("claude-tesla", config.read_text(encoding="utf-8"))
             self.assertEqual(
                 (account / "settings.json").read_text(encoding="utf-8"),
                 '{"from": "zerosub"}',

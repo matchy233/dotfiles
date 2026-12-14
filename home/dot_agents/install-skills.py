@@ -189,7 +189,6 @@ def _preferred_npx_dirs(root: Path) -> List[str]:
     dirs = [str(root / ".local/share/mise/shims"), str(root / ".local/bin")]
     if sys.platform == "darwin":
         dirs.extend([
-            "/opt/zerobrew/prefix/bin",
             "/opt/zerobrew/bin",
             "/usr/local/bin",
         ])

@@ -98,7 +98,7 @@ class SkillInstallerTest(unittest.TestCase):
                 # WSL sees the Windows npx on PATH and must skip it.
                 ("linux", {"PATH": "/mnt/c/scoop/nodejs:/home/me/.nvs/default/bin"}, None, "/home/me/.nvs/default/bin"),
                 ("linux", {"PATH": "/usr/bin:/bin"}, "{home}/.local/share/mise/shims", None),
-                ("darwin", {"PATH": "/usr/bin:/bin"}, "/opt/zerobrew/prefix/bin", None),
+                ("darwin", {"PATH": "/usr/bin:/bin"}, "/opt/zerobrew/bin", None),
                 ("win32", {"PATH": "", "LOCALAPPDATA": str(Path(root) / "Local")}, str(Path(root) / "Local/mise/shims"), None),
                 ("win32", {"PATH": ""}, "{home}/AppData/Local/mise/shims", None),
             )

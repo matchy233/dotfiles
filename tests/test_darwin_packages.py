@@ -15,7 +15,7 @@ ROOT = Path(__file__).absolute().parents[1]
 TEMPLATE = ROOT / "home/.chezmoitemplates/install-darwin-packages.py"
 
 
-ZB = "/opt/zerobrew/prefix/bin/zb"
+ZB = "/opt/zerobrew/bin/zb"
 
 
 class DarwinPackagesTest(unittest.TestCase):
@@ -73,8 +73,7 @@ class DarwinPackagesTest(unittest.TestCase):
 
         commands, _, _, path = self.install(tools, packages, listed="starship 1.0.0\n")
 
-        for directory in ("/opt/zerobrew/prefix/bin", "/opt/zerobrew/bin"):
-            self.assertIn(directory, path)
+        self.assertIn("/opt/zerobrew/bin", path)
         self.assertEqual(
             [command for command in commands if "install" in command],
             [[ZB, "install", "mise"]],

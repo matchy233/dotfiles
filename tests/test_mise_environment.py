@@ -39,22 +39,22 @@ class MiseEnvironmentTest(unittest.TestCase):
         )
         return result.stdout
 
-    def test_login_and_ssh_startup_files_keep_local_content_and_migrate_nvs_block(self) -> None:
-        legacy_block = (
-            "# >>> chezmoi nvs >>>\n"
-            'export NVS_HOME="$HOME/.nvs"\n'
-            "# <<< chezmoi nvs <<<\n"
+    def test_login_and_ssh_startup_files_keep_local_content_and_update_mise_block(self) -> None:
+        existing_block = (
+            "# >>> chezmoi mise >>>\n"
+            'export OLD_MISE_SETTING="1"\n'
+            "# <<< chezmoi mise <<<\n"
         )
         for source, live in (
             ("modify_dot_profile", 'export LOCAL_SETTING="profile"\n'),
             (
                 "modify_dot_bashrc",
-                f'{legacy_block}case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"',
+                f'{existing_block}case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"',
             ),
         ):
             with self.subTest(source=source):
                 modified = self.render(source, live=live)
-                self.assertNotIn("NVS_HOME", modified)
+                self.assertNotIn("OLD_MISE_SETTING", modified)
                 self.assertIn('"$HOME/.local/share/mise/shims"', modified)
                 self.assertTrue(modified.endswith('export LOCAL_SETTING="profile"\n' if "profile" in source else 'case $- in *i*) ;; *) return;; esac\nexport LOCAL_SETTING="bash"'))
                 self.assertEqual(self.render(source, live=modified), modified)
@@ -72,7 +72,6 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', linux)
         self.assertIn('"$PNPM_HOME/bin"', linux)
         self.assertEqual(linux, wsl)
-        self.assertIn("/opt/zerobrew/prefix/bin", darwin)
         self.assertIn("/opt/zerobrew/bin", darwin)
         self.assertIn("ZEROBREW_ROOT", darwin)
         self.assertIn("ZEROBREW_PREFIX", darwin)

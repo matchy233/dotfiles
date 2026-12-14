@@ -85,7 +85,6 @@ packages:
     - {name: PowerToys, winget: XP89DCGQ3K6VLD, winget_source: msstore}
     - {name: Everything, winget: voidtools.Everything}
     - {name: NanaZip, winget: M2Team.NanaZip}
-    - {name: T3 Code, winget: T3Tools.T3Code, login: true}
     - {name: Claude, winget: Anthropic.Claude, login: true}
     - {name: ChatGPT, winget: OpenAI.ChatGPT, login: true}
     - {name: Antigravity, winget: Google.Antigravity, login: true}

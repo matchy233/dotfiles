@@ -75,8 +75,8 @@ class MiseInstallTest(unittest.TestCase):
             if command != "mise" or not path:
                 return None
             for entry in path.split(":"):
-                if entry == "/opt/zerobrew/prefix/bin":
-                    return "/opt/zerobrew/prefix/bin/mise"
+                if entry == "/opt/zerobrew/bin":
+                    return "/opt/zerobrew/bin/mise"
             return None
 
         def fake_run(command, **kwargs):
@@ -91,7 +91,7 @@ class MiseInstallTest(unittest.TestCase):
                 code = script.install_mise_tools(home, runner=fake_run)
 
         self.assertEqual(code, 0)
-        self.assertEqual(calls, [([ "/opt/zerobrew/prefix/bin/mise", "install", "--yes" ], home)])
+        self.assertEqual(calls, [([ "/opt/zerobrew/bin/mise", "install", "--yes" ], home)])
 
     def test_returns_nonzero_when_mise_install_fails(self) -> None:
         script = load_script(SCRIPT)
