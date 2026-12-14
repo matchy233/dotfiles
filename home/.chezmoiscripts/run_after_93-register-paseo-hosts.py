@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 HOSTS_FILE = ".encrypted/paseo-hosts.json.age"
 
@@ -80,8 +82,17 @@ def load_data():
     return {**data, **json.loads(hosts.stdout)}
 
 
+def find_paseo():
+    home = Path.home()
+    fallbacks = [str(home / ".local/bin"), str(home / ".local/share/paseo/npm/bin")]
+    if sys.platform == "win32":
+        local_app = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
+        fallbacks.append(str(local_app / "Programs/Paseo/resources/bin"))
+    return shutil.which("paseo", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
+
+
 def main():
-    exe = shutil.which("paseo")
+    exe = find_paseo()
     if exe is None:
         print("paseo-hosts: paseo CLI not found, skipping")
         return

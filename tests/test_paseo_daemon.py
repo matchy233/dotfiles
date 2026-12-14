@@ -106,7 +106,7 @@ class DaemonTest(unittest.TestCase):
         self.assertIn("Environment=PYTHONUTF8=1", lines)
         self.assertIn("Environment=PNPM_HOME=%h/.local/share/pnpm", lines)
         self.assertIn(
-            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
+            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:%h/.pi/agent/bin:%h/.cargo/bin:%h/.pixi/bin:/usr/local/bin:/usr/bin:/bin",
             lines,
         )
 
@@ -423,8 +423,10 @@ class LaunchAgentTest(unittest.TestCase):
             agent["EnvironmentVariables"]["PATH"].split(":"),
             [
                 "/Users/someone/.local/share/paseo/npm/bin", "/Users/someone/.local/share/mise/shims",
-                "/Users/someone/.local/bin", "/opt/zerobrew/bin", "/opt/homebrew/bin",
-                "/Users/someone/Library/pnpm/bin", "/usr/local/bin", "/usr/bin", "/bin",
+                "/Users/someone/.local/bin", "/Users/someone/.pi/agent/bin",
+                "/Users/someone/.cargo/bin", "/Users/someone/.pixi/bin",
+                "/opt/zerobrew/bin", "/Users/someone/Library/pnpm/bin",
+                "/usr/local/bin", "/usr/bin", "/bin",
             ],
         )
 

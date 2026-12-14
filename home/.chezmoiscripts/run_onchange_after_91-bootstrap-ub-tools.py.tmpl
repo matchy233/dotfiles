@@ -16,8 +16,13 @@ TOOLS = HOME / ".agents/tools/unclebob"
 PYTHON = "3.12"  # uv downloads a managed CPython when no suitable one is installed
 WINDOWS = sys.platform == "win32"
 UV_INSTALL_DIR = HOME / ".local/bin"  # passed to the installer, so the location is known
-# Where uv may already live when it is not on PATH (current and older installer defaults).
-UV_DIRS = [UV_INSTALL_DIR, HOME / ".cargo/bin"]
+# Where uv may already live when it is not on PATH (mise, zerobrew, and installer defaults).
+UV_DIRS = [
+    HOME / ("AppData/Local/mise/shims" if WINDOWS else ".local/share/mise/shims"),
+    UV_INSTALL_DIR,
+    HOME / ".cargo/bin",
+    *([] if WINDOWS else [Path("/opt/zerobrew/bin")]),
+]
 UV_NAME = "uv.exe" if WINDOWS else "uv"
 SOURCES = json.loads({{ .ubTools | toJson | quote }})
 

@@ -7,6 +7,8 @@ which chezmoi merges instead of overwriting.
 """
 
 import json
+import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -39,8 +41,17 @@ def wanted(role, keeps_windows_awake):
     }
 
 
+def find_paseo():
+    home = Path.home()
+    fallbacks = [str(home / ".local/bin"), str(home / ".local/share/paseo/npm/bin")]
+    if sys.platform == "win32":
+        local_app = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
+        fallbacks.append(str(local_app / "Programs/Paseo/resources/bin"))
+    return shutil.which("paseo", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
+
+
 def main():
-    paseo = shutil.which("paseo")
+    paseo = find_paseo()
     if paseo is None:
         print("paseo-plugins: paseo CLI not found, skipping")
         return 0

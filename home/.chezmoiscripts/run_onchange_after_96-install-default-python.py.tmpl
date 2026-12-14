@@ -12,10 +12,14 @@ import sys
 from typing import Callable
 
 VERSION = {{ .python.version | quote }}
+DARWIN_UV_DIRS = ("/opt/zerobrew/bin",)
 
 
 def find_uv(home: Path) -> str | None:
-    fallbacks = [str(home / ".local/bin"), str(home / ".cargo/bin")]
+    mise_shims = home / ("AppData/Local/mise/shims" if sys.platform == "win32" else ".local/share/mise/shims")
+    fallbacks = [str(mise_shims), str(home / ".local/bin"), str(home / ".cargo/bin")]
+    if sys.platform == "darwin":
+        fallbacks.extend(DARWIN_UV_DIRS)
     return shutil.which("uv", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
 
 

@@ -9,6 +9,7 @@ hand, so keep it a plain .py.
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -42,7 +43,9 @@ def install_windows():
 
 
 def install_darwin():
-    zb = shutil.which("zb")
+    fallbacks = [str(Path.home() / ".local/bin"), "/opt/zerobrew/bin"]
+    search_path = os.pathsep.join([os.environ.get("PATH", ""), *fallbacks])
+    zb = shutil.which("zb", path=search_path)
     if zb:
         subprocess.run([zb, "install", "age"], check=False)
 

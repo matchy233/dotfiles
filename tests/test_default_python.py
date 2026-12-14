@@ -50,7 +50,7 @@ class DefaultPythonTest(unittest.TestCase):
         self.assertEqual(arguments, ["python", "install", "3.14", "--default"])
 
     def test_missing_uv_fails_so_chezmoi_retries_on_the_next_apply(self) -> None:
-        with mock.patch.dict("os.environ", {"PATH": ""}):
+        with mock.patch.dict("os.environ", {"PATH": ""}), mock.patch.object(self.script, "DARWIN_UV_DIRS", ()):
             status = self.script.install_default_python(self.home, self.runner)
 
         self.assertNotEqual(status, 0)
