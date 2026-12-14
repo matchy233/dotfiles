@@ -7,6 +7,7 @@ StartLimitBurst=5
 Type=simple
 WorkingDirectory=%h
 Environment=PASEO_HOME=%h/.paseo
+Environment=PYTHONUTF8=1
 Environment=PNPM_HOME=%h/.local/share/pnpm
 # The daemon's updater needs npm on PATH, and agents need their CLIs.
 Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin

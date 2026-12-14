@@ -1,0 +1,8 @@
+{{- if eq .chezmoi.os "windows" -}}
+#!/usr/bin/env python3
+"""Enable Python UTF-8 mode for every new Windows process."""
+
+import subprocess
+
+subprocess.run(["setx", "PYTHONUTF8", "1"], check=True)
+{{ end -}}

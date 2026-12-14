@@ -103,6 +103,7 @@ class DaemonTest(unittest.TestCase):
         lines = unit.read_text(encoding="utf-8").splitlines()
 
         self.assertEqual([line for line in lines if line.startswith("ExecStart=")], [NEW_UNIT.strip()])
+        self.assertIn("Environment=PYTHONUTF8=1", lines)
         self.assertIn("Environment=PNPM_HOME=%h/.local/share/pnpm", lines)
         self.assertIn(
             "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin",
@@ -416,6 +417,7 @@ class LaunchAgentTest(unittest.TestCase):
             (agent["Label"], agent["RunAtLoad"], agent["KeepAlive"]), ("sh.paseo.daemon", True, True)
         )
         self.assertEqual(agent["EnvironmentVariables"]["PASEO_HOME"], "/Users/someone/.paseo")
+        self.assertEqual(agent["EnvironmentVariables"]["PYTHONUTF8"], "1")
         self.assertEqual(agent["EnvironmentVariables"]["PNPM_HOME"], "/Users/someone/Library/pnpm")
         self.assertEqual(
             agent["EnvironmentVariables"]["PATH"].split(":"),

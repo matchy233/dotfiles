@@ -1,3 +1,4 @@
+export PYTHONUTF8=1
 {{- if eq .chezmoi.os "darwin" -}}
 export ZEROBREW_DIR="${ZEROBREW_DIR:-$HOME/.zerobrew}"
 export ZEROBREW_BIN="${ZEROBREW_BIN:-$HOME/.zerobrew/bin}"

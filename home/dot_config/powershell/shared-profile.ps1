@@ -1,4 +1,5 @@
 ### ENV VARS ###
+$env:PYTHONUTF8 = "1"
 $env:STARSHIP_CONFIG = "$HOME\.config\starship.toml"
 $localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME 'AppData\Local' }
 if (-not $env:PNPM_HOME -or $env:PNPM_HOME -match '(?i)[\\/]scoop[\\/]apps[\\/]pnpm([\\/]|$)') {

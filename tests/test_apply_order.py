@@ -25,6 +25,7 @@ CHECKED = {
     "25-paseo-daemon",
     "30-install-fonts",
     "32-agy-auto-compact",
+    "33-windows-python-utf8",
     "90-install-agent-skills",
     "91-bootstrap-ub-tools",
     "96-install-default-python",

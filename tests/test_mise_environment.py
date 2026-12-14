@@ -65,6 +65,9 @@ class MiseEnvironmentTest(unittest.TestCase):
         darwin = self.render("dot_zshenv.tmpl", os_name="darwin")
         windows = self.render("dot_zshenv.tmpl", os_name="windows")
 
+        self.assertIn("export PYTHONUTF8=1", linux)
+        self.assertIn("export PYTHONUTF8=1", darwin)
+        self.assertIn("export PYTHONUTF8=1", windows)
         self.assertIn('"$HOME/.local/share/mise/shims"', linux)
         self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', linux)
         self.assertIn('"$PNPM_HOME/bin"', linux)
