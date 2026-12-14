@@ -12,8 +12,8 @@
 - Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
 - Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
 - Keep history linear (rebase or fast-forward, no merge commits).
-- Show the PR title and body and wait for approval before opening any PR (including draft PRs); skip PRs on personal solo repos unless asked.
-- Match `git log`'s style; with no history yet, use Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
+- Show the PR title and body and wait for approval before opening any PR (including draft PRs); read the live body (`gh pr view`) before `gh pr edit` so user edits aren't overwritten, keep small PR bodies to 2-3 plain sentences, host PR screenshots on the fork's `pr-assets/<branch>` via commit-pinned raw URLs, and skip PRs on personal solo repos unless asked.
+- Match `git log`'s style when history is in Chinese; otherwise write English, emoji-free Conventional Commits using `/caveman-commit`.
 
 ## Scripting & Tool Output
 
@@ -28,6 +28,10 @@
 
 - Never infer timezone, location, or locale from the user's language; read from the machine or ask (state UTC if a placeholder is unavoidable).
 - An approval stays given (push, merge, build) until new facts change the risk.
+- After writing a plan, wait for explicit approval before editing code; answering open questions or saying "继续" is not approval.
+- Ask before changing any user-visible default (window size, config, UI behavior), showing old vs new; flag inherited branch changes.
+- Compute or cite numbers used in derivations; never quote them from memory.
+- Don't claim a task won't fit the schedule; state concrete steps, cost, and prerequisites and let the user decide.
 - Before publishing anything public (repo, PR, issue, discussion, package, plugin registry), verify no local absolute paths, usernames, device names, IPs, or ports appear in files, commit messages, or text without explicit approval; derive machine values at render time or keep them in `brain/`.
 - When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
@@ -39,7 +43,7 @@
 
 Keep interactive threads on the user's model. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
 
-- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may run on `claude-opus-5-5`, `gemini-4-neon`, or `gpt-6.2-sol`. Opus also does UI implementation (`effort: medium`); never Opus for non-UI code.
+- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may run on `claude-opus-5-5`, `gemini-4-neon`, or `gpt-6.2-sol`. Prefer Opus for delegated UI (`effort: medium`) and performance issues (`effort: high`); this does not bar an interactive Opus thread from non-UI code.
 - **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-sonnet-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
 - **Light work** (read-only exploration, lookup, summaries, swarm fan-out, test runs, git chores): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model), `claude-haiku-5-5` (`plan` mode), `gpt-6-luna`.
 - **Review** (read-only; reply pass/block with <=3 blocking points, 15 lines max): `gpt-6.3-astra`, `gemini-4-carbon`, `claude-fable-5-2`, preferring a provider other than the implementer's. Keep these top-tier reviewers read-only — never use them to write code or run actual tests unless investigating a severe bug.
@@ -47,7 +51,8 @@ Keep interactive threads on the user's model. Before delegating, call `list_prof
 - **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
 - **Launch limits**: launch the chosen profile directly without guessing your own ceiling. Only if Paseo rejects it for mode limits, check your own `currentModeId` via `get_agent_status` and fall back to the next launchable profile (telling the user). Unattended modes skip permission prompts only; still confirm destructive or outward-facing actions.
 - **Overnight / unattended multi-agent flows**: set a ~10 min Paseo heartbeat (`create_heartbeat`) to poll `list_agents` (`wakeup` sleeping hosts), launch workers directly in the needed mode, and delete the heartbeat when done.
-- **New worktree / workspace work**: start its own Paseo agent with a self-contained brief, reply with its link, and don't wait/relay unless asked; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
+- **Orchestrators vs handoffs**: orchestrator threads keep `notifyOnFinish: true` for workers they launch and report results; standalone worktree handoffs or sibling-project forwards start their own agent with a self-contained brief, reply with its link, and use `notifyOnFinish: false` without relaying; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
+- **Subagent hygiene**: launch a fresh agent for each unrelated task (reuse only for follow-ups on its own task); keep briefs task-only without repeating `AGENTS.md` rules; an agent or orchestrator brief never overrides `AGENTS.md`.
 - **`/crew`**: on Paseo, run it in the current thread, which must be unattended.
 - Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
 
@@ -59,12 +64,13 @@ Keep interactive threads on the user's model. Before delegating, call `list_prof
 - Design to KISS and SOLID: when they conflict, take the simplest design that meets the requirement.
 - Back every performance claim with a before/after measurement on the same input, never by reading the code; vet the number with `~/.agents/skills/benchmark-checklist/SKILL.md` (manual-only, read it directly).
 - Cover everything a requested reference implementation supports, or list omissions explicitly.
-- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`; for a function over CRAP 10, add tests first and split only when the extracted piece has a clear name and purpose of its own (a one-caller helper split off just to lower the score is not an improvement).
+- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`; for a function over CRAP 10, add tests first and split only when the extracted piece has a clear name and purpose; in general, don't split one-caller helpers or one-use constants into `_`-prefixed clutter (use `_` only for genuinely private names).
 - **Code comments** (docstrings count): default none; add only for non-inferable verified facts — (1) invariant, ordering, or trap a refactor must preserve, (2) sync tag or link to issue/spec/ADR, or (3) one-line durable why / rejected alternative. Never restate code, describe plans, or invent rationales; enforce conventions via types/tests/lint/AGENTS.md, and update or delete comments with the code.
 
 ## Tests & Deliverables
 
 - `tdd` / `ub-mode` scaffolding tests stay untracked or in `brain/`, never committed; before shipping a feature, rewrite shipped PR tests from scratch around real business scenarios and later corner-case regressions.
+- Reproduce bugs and verify fixes through the real user entry point (app, CLI, or daemon), never solely via internal-function scripts or unit tests.
 - Fix the code, not the check: never skip a test, loosen a threshold, add a lint or type ignore, or edit an expected value just to make a failing check pass; if the check itself is wrong, say why and ask first.
 - Write final-state self-contained deliverables; fold feedback cleanly without mentioning drafts, versions, review rounds, or superseded decisions unless requested.
 
