@@ -1,0 +1,7 @@
+{
+  "id": "pr-title",
+  "name": "PR workspace titles",
+  "requirements": {
+    "paseo": ">=0.20.3-matchy.1"
+  }
+}
