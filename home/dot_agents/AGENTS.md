@@ -12,7 +12,7 @@
 - Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
 - Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
 - Keep history linear (rebase or fast-forward, no merge commits).
-- Show the PR title and body and wait for approval before opening any PR (including draft PRs).
+- Show the PR title and body and wait for approval before opening any PR (including draft PRs); skip PRs on personal solo repos unless asked.
 - Match `git log`'s style; with no history yet, use Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
 
 ## Scripting & Tool Output
@@ -21,6 +21,7 @@
 - On Windows, run commands in PowerShell, never Git Bash (`$VAR` expansion and `/mnt/c/...` rewriting break `wsl`); write WSL scripts to a file and run `wsl bash <path>`.
 - Single-repo toolchains stay pinned in that repo (`.python-version`, `rust-toolchain.toml`, `.node-version`, `go.mod`, or `pixi.toml` for conda-forge/bioconda), never chezmoi `packages.yaml`; ask before adding machine-wide installs.
 - Use pnpm for global JS CLIs, never `npm -g`; inside a project, use the package manager it already uses.
+- Fetch web pages and x.com posts via `https://r.jina.ai/<url>` by default; use the Paseo browser only for login, interaction, or full X replies.
 - Keep tool output small: `rg -l` / `rg -m 5`, read targeted ranges (no full-file `cat`), pipe logs/tests through `tail -40` or `head -40` without re-reading quoted logs, read changed hunks or first 50 lines of diffs/generated files, and compact or hand off with a 2–3k brief past ~120k context.
 
 ## Environment & Boundaries
@@ -29,27 +30,32 @@
 - An approval stays given (push, merge, build) until new facts change the risk.
 - Before publishing anything public (repo, PR, issue, discussion, package, plugin registry), verify no local absolute paths, usernames, device names, IPs, or ports appear in files, commit messages, or text without explicit approval; derive machine values at render time or keep them in `brain/`.
 - When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
-- Before assuming POSIX/GNU/Homebrew defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
+- Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
+- Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
+- Ask before recursive remote disk scans; kill only remote PIDs you started, never by broad name pattern.
+- When personal config is missing (e.g. SSH host keys), fix the `dotfiles` source instead of a temp workaround; on macOS use `zerobrew`, never propose Homebrew.
 
 ## Subagent Model Routing (Paseo)
 
 Keep interactive threads on the user's model. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
 
-- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may also run on `claude-sonnet-5-5` or `gpt-6.2-sol`. Opus also does UI implementation (`effort: medium`); never Opus for non-UI code.
+- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may run on `claude-opus-5-5`, `gemini-4-neon`, or `gpt-6.2-sol`. Opus also does UI implementation (`effort: medium`); never Opus for non-UI code.
 - **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-sonnet-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
 - **Light work** (read-only exploration, lookup, summaries, swarm fan-out, test runs, git chores): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model), `claude-haiku-5-5` (`plan` mode), `gpt-6-luna`.
-- **Review** (read-only; reply pass/block with <=3 blocking points, never code, plans, or long prose): `gpt-6.2-sol`, `gemini-4-carbon`, `gpt-6.2-astra`, preferring a provider other than the implementer's. `claude-fable-5-2` only on explicit request (too expensive).
+- **Review** (read-only; reply pass/block with <=3 blocking points, 15 lines max): `gpt-6.3-astra`, `gemini-4-carbon`, `claude-fable-5-2`, preferring a provider other than the implementer's. Keep these top-tier reviewers read-only — never use them to write code or run actual tests unless investigating a severe bug.
 - **Acting on review findings** (reviewer subagents, `interrogate`, bot or pasted reviews): a finding may be wrong, so act only on one you can trace in the code or reproduce, and never reshape the design on an unverified one. Treat each user ruling (e.g. "assume `clone` never panics") as a fixed constraint: put it in every later reviewer brief and `interrogate` intent, and drop findings that re-raise it.
 - **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
-- **Launch limits** (Paseo mode ceiling, verified 2026-12-04): orchestrator threads run unattended (Claude `bypassPermissions`, Codex/Antigravity `full-access`) and can launch every profile. Any other thread can launch only Claude (`plan`/`default`/`acceptEdits`/`auto`) and Codex (`auto`/`auto-review`) workers; Antigravity (any mode), `pi`, and unattended modes need the user or an orchestrator. When the preferred target is not launchable, take the next launchable one and say so; if none is (prose), give the user the profile name plus a ready brief. An unattended mode skips permission prompts only; still confirm destructive or outward-facing actions with the user.
+- **Launch limits**: launch the chosen profile directly without guessing your own ceiling. Only if Paseo rejects it for mode limits, check your own `currentModeId` via `get_agent_status` and fall back to the next launchable profile (telling the user). Unattended modes skip permission prompts only; still confirm destructive or outward-facing actions.
+- **Overnight / unattended multi-agent flows**: set a ~10 min Paseo heartbeat (`create_heartbeat`) to poll `list_agents` (`wakeup` sleeping hosts), launch workers directly in the needed mode, and delete the heartbeat when done.
 - **New worktree / workspace work**: start its own Paseo agent with a self-contained brief, reply with its link, and don't wait/relay unless asked; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
-- **`/crew`**: on Paseo, run it in the current thread, which must be unattended; on T3 Code, hand off to a fresh `claude-sonnet-5-5` (`effort: medium`) thread unless `stay` is passed.
+- **`/crew`**: on Paseo, run it in the current thread, which must be unattended.
 - Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
 
 ## Writing Code (ub-mode) & Comments
 
 - Load `ub-mode` before writing or changing code in any repo (config, docs, one-off commands exempt); for `.ts`/`.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` directly (manual-only).
 - Run `crapper`, `dryer`, and `mutator` when the repo has tests and a supported language (Clojure, Java, Go, TypeScript, Rust, Python), or explain any skip in the final report; run `~/.agents/tools/unclebob/<tool>/<tool>` (Unix) or `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>` (Windows) from project root, and fix tool bugs only in separate fork checkouts.
+- Before running `mutator` on code touching `$HOME`, services, docker, or SSH, isolate tests with temp `$HOME` and blocked external commands.
 - Design to KISS and SOLID: when they conflict, take the simplest design that meets the requirement.
 - Back every performance claim with a before/after measurement on the same input, never by reading the code; vet the number with `~/.agents/skills/benchmark-checklist/SKILL.md` (manual-only, read it directly).
 - Cover everything a requested reference implementation supports, or list omissions explicitly.
