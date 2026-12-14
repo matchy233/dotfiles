@@ -22,16 +22,16 @@
     "autoArchiveAfterMerge": true,
     "agentProfiles": [
       {
-        "id": "t3-opus-ui",
+        "id": "opus-ui",
         "name": "Opus 5.5 · UI work",
         "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "medium",
-        "notes": "T3 default model. Use for UI / frontend implementation: components, styling, layout, client-side visual polish. Also the default for interactive discussion threads."
+        "notes": "Use for UI / frontend implementation: components, styling, layout, client-side visual polish. Also the default for interactive discussion threads."
       },
       {
-        "id": "t3-opus-design",
+        "id": "opus-design",
         "name": "Opus 5.5 · Plans & design",
         "provider": "claude",
         "model": "claude-opus-5-5",
@@ -40,16 +40,16 @@
         "notes": "Use for plans, discussion, coordination (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
       },
       {
-        "id": "t3-opus-orchestrator",
+        "id": "opus-orchestrator",
         "name": "Opus 5.5 · Orchestrator",
         "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "bypassPermissions",
         "thinkingOptionId": "high",
-        "notes": "Planning, discussion and coordination threads that delegate work. Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
+        "notes": "Planning, discussion and coordination threads that delegate work in unattended bypassPermissions mode."
       },
       {
-        "id": "t3-sonnet-general",
+        "id": "sonnet-general",
         "name": "Sonnet 5.5 · General",
         "provider": "claude",
         "model": "claude-sonnet-5-5",
@@ -58,51 +58,63 @@
         "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
       },
       {
-        "id": "t3-gemini-hydrogen-general",
+        "id": "gemini-hydrogen-general",
         "name": "Hydrogen · General",
         "provider": "antigravity",
         "model": "gemini-4-hydrogen",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design. Full-access: only the user or an unattended orchestrator can launch it."
+        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
       },
       {
-        "id": "t3-codex-sol-high",
-        "name": "Sol · Review",
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
-        "modeId": "auto",
-        "thinkingOptionId": "high",
-        "notes": "Default code reviewer. Read and review only: correctness, missing tests, unnecessary complexity. Reply pass/block with at most 3 blocking points; never write code or plans. Prefer a reviewer from a different provider than the implementer."
-      },
-      {
-        "id": "t3-codex-sol-orchestrator",
+        "id": "codex-sol-orchestrator",
         "name": "Sol · Orchestrator",
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Coordination threads that delegate well-specified work. Orchestrator thread started by the user: unattended mode so it can launch every profile, including Antigravity, Pi and full-access ones. Agents cannot launch this profile."
+        "notes": "Coordination threads that delegate well-specified work in unattended full-access mode."
       },
       {
-        "id": "t3-gemini-carbon-review",
+        "id": "codex-astra-review",
+        "name": "Astra 6.3 · Review",
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "modeId": "full-access",
+        "thinkingOptionId": "high",
+        "options": {
+          "plan_mode": true
+        },
+        "notes": "Read-only code reviewer (review pool: Astra 6.3, Carbon, Fable 5.2; prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run actual tests unless investigating a severe bug."
+      },
+      {
+        "id": "gemini-carbon-review",
         "name": "Carbon · Review",
         "provider": "antigravity",
         "model": "gemini-4-carbon",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Second-opinion code reviewer after Sol. Read and review only; reply pass/block with at most 3 blocking points; never write code or plans. Full-access: only the user or an unattended orchestrator can launch it."
+        "notes": "Read-only code reviewer (review pool: Astra 6.3, Carbon, Fable 5.2; prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run actual tests unless investigating a severe bug."
       },
       {
-        "id": "t3-pi-deepseek-flash",
+        "id": "fable-review",
+        "name": "Fable 5.2 · Review",
+        "provider": "claude",
+        "model": "claude-fable-5-2",
+        "modeId": "plan",
+        "thinkingOptionId": "high",
+        "notes": "Read-only code reviewer (review pool: Astra 6.3, Carbon, Fable 5.2; prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run actual tests unless investigating a severe bug."
+      },
+      {
+        "id": "pi-deepseek-flash",
         "name": "Pi DeepSeek Flash · Light work",
         "provider": "pi",
         "model": "deepseek/deepseek-flash",
         "thinkingOptionId": "high",
-        "notes": "First choice for light work: read-only exploration, lookups, summaries, swarm fan-out, running checks and test suites, git chores, batch edits, scheduled jobs. Also third choice for execution when given exact steps. No design decisions. Pi has no modes, so only the user or an unattended caller can launch it."
+        "notes": "First choice for light work: read-only exploration, lookups, summaries, swarm fan-out, running checks and test suites, git chores, batch edits, scheduled jobs. Also third choice for execution when given exact steps. No design decisions."
       },
       {
-        "id": "t3-haiku-lookup",
+        "id": "haiku-lookup",
         "name": "Haiku 5.5 · Explore",
         "provider": "claude",
         "model": "claude-haiku-5-5",
@@ -111,37 +123,7 @@
         "notes": "Light read-only work, second choice after Pi DeepSeek: codebase exploration, lookups, doc scans, summaries, swarm fan-out. Plan mode keeps it read-only; never for writing code."
       },
       {
-        "id": "t3-fable-verdict",
-        "name": "Fable 5.2 · Short verdict",
-        "provider": "claude",
-        "model": "claude-fable-5-2",
-        "modeId": "plan",
-        "thinkingOptionId": "high",
-        "notes": "Expensive. Use only in /crew autopilot runs or when the user asks. Read and review only, reply with a short verdict (pass/block + at most 3 blocking points, 15 lines max). Never ask it to write code, plans or long text."
-      },
-      {
-        "id": "t3-codex-astra-verdict",
-        "name": "Astra · Short verdict",
-        "provider": "codex",
-        "model": "gpt-6.2-astra",
-        "modeId": "full-access",
-        "thinkingOptionId": "high",
-        "options": {
-          "plan_mode": true
-        },
-        "notes": "Expensive. Use only in /crew autopilot runs or when the user asks. Read and review only, reply with a short verdict (pass/block + at most 3 blocking points, 15 lines max). Never ask it to write code, plans or long text."
-      },
-      {
-        "id": "t3-codex-terra",
-        "name": "Terra · Visual / computer use",
-        "provider": "codex",
-        "model": "gpt-6.1-terra",
-        "modeId": "full-access",
-        "thinkingOptionId": "medium",
-        "notes": "Use for tasks needing visual understanding (screenshots) or computer/browser use."
-      },
-      {
-        "id": "t3-codex-luna",
+        "id": "codex-luna",
         "name": "Luna · Easy tasks",
         "provider": "codex",
         "model": "gpt-6-luna",
@@ -150,13 +132,13 @@
         "notes": "Light work, third choice after Pi DeepSeek and Haiku: read-only exploration, lookups, summaries, swarm fan-out."
       },
       {
-        "id": "t3-gemini-neon-prose",
+        "id": "gemini-neon-prose",
         "name": "Neon · Plan & prose",
         "provider": "antigravity",
         "model": "gemini-4-neon",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also second planner / coordinator after Opus and the /crew plan critic. Full-access: only the user or an unattended orchestrator can launch it; the user may also start it as an orchestrator thread."
+        "notes": "Writing human-facing text: docs, READMEs, guides, PR titles and bodies, issues, discussions (crew 'docs' lanes too). Give it verified facts; it drafts only and never posts. Also second planner / coordinator after Opus, /crew plan critic, and an orchestrator thread option."
       }
     ],
     "cors": {
