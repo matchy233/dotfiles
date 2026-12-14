@@ -3,7 +3,7 @@
 ## Language & Wording (Chinese replies)
 
 - Reply in the language of the user's latest message, even when the handoff prompt, subagent reports, tool output, or repo differ.
-- **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (state the point directly), 收口 (say what concretely happens, e.g. 合并到 / 改为 / 统一用), 夹具 (write fixture). Applies to replies, files, commits, and PR text.
+- **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (state the point directly), 收口 (say what concretely happens, e.g. 合并到 / 改为 / 统一用), 夹具 (write fixture), 旧壳 / 新壳 / 继承壳 / 薄壳 / 空壳 (write wrapper or the actual subclass). Applies to replies, files, commits, and PR text.
 - Write plainly without jargon or buzzwords; keep technical terms in English (`import`, lazy initialization, etc.) and explain in plain Chinese around them; skip forced analogies.
 
 ## Git Workflow
