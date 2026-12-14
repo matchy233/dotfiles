@@ -30,7 +30,7 @@ jobs:
 
       - name: Sync all active forks
         env:
-          FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_CLASSIC_TOKEN || secrets.FORK_SYNC_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
           EXCLUDE_REPOS: ${{ vars.FORK_SYNC_EXCLUDE }},${{ inputs.exclude }}
         run: |

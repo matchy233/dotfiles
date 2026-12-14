@@ -95,7 +95,7 @@ Fields per `paseoHosts` entry:
 
 - **Dynamic discovery**: queries all non-archived, non-disabled forks owned by the repository owner via GraphQL so newly forked repositories are included automatically without adding workflow files to individual forks.
 - **Strict fast-forward only**: checks each fork against its upstream default branch name (`compare` API) and calls GitHub's `POST /repos/{owner}/{repo}/merge-upstream` only when the fork branch is strictly behind upstream (`behind_by == 0`). Forks that are ahead, diverged, missing the upstream default branch, or hit a conflict are skipped and listed in the GitHub Actions job summary without failing the run.
-- **Required secret**: add a repository Actions secret named `FORK_SYNC_TOKEN` (a Fine-grained PAT covering **All repositories** with **Contents: Read and write**, plus **Workflows: Read and write** if upstream repos modify `.github/workflows/`; or a Classic PAT with `repo` and `workflow` scopes).
+- **Required secret**: add a repository Actions secret named `FORK_SYNC_CLASSIC_TOKEN` (a Classic PAT with `repo` and `workflow` scopes; preferred because Fine-grained PATs can be blocked by upstream organizations' token lifetime or access policies even on public repos). `FORK_SYNC_TOKEN` is also accepted as a fallback.
 - **Optional exclusions**: set a repository Actions variable `FORK_SYNC_EXCLUDE` (comma-separated repo names, e.g. `repo-a,owner/repo-b`) or pass `--exclude` locally.
 - **Local use**: `python scripts/sync-forks.py --dry-run` falls back to `gh auth token` when `FORK_SYNC_TOKEN` / `GH_TOKEN` are unset.
 
