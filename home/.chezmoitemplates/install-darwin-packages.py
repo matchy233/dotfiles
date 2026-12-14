@@ -71,9 +71,6 @@ def _install_quarto() -> None:
 def _run_unix_installer(tool: str, home: Path) -> None:
     installers = {
         "rustup": ("https://sh.rustup.rs", ["-y", "--no-modify-path", "--no-update-default-toolchain"], {}),
-        "uv": ("https://astral.sh/uv/install.sh", [], {"UV_INSTALL_DIR": str(home / ".local/bin"), "UV_NO_MODIFY_PATH": "1"}),
-        "pixi": ("https://pixi.sh/install.sh", [], {"PIXI_BIN_DIR": str(home / ".local/bin"), "PIXI_NO_PATH_UPDATE": "1"}),
-        "mise": ("https://mise.run", [], {"MISE_INSTALL_PATH": str(home / ".local/bin/mise"), "MISE_QUIET": "1"}),
     }
     if tool == "quarto":
         _install_quarto()

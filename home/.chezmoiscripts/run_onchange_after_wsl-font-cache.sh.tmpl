@@ -1,6 +1,7 @@
 {{- if eq .chezmoi.os "linux" -}}
 {{- if contains "microsoft" (.chezmoi.kernel.osrelease | lower) -}}
 #!/bin/sh
+# fonts-conf-sha256: {{ include "dot_config/fontconfig/fonts.conf.tmpl" | sha256sum }}
 set -eu
 
 fc-cache -f

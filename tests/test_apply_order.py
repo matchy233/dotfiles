@@ -29,6 +29,7 @@ CHECKED = {
     "90-install-agent-skills",
     "91-bootstrap-ub-tools",
     "96-install-default-python",
+    "wsl-font-cache",
 }
 
 

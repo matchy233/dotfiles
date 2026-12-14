@@ -82,6 +82,5 @@ Library
 .profile
 {{- end }}
 {{- end }}
-.codex/rules/default.rules
 **/__pycache__
 **/__pycache__/**
