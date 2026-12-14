@@ -21,7 +21,7 @@ Internalize and follow PEP 20. In particular:
 
 ## Type Annotations
 
-Use modern built-in generics and union syntax (`list`, `dict`, `tuple`, `set`, `X | None`), matching Ruff `UP` rules and Python 3.11+:
+Annotate all function parameters and return types (including `-> None` on test functions). Use modern built-in generics and union syntax (`list`, `dict`, `tuple`, `set`, `X | None`), matching Ruff `UP` rules and Python 3.11+:
 
 ```python
 # Yes
