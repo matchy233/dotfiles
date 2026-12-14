@@ -176,10 +176,10 @@
     },
     "macos": {
       "source": "matchy233/skills",
-      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
+      "commit": "ad2d29164770eca5de36137f8e874746d6c769b9",
       "sourceType": "github",
       "skillPath": "skills/macos/SKILL.md",
-      "computedHash": "630a19f7d57f2a53c00490136fdb6784fa8661781824584093173a7d89bc840c",
+      "computedHash": "c9f0e6e1ecc557a1fad2c12ae8c33d7c3b4e6886dfad82d638a6bee210e9aedb",
       "installMode": "copy"
     },
     "maintain-formal-verification-skill": {
@@ -224,10 +224,10 @@
     },
     "reflect": {
       "source": "matchy233/skills",
-      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
+      "commit": "ad2d29164770eca5de36137f8e874746d6c769b9",
       "sourceType": "github",
       "skillPath": "skills/reflect/SKILL.md",
-      "computedHash": "c77de3f0767bc07b3c14c59c0b6efd1540dd59a3ebac8a0a702067422c278654",
+      "computedHash": "021a09cdc80275438a0fa04b020f642a77c2260e3e5c9c50def5274c431f4020",
       "installMode": "copy"
     },
     "reframe": {
