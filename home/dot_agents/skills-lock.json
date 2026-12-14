@@ -103,6 +103,14 @@
       "computedHash": "c215107fb38b78cd6ea7f39b0c7aeeb9465d934722f86d302d525dc9425e3ede",
       "installMode": "copy"
     },
+    "fetch-paper": {
+      "source": "matchy233/skills",
+      "commit": "77c6dfbfbb3ac51da70aa4ff5331af2b46b0d105",
+      "sourceType": "github",
+      "skillPath": "skills/fetch-paper/SKILL.md",
+      "computedHash": "33141e04dc70536d484d3cb1e8fcfbe700e5224837a85793034b2bb25d9b1c9b",
+      "installMode": "copy"
+    },
     "figure-it-out": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
@@ -261,12 +269,28 @@
       "skillPath": "skills/skill-creator/SKILL.md",
       "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc"
     },
+    "slides": {
+      "source": "matchy233/skills",
+      "commit": "77c6dfbfbb3ac51da70aa4ff5331af2b46b0d105",
+      "sourceType": "github",
+      "skillPath": "skills/slides/SKILL.md",
+      "computedHash": "6bbd473de2569d3101865e429536bfee3a6c592aebf5d58041da039de2896c69",
+      "installMode": "copy"
+    },
     "socratic-tutor": {
       "source": "janestreet/agent_skills",
       "commit": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
       "sourceType": "github",
       "skillPath": "socratic-tutor/SKILL.md",
       "computedHash": "a472e23a8edf96c9a28b6e4ddb07ccab849a223231b05068dd9d276991776fc4",
+      "installMode": "copy"
+    },
+    "speak-human": {
+      "source": "matchy233/skills",
+      "commit": "77c6dfbfbb3ac51da70aa4ff5331af2b46b0d105",
+      "sourceType": "github",
+      "skillPath": "skills/speak-human/SKILL.md",
+      "computedHash": "b1bed76b9cc6a8c7effb7c4f6ddf9888a88546308aa53283c503a4f4a75eec3c",
       "installMode": "copy"
     },
     "statechart": {
