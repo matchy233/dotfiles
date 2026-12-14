@@ -96,7 +96,7 @@ class DarwinPackagesTest(unittest.TestCase):
         self.assertTrue(any(command[0] == "sh" and "--no-modify-path" in command for command in commands))
 
     def test_without_zerobrew_the_formulas_wait_for_the_next_apply(self) -> None:
-        packages = [{"name": "mise", "brew": "mise"}, {"name": "quarto", "installer": "quarto"}]
+        packages = [{"name": "mise", "brew": "mise"}]
         commands = []
 
         with self.assertRaisesRegex(SystemExit, "mise"):
@@ -106,16 +106,6 @@ class DarwinPackagesTest(unittest.TestCase):
         at_a_terminal = []
         self.install({}, [], tty=True, commands=at_a_terminal)
         self.assertTrue(any("zerobrew.rs/install" in " ".join(command) for command in at_a_terminal))
-
-    def test_quarto_comes_from_conda_forge_because_zerobrew_cannot_install_its_pkg(self) -> None:
-        packages = [{"name": "quarto", "installer": "quarto"}]
-        pixi = "/opt/zerobrew/bin/pixi"
-
-        commands = self.install({"zb": ZB, "pixi": pixi}, packages)[0]
-
-        self.assertIn([pixi, "global", "install", "quarto"], commands)
-        installed = self.install({"zb": ZB, "pixi": pixi, "quarto": "/Users/someone/.pixi/bin/quarto"}, packages)[0]
-        self.assertNotIn([pixi, "global", "install", "quarto"], installed)
 
     def test_cross_platform_scripts_defer_annotations_for_macos_python39(self) -> None:
         for rel in (

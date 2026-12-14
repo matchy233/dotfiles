@@ -29,16 +29,20 @@ def mise_tools(os_name: str, role: str, release: str = "generic") -> dict:
 
 
 WSL = "microsoft-standard-WSL2"
-LINUX_BASE = {"delta", "gitleaks", "lazygit", "pnpm", "starship"}
-LINUX_DEV = {"pixi", "typst"}
+COMMON_BASE = {
+    "node", "pnpm", "uv", "starship", "delta", "gitleaks", "lazygit",
+    "gh", "fzf", "ripgrep", "fd", "bat", "jq", "zoxide",
+}
+DEV_TOOLS = {"pixi", "typst", "claude", "codex", "pi", "agy"}
 EXPECTED_TOOLS = {
-    ("windows", "desktop", "generic"): {"node"},
-    ("darwin", "server", "generic"): {"node", "op"},
-    ("darwin", "desktop", "generic"): {"node", "op", "codex"},
-    ("linux", "server", "generic"): {"node", "op"} | LINUX_BASE,
-    ("linux", "desktop", "generic"): {"node", "op", "codex"} | LINUX_BASE | LINUX_DEV,
-    ("linux", "server", WSL): {"node"} | LINUX_BASE,
-    ("linux", "dev", WSL): {"node", "codex"} | LINUX_BASE | LINUX_DEV,
+    ("windows", "server", "generic"): COMMON_BASE | {"op"},
+    ("windows", "desktop", "generic"): COMMON_BASE | {"op"} | DEV_TOOLS,
+    ("darwin", "server", "generic"): COMMON_BASE | {"op"},
+    ("darwin", "desktop", "generic"): COMMON_BASE | {"op"} | DEV_TOOLS,
+    ("linux", "server", "generic"): COMMON_BASE | {"op"},
+    ("linux", "desktop", "generic"): COMMON_BASE | {"op"} | DEV_TOOLS,
+    ("linux", "server", WSL): COMMON_BASE,
+    ("linux", "dev", WSL): COMMON_BASE | DEV_TOOLS,
 }
 
 

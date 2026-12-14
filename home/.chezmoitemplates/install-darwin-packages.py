@@ -60,19 +60,10 @@ def _install_formulas(formulas: list[str], zb: str) -> list[str]:
     ]
 
 
-def _install_quarto() -> None:
-    # zerobrew cannot install the quarto cask, which is a .pkg.
-    pixi = shutil.which("pixi")
-    if pixi:
-        subprocess.run([pixi, "global", "install", "quarto"], check=True)
-
-
 def _run_unix_installer(tool: str, home: Path) -> None:
     installers = {
         "rustup": ("https://sh.rustup.rs", ["-y", "--no-modify-path", "--no-update-default-toolchain"], {}),
     }
-    if tool == "quarto":
-        _install_quarto()
     if tool not in installers:
         return
     url, args, extra_env = installers[tool]

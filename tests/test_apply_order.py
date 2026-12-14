@@ -21,7 +21,6 @@ SCRIPTS = ROOT / "home/.chezmoiscripts"
 CHECKED = {
     "20-install-packages",
     "22-mise-install",
-    "24-install-agent-clis",
     "25-paseo-daemon",
     "30-install-fonts",
     "32-agy-auto-compact",
@@ -45,19 +44,6 @@ class ApplyOrderTest(unittest.TestCase):
     def test_every_run_onchange_script_was_checked_for_silent_success(self) -> None:
         found = {path.name.split("_after_")[1].split(".")[0] for path in SCRIPTS.glob("run_onchange_*")}
         self.assertEqual(found, CHECKED)
-
-    @unittest.skipIf(sys.platform == "win32", "irm | iex already fails when the download does")
-    def test_an_agent_cli_that_could_not_be_downloaded_is_retried(self) -> None:
-        script = load_script(ROOT / "home/.chezmoitemplates/install-agent-clis.py")
-        unreachable = {name: ("sh", "file:///nonexistent/install.sh") for name in script.UNIX_INSTALLERS}
-        with (
-            tempfile.TemporaryDirectory() as home,
-            mock.patch.dict(script.UNIX_INSTALLERS, unreachable),
-            mock.patch.object(script.shutil, "which", return_value=None),
-            mock.patch("builtins.print"),
-        ):
-            quiet = lambda command, **kwargs: subprocess.run(command, capture_output=True, **kwargs)
-            self.assertEqual(script.install_agent_clis(Path(home), "dev", runner=quiet), 1)
 
     @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
     def test_ub_tools_that_were_not_cloned_are_built_on_a_later_apply(self) -> None:

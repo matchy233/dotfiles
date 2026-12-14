@@ -2,25 +2,31 @@
 minimum_release_age = "0s"
 
 [tools]
+# Cross-platform runtimes, standalone single-binary CLIs, and coding agent CLIs.
+# System bootstrap tools, OS-library CLIs, and GUI apps stay in packages.yaml.
 node = "lts"
-{{- $dev := has (dig "role" "server" .) (list "dev" "desktop") }}
-{{- if or (eq .chezmoi.os "darwin") (eq (includeTemplate "mise-native-linux" .) "true") }}
-# Windows takes op from scoop; WSL calls the Windows op.exe (dot_zshrc.wsl.tmpl).
-op = "latest"
-{{- end }}
-{{- if and (ne .chezmoi.os "windows") $dev }}
-# Windows takes codex from scoop (.chezmoidata/packages.yaml).
-codex = "latest"
-{{- end }}
-{{- if eq .chezmoi.os "linux" }}
-# Ubuntu's apt lags or lacks these; macOS and Windows keep them in packages.yaml.
+pnpm = "latest"
+uv = "latest"
+starship = "latest"
 delta = "latest"
 gitleaks = "latest"
 lazygit = "latest"
-pnpm = "latest"
-starship = "latest"
-{{- if $dev }}
+gh = "latest"
+fzf = "latest"
+ripgrep = "latest"
+fd = "latest"
+bat = "latest"
+jq = "latest"
+zoxide = "latest"
+{{- if not (includeTemplate "is-wsl" .) }}
+# WSL calls the Windows op.exe (dot_zshrc.wsl.tmpl) so 1Password desktop approval works.
+op = "latest"
+{{- end }}
+{{- if has (dig "role" "server" .) (list "dev" "desktop") }}
 pixi = "latest"
 typst = "latest"
-{{- end }}
+claude = "latest"
+codex = "latest"
+pi = "latest"
+agy = "latest"
 {{- end }}
