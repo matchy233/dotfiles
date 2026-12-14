@@ -118,8 +118,9 @@ class GitHubClient:
             raise GitHubAPIError(0, "could not determine authenticated GitHub user")
         return str(login)
 
-    def list_fork_nodes(self, owner: str) -> list[dict]:
+    def list_fork_nodes(self, owner: str) -> tuple[list[dict], list[SyncOutcome]]:
         nodes: list[dict] = []
+        node_errors: list[SyncOutcome] = []
         cursor: str | None = None
         while True:
             payload = self._request(
@@ -127,19 +128,26 @@ class GitHubClient:
                 f"{API_ROOT}/graphql",
                 {"query": FORKS_QUERY, "variables": {"owner": owner, "cursor": cursor}},
             )
-            if payload.get("errors"):
-                messages = "; ".join(
-                    str(item.get("message", item)) for item in payload["errors"]
-                )
-                raise GitHubAPIError(0, f"GraphQL error: {messages}")
             user = (payload.get("data") or {}).get("user")
+            errors = payload.get("errors") or []
             if user is None:
+                if errors:
+                    messages = "; ".join(
+                        str(item.get("message", item)) for item in errors
+                    )
+                    raise GitHubAPIError(0, f"GraphQL error: {messages}")
                 raise GitHubAPIError(404, f"GitHub user '{owner}' not found")
             repos = user["repositories"]
-            nodes.extend(repos.get("nodes") or [])
+            page_nodes = repos.get("nodes") or []
+            if errors:
+                page_errors, fatal = _extract_node_errors(errors, page_nodes)
+                if fatal:
+                    raise GitHubAPIError(0, f"GraphQL error: {'; '.join(fatal)}")
+                node_errors.extend(page_errors)
+            nodes.extend(page_nodes)
             page_info = repos["pageInfo"]
             if not page_info.get("hasNextPage"):
-                return nodes
+                return nodes, node_errors
             cursor = page_info.get("endCursor")
 
     def compare(self, fork: Fork) -> dict:
@@ -158,6 +166,29 @@ class GitHubClient:
             f"{API_ROOT}/repos/{repo}/merge-upstream",
             {"branch": branch},
         )
+
+
+def _extract_node_errors(
+    errors: list[dict], page_nodes: list[dict]
+) -> tuple[list[SyncOutcome], list[str]]:
+    outcomes: list[SyncOutcome] = []
+    fatal: list[str] = []
+    for item in errors:
+        message = str(item.get("message", item))
+        match item.get("path"):
+            case ["user", "repositories", "nodes", int(idx), *_] if (
+                0 <= idx < len(page_nodes)
+            ):
+                repo = str(page_nodes[idx]["nameWithOwner"])
+                outcomes.append(SyncOutcome(repo, "-", "error", message))
+            case _:
+                fatal.append(message)
+    return outcomes, fatal
+
+
+def _is_excluded(repo: str, excluded: set[str]) -> bool:
+    name = repo.split("/", 1)[1]
+    return repo.lower() in excluded or name.lower() in excluded
 
 
 def _error_message(err: urllib_error.HTTPError) -> str:
@@ -200,8 +231,7 @@ def parse_fork_node(node: dict, excluded: set[str]) -> Fork | None:
     if not upstream_branch:
         return None
     repo = str(node["nameWithOwner"])
-    name = repo.split("/", 1)[1]
-    if repo.lower() in excluded or name.lower() in excluded:
+    if _is_excluded(repo, excluded):
         return None
     default_branch, default_oid = _ref_name_and_oid(node.get("defaultBranchRef"))
     return Fork(
@@ -431,7 +461,7 @@ def main(argv: list[str]) -> int:
             or os.environ.get("GITHUB_REPOSITORY_OWNER", "").strip()
             or client.viewer_login()
         )
-        nodes = client.list_fork_nodes(owner)
+        nodes, node_errors = client.list_fork_nodes(owner)
     except GitHubAPIError as err:
         print(f"failed to list forks: {err}", file=sys.stderr)
         return 1
@@ -448,6 +478,9 @@ def main(argv: list[str]) -> int:
                     lambda fork: sync_fork(client, fork, dry_run=args.dry_run), forks
                 )
             )
+
+    outcomes.extend(err for err in node_errors if not _is_excluded(err.repo, excluded))
+    outcomes.sort(key=lambda outcome: outcome.repo.lower())
 
     summary_target = args.summary_file or os.environ.get("GITHUB_STEP_SUMMARY", "")
     return _report_outcomes(

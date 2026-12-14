@@ -451,6 +451,81 @@ class SyncForksTest(unittest.TestCase):
         self.assertIn("connection refused", err)
         self.assertNotIn("HTTP ", err)
 
+    def test_per_node_graphql_error_reports_one_repo_and_syncs_the_rest(self) -> None:
+        self.github.pages = [
+            {
+                "data": {
+                    "user": {
+                        "repositories": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [
+                                make_fork_node(
+                                    "octocat/blocked-repo",
+                                    parent_repo=None,
+                                ),
+                                make_fork_node(
+                                    "octocat/ok-repo",
+                                    default_oid="111",
+                                    parent_repo="up/ok-repo",
+                                    parent_oid="111",
+                                ),
+                                make_fork_node(
+                                    "octocat/ignored-blocked",
+                                    parent_repo=None,
+                                ),
+                            ],
+                        }
+                    }
+                },
+                "errors": [
+                    {
+                        "type": "FORBIDDEN",
+                        "path": ["user", "repositories", "nodes", 0, "parent"],
+                        "message": "org forbids fine-grained PAT",
+                    },
+                    {
+                        "type": "FORBIDDEN",
+                        "path": ["user", "repositories", "nodes", 2, "parent"],
+                        "message": "org forbids fine-grained PAT",
+                    },
+                ],
+            }
+        ]
+
+        code, out, err = self.run_cli(["--exclude", "ignored-blocked"])
+
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        self.assertIn(
+            "[up_to_date] octocat/ok-repo (main): already matches upstream", out
+        )
+        self.assertIn(
+            "[error] octocat/blocked-repo (-): org forbids fine-grained PAT", out
+        )
+        self.assertNotIn("ignored-blocked", out)
+        self.assertIn("Summary: 0 synced, 1 up_to_date, 0 skipped, 1 errors", out)
+
+        # A non-node GraphQL error with partial data still fails the whole discovery.
+        self.github.pages = [
+            {
+                "data": {
+                    "user": {
+                        "repositories": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [],
+                        }
+                    }
+                },
+                "errors": [
+                    {"path": ["user", "repositories", "nodes", 0], "message": "boom"}
+                ],
+            }
+        ]
+        code, _, err = self.run_cli([])
+        self.assertEqual(code, 1)
+        self.assertIn("GraphQL error: boom", err)
+        self.assertNotIn("HTTP ", err)
+
     def test_explicit_owner_and_empty_fork_list(self) -> None:
         self.set_pages([])
         code, out, err = self.run_cli(["--owner", "custom-owner"])
