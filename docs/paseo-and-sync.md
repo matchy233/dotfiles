@@ -89,6 +89,16 @@ Fields per `paseoHosts` entry:
 - **Remote Windows**: runs via a temporary interactive scheduled task (`chezmoi-sync-hosts`) in the logged-in desktop session because scoop/uv junctions and symlinks do not resolve cleanly over SSH.
 - **Remote Paseo updates**: remote hosts receive `CHEZMOI_SYNC_REMOTE=1` so outdated running Paseo instances can be stopped and updated; the machine invoking `sync-hosts.py` never receives it.
 
+## GitHub Fork Sync (`scripts/sync-forks.py` & `.github/workflows/sync-forks.yml`)
+
+`.github/workflows/sync-forks.yml` runs `python3 scripts/sync-forks.py` every 6 hours (and on manual `workflow_dispatch`, with optional `dry_run` and `exclude` inputs):
+
+- **Dynamic discovery**: queries all non-archived, non-disabled forks owned by the repository owner via GraphQL so newly forked repositories are included automatically without adding workflow files to individual forks.
+- **Strict fast-forward only**: checks each fork against its upstream default branch name (`compare` API) and calls GitHub's `POST /repos/{owner}/{repo}/merge-upstream` only when the fork branch is strictly behind upstream (`behind_by == 0`). Forks that are ahead, diverged, missing the upstream default branch, or hit a conflict are skipped and listed in the GitHub Actions job summary without failing the run.
+- **Required secret**: add a repository Actions secret named `FORK_SYNC_TOKEN` (a Fine-grained PAT covering **All repositories** with **Contents: Read and write**, plus **Workflows: Read and write** if upstream repos modify `.github/workflows/`; or a Classic PAT with `repo` and `workflow` scopes).
+- **Optional exclusions**: set a repository Actions variable `FORK_SYNC_EXCLUDE` (comma-separated repo names, e.g. `repo-a,owner/repo-b`) or pass `--exclude` locally.
+- **Local use**: `python scripts/sync-forks.py --dry-run` falls back to `gh auth token` when `FORK_SYNC_TOKEN` / `GH_TOKEN` are unset.
+
 ## Publish Check (`.githooks/pre-push`)
 
 Enabled automatically on every apply by `home/.chezmoiscripts/run_after_94-enable-git-hooks.py`. Before any push, `.githooks/check_publish.py` scans all unpublished commits (commit messages, file paths, and added lines):

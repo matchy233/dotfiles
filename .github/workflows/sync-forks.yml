@@ -1,0 +1,41 @@
+name: Sync Forks
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report fast-forwards without updating any fork"
+        type: boolean
+        default: false
+      exclude:
+        description: "Comma-separated repo names (name or owner/name) to skip"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-forks
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync all active forks
+        env:
+          FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          EXCLUDE_REPOS: ${{ vars.FORK_SYNC_EXCLUDE }},${{ inputs.exclude }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/sync-forks.py "${args[@]}"

@@ -2,16 +2,17 @@
 
 Personal [chezmoi](https://www.chezmoi.io/) repository managing shell setups, packages, unified themes, AI coding agents (`~/.agents`, Claude Code, Codex, Antigravity CLI, pi), and [Paseo](https://github.com/matchy233/paseo) across Windows, Linux/WSL, and macOS.
 
-The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level files (`README.md`, `docs/`, `scripts/`, `tests/`, `setup.ps1`, `userscripts/`) are not copied into `$HOME`.
+The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level files (`.github/`, `README.md`, `docs/`, `scripts/`, `tests/`, `setup.ps1`, `userscripts/`) are not copied into `$HOME`.
 
 ## Repo Layout
 
 ```text
 .
 |-- .chezmoiroot              # points chezmoi at home/
+|-- .github/workflows/        # scheduled GitHub fork upstream sync
 |-- .githooks/                # pre-push privacy and gitleaks check
 |-- docs/                     # detailed reference docs
-|-- scripts/                  # multi-host sync and Windows Terminal scheme helper
+|-- scripts/                  # multi-host sync, fork sync, and Windows Terminal scheme helper
 |-- setup.ps1                 # Windows bootstrap (symlink check + legacy backup + apply)
 |-- tests/                    # unittest suite
 |-- userscripts/              # Tampermonkey scripts (installed by raw URL)
