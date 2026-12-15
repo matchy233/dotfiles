@@ -22,22 +22,22 @@
     "autoArchiveAfterMerge": true,
     "agentProfiles": [
       {
+        "id": "opus-design",
+        "name": "Opus 5.5 · General & planning",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "Default for new interactive threads and non-UI execution needing judgment (backend, business logic, refactors, bug fixes, tests). Use for plans, discussion, coordination (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
+      },
+      {
         "id": "opus-ui",
         "name": "Opus 5.5 · UI work",
         "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "auto",
         "thinkingOptionId": "medium",
-        "notes": "Use for UI / frontend implementation: components, styling, layout, client-side visual polish. Also the default for interactive discussion threads."
-      },
-      {
-        "id": "opus-design",
-        "name": "Opus 5.5 · Plans & design",
-        "provider": "claude",
-        "model": "claude-opus-5-5",
-        "modeId": "auto",
-        "thinkingOptionId": "high",
-        "notes": "Use for plans, discussion, coordination (the /crew planner), logic and architecture design, and UI design drafts. Normal UI implementation uses 'Opus 5.5 · UI work'."
+        "notes": "Use for UI / frontend implementation: components, styling, layout, client-side visual polish."
       },
       {
         "id": "opus-orchestrator",
@@ -50,12 +50,12 @@
       },
       {
         "id": "sonnet-general",
-        "name": "Sonnet 5.5 · General",
+        "name": "Sonnet 5.5 · Manual only",
         "provider": "claude",
         "model": "claude-sonnet-5-5",
         "modeId": "auto",
         "thinkingOptionId": "high",
-        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
+        "notes": "Manual selection only. Never select automatically for delegation or fallback."
       },
       {
         "id": "gemini-hydrogen-general",
@@ -64,7 +64,7 @@
         "model": "gemini-4-hydrogen",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Sonnet, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
+        "notes": "Execution needing judgment (non-UI): backend, business logic, refactors, bug fixes, tests. Order: Opus, then Hydrogen, then Pi DeepSeek with exact steps. Never for UI/UX design."
       },
       {
         "id": "codex-sol-orchestrator",

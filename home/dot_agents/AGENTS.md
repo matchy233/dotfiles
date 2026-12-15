@@ -41,10 +41,10 @@
 
 ## Subagent Model Routing (Paseo)
 
-Keep interactive threads on the user's model. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
+Default new interactive threads to Opus 5.5 (high). Keep the user's explicit model choice. Sonnet 5.5 is for manual selection only, never automatic delegation or fallback. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
 
 - **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may run on `claude-opus-5-5`, `gemini-4-neon`, or `gpt-6.2-sol`. Prefer Opus for delegated UI (`effort: medium`) and performance issues (`effort: high`); this does not bar an interactive Opus thread from non-UI code.
-- **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-sonnet-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
+- **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-opus-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
 - **Light work** (read-only exploration, lookup, summaries, swarm fan-out, test runs, git chores): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model), `claude-haiku-5-5` (`plan` mode), `gpt-6-luna`.
 - **Review** (read-only; reply pass/block with <=3 blocking points, 15 lines max): `gpt-6.3-astra`, `gemini-4-carbon`, `claude-fable-5-2`, preferring a provider other than the implementer's. Keep these top-tier reviewers read-only — never use them to write code or run actual tests unless investigating a severe bug.
 - **Acting on review findings** (reviewer subagents, `interrogate`, bot or pasted reviews): a finding may be wrong, so act only on one you can trace in the code or reproduce, and never reshape the design on an unverified one. Treat each user ruling (e.g. "assume `clone` never panics") as a fixed constraint: put it in every later reviewer brief and `interrogate` intent, and drop findings that re-raise it.
