@@ -1,0 +1,12 @@
+#!/bin/sh
+{{- if and (eq .chezmoi.os "darwin") (eq (dig "role" "server" .) "desktop") }}
+for cli in "$HOME/Applications/Paseo.app/Contents/Resources/bin/paseo" "/Applications/Paseo.app/Contents/Resources/bin/paseo"; do
+  if [ -x "$cli" ]; then
+    exec "$cli" "$@"
+  fi
+done
+echo "Paseo CLI not found in Paseo.app; install Paseo Desktop first." >&2
+exit 1
+{{- else }}
+exec "$HOME/.local/share/paseo/npm/bin/paseo" "$@"
+{{- end }}

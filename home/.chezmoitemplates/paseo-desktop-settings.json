@@ -1,0 +1,13 @@
+{{- /* Paseo Desktop writes version, migrations, and other keys here; merge only the managed settings. */ -}}
+{{- $current := dict -}}
+{{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
+{{- $managed := dict "settings" (dict
+  "releaseChannel" "nightly"
+  "updates" (dict "mode" "automatic")
+  "notifications" (dict "playSound" true)
+  "daemon" (dict "manageBuiltInDaemon" true "keepRunningAfterQuit" true)
+) -}}
+{{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
+{{- if not (hasKey $merged "version") }}{{- $_ := set $merged "version" 1 -}}{{- end -}}
+{{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
+{{ end -}}

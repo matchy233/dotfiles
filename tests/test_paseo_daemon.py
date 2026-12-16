@@ -2,6 +2,8 @@ import contextlib
 import io
 import json
 import plistlib
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,9 +17,10 @@ NEW_UNIT = "ExecStart=%h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.
 OLD_UNIT = "ExecStart=/usr/bin/zsh -ilc 'exec %h/.local/share/paseo/npm/bin/paseo daemon run --home %h/.paseo'\n"
 SHOW_LINGER = ["loginctl", "show-user", "paseo-user", "-p", "Linger", "--value"]
 ENABLE_LINGER = ["loginctl", "--no-ask-password", "enable-linger", "paseo-user"]
-FORK_VERSION = "0.18.1-matchy.12"
-UPSTREAM_VERSION = "0.18.1"
-FORK_URL = "https://github.com/matchy233/paseo/releases/latest/download/paseo-cli.tgz"
+NIGHTLY_VERSION = "0.21.5-nightly.20261215.2"
+STABLE_VERSION = "0.21.5"
+FORK_VERSION = "0.20.3-matchy.1"
+NIGHTLY_PACKAGE = "@getpaseo/cli@nightly"
 
 
 class DaemonTest(unittest.TestCase):
@@ -33,8 +36,8 @@ class DaemonTest(unittest.TestCase):
         self.loginctl_available = True
         self.unit_changed = False
         self.installed_version = None
-        self.release_version = FORK_VERSION
-        self.daemon_version = FORK_VERSION
+        self.release_version = NIGHTLY_VERSION
+        self.daemon_version = NIGHTLY_VERSION
 
     def fake_run(self, args, **kwargs):
         args = [str(arg) for arg in args]
@@ -138,47 +141,49 @@ class DaemonTest(unittest.TestCase):
                 self.npm_installs(),
                 [[
                     "/usr/bin/npm", "install", "-g", "--prefix", str(home / ".local/share/paseo/npm"),
-                    "--allow-remote=all", "--allow-scripts=esbuild,node-pty,msgpackr-extract", FORK_URL,
+                    "--allow-scripts=esbuild,node-pty,msgpackr-extract", NIGHTLY_PACKAGE,
                 ]],
             )
 
     def test_an_installed_cli_is_never_reinstalled_so_updates_from_the_app_stick(self):
         with tempfile.TemporaryDirectory() as directory:
-            code, _ = self.run_main(Path(directory), installed="0.19.0-matchy.23")
+            code, _ = self.run_main(Path(directory), installed="0.21.6-nightly.20261216.1")
 
         self.assertEqual(code, 0)
         self.assertEqual(self.npm_installs(), [])
         self.assertNotIn(["restart", "paseo.service"], self.systemctl())
 
-    def test_an_upstream_cli_is_replaced_and_the_service_restarted(self):
-        with tempfile.TemporaryDirectory() as directory:
-            code, _ = self.run_main(Path(directory), installed=UPSTREAM_VERSION)
+    def test_a_fork_or_stable_cli_is_replaced_and_the_service_restarted(self):
+        for installed in (FORK_VERSION, STABLE_VERSION):
+            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as directory:
+                self.setUp()
+                code, _ = self.run_main(Path(directory), installed=installed)
 
-        self.assertEqual(code, 0)
-        self.assertEqual(len(self.npm_installs()), 1)
-        self.assertIn(["restart", "paseo.service"], self.systemctl())
+                self.assertEqual(code, 0)
+                self.assertEqual(len(self.npm_installs()), 1)
+                self.assertIn(["restart", "paseo.service"], self.systemctl())
 
     def test_a_cli_with_an_unreadable_or_wrong_version_is_never_restarted(self):
         with tempfile.TemporaryDirectory() as directory:
             self.failing = {"--version"}
-            code, output = self.run_main(Path(directory), installed=FORK_VERSION)
+            code, output = self.run_main(Path(directory), installed=NIGHTLY_VERSION)
         self.assertEqual(code, 1)
         self.assertIn("installed CLI version", output)
         self.assertEqual((self.npm_installs(), self.systemctl()), ([], []))
 
         self.setUp()
-        self.release_version = UPSTREAM_VERSION
+        self.release_version = STABLE_VERSION
         with tempfile.TemporaryDirectory() as directory:
-            code, output = self.run_main(Path(directory), installed=UPSTREAM_VERSION)
+            code, output = self.run_main(Path(directory), installed=STABLE_VERSION)
         self.assertEqual(code, 1)
-        self.assertIn("fork", output)
+        self.assertIn("nightly", output)
         self.assertNotIn(["restart", "paseo.service"], self.systemctl())
 
     def test_the_old_install_is_kept_until_the_new_daemon_runs(self):
         for case, attribute, value, message in (
             ("never starts", "statuses", ["stopped"], "service.log"),
-            ("still upstream", "daemon_version", UPSTREAM_VERSION, FORK_VERSION),
-            ("older fork", "daemon_version", "0.18.1-matchy.11", FORK_VERSION),
+            ("still stable", "daemon_version", STABLE_VERSION, NIGHTLY_VERSION),
+            ("older nightly", "daemon_version", "0.21.5-nightly.20261215.1", NIGHTLY_VERSION),
             ("restart fails", "failing", {"restart"}, "Failed to connect to bus"),
         ):
             with self.subTest(case), tempfile.TemporaryDirectory() as directory:
@@ -190,20 +195,20 @@ class DaemonTest(unittest.TestCase):
                 self.assertIn(message, output)
                 self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
-    def test_a_failed_restart_is_retried_without_reinstalling_the_fork(self):
+    def test_a_failed_restart_is_retried_without_reinstalling_the_cli(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             self.failing = {"restart"}
-            self.assertEqual(self.run_main(home, installed=UPSTREAM_VERSION)[0], 1)
+            self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 1)
             self.failing.clear()
-            self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 0)
-            self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 0)
+            self.assertEqual(self.run_main(home, installed=NIGHTLY_VERSION)[0], 0)
+            self.assertEqual(self.run_main(home, installed=NIGHTLY_VERSION)[0], 0)
 
         self.assertEqual(len(self.npm_installs()), 1)
         self.assertEqual(self.systemctl().count(["restart", "paseo.service"]), 2)
 
     def test_when_npm_is_missing_or_fails_the_daemon_is_left_alone(self):
-        for npm, failing, message in ((None, set(), "npm"), ("/usr/bin/npm", {FORK_URL}, "E404 not found")):
+        for npm, failing, message in ((None, set(), "npm"), ("/usr/bin/npm", {NIGHTLY_PACKAGE}, "E404 not found")):
             with self.subTest(message), tempfile.TemporaryDirectory() as directory:
                 self.setUp()
                 self.npm, self.failing = npm, failing
@@ -220,7 +225,7 @@ class DaemonTest(unittest.TestCase):
         self.unit_changed = True
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            code, _ = self.run_main(home, installed=FORK_VERSION)
+            code, _ = self.run_main(home, installed=NIGHTLY_VERSION)
             share = home / ".local/share/paseo"
 
             self.assertEqual(code, 0)
@@ -291,7 +296,7 @@ class DaemonTest(unittest.TestCase):
             with self.subTest(unit=unit), tempfile.TemporaryDirectory() as directory:
                 self.commands.clear()
                 home = Path(directory)
-                code, output = self.run_main(home, installed=FORK_VERSION, unit=unit)
+                code, output = self.run_main(home, installed=NIGHTLY_VERSION, unit=unit)
 
                 self.assertEqual(code, 1)
                 self.assertIn("chezmoi apply --force ~/.config/systemd/user/paseo.service", output)
@@ -312,7 +317,7 @@ class DaemonTest(unittest.TestCase):
                 self.assertTrue((home / ".local/share/paseo/cli-0.17.4").exists())
 
                 self.failing.clear()
-                self.assertEqual(self.run_main(home, installed=FORK_VERSION)[0], 0)
+                self.assertEqual(self.run_main(home, installed=NIGHTLY_VERSION)[0], 0)
                 self.assertEqual(len(self.npm_installs()), 1)
                 self.assertEqual(self.systemctl().count(restart), 1)
 
@@ -348,7 +353,7 @@ class LaunchAgentTest(unittest.TestCase):
         self.polls_until_unloaded = 0
         self.failing = set()
         self.version = None
-        self.daemon_version = FORK_VERSION
+        self.daemon_version = NIGHTLY_VERSION
         self.commands = []
 
     def install(self, version):
@@ -365,7 +370,7 @@ class LaunchAgentTest(unittest.TestCase):
         elif args[1:] == ["--version"]:
             stdout = f"{self.version}\n"
         elif args[1:3] == ["install", "-g"]:
-            self.install(FORK_VERSION)
+            self.install(NIGHTLY_VERSION)
         elif args[1:3] == ["daemon", "status"]:
             stdout = json.dumps({"localDaemon": "running", "daemonVersion": self.daemon_version})
         return mock.Mock(returncode=code, stdout=stdout, stderr="Input/output error" if code else "")
@@ -432,7 +437,7 @@ class LaunchAgentTest(unittest.TestCase):
 
     def test_the_agent_is_loaded_once_and_reloaded_only_after_a_change(self):
         self.assertEqual(self.apply(), (0, ""))
-        self.assertEqual(self.version, FORK_VERSION)
+        self.assertEqual(self.version, NIGHTLY_VERSION)
         self.assertEqual(self.reload_steps(), ["bootout", "stop stray", "enable", "bootstrap", "kickstart"])
         self.assertIn(["launchctl", "bootstrap", "gui/501", str(self.plist)], self.commands)
         self.assertIn(["launchctl", "kickstart", "-k", AGENT], self.commands)
@@ -447,7 +452,7 @@ class LaunchAgentTest(unittest.TestCase):
         self.assertIn("kickstart", self.reload_steps())
         self.assertTrue(self.loaded)
 
-        self.install(UPSTREAM_VERSION)
+        self.install(FORK_VERSION)
         self.assertEqual(self.apply()[0], 0)
         self.assertIn("kickstart", self.reload_steps())
 
@@ -472,7 +477,7 @@ class LaunchAgentTest(unittest.TestCase):
         self.assertTrue(self.loaded)
 
     def test_a_daemon_on_the_wrong_version_fails_the_apply(self):
-        self.daemon_version = UPSTREAM_VERSION
+        self.daemon_version = STABLE_VERSION
 
         code, output = self.apply()
 
@@ -492,6 +497,42 @@ class LaunchAgentTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("chezmoi apply --force ~/Library/LaunchAgents/sh.paseo.daemon.plist", output)
                 self.assertEqual(self.commands, [])
+
+
+@unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+class DarwinDesktopLayoutTest(unittest.TestCase):
+    def managed(self, os_name: str, role: str) -> set[str]:
+        output = subprocess.run(
+            [
+                "chezmoi", "--source", str(ROOT), "managed",
+                "--override-data", json.dumps({"chezmoi": {"os": os_name}, "role": role}),
+            ],
+            capture_output=True, encoding="utf-8", check=True,
+        ).stdout
+        return set(output.splitlines())
+
+    def test_darwin_desktop_uses_paseo_app_without_npm_daemon_or_launch_agent(self) -> None:
+        desktop = self.managed("darwin", "desktop")
+        self.assertNotIn(".chezmoiscripts/25-paseo-daemon.py", desktop)
+        self.assertNotIn("Library/LaunchAgents/sh.paseo.daemon.plist", desktop)
+        self.assertIn("Library/Application Support/Paseo/desktop-settings.json", desktop)
+        self.assertIn(".local/bin/paseo", desktop)
+
+        dev = self.managed("darwin", "dev")
+        self.assertIn(".chezmoiscripts/25-paseo-daemon.py", dev)
+        self.assertIn("Library/LaunchAgents/sh.paseo.daemon.plist", dev)
+        self.assertNotIn("Library/Application Support/Paseo/desktop-settings.json", dev)
+
+        rendered = subprocess.run(
+            [
+                "chezmoi", "--source", str(ROOT), "execute-template",
+                "--override-data", json.dumps({"chezmoi": {"os": "darwin"}, "role": "desktop"}),
+                "--file", str(ROOT / "home/dot_local/bin/executable_paseo.tmpl"),
+            ],
+            capture_output=True, encoding="utf-8", check=True,
+        ).stdout
+        self.assertIn("Paseo.app/Contents/Resources/bin/paseo", rendered)
+        self.assertNotIn(".local/share/paseo/npm", rendered)
 
 
 if __name__ == "__main__":

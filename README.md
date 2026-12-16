@@ -1,6 +1,6 @@
 # dotfiles
 
-Personal [chezmoi](https://www.chezmoi.io/) repository managing shell setups, packages, unified themes, AI coding agents (`~/.agents`, Claude Code, Codex, Antigravity CLI, pi), and [Paseo](https://github.com/matchy233/paseo) across Windows, Linux/WSL, and macOS.
+Personal [chezmoi](https://www.chezmoi.io/) repository managing shell setups, packages, unified themes, AI coding agents (`~/.agents`, Claude Code, Codex, Antigravity CLI, pi), and [Paseo](https://github.com/getpaseo/paseo) across Windows, Linux/WSL, and macOS.
 
 The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level files (`.github/`, `README.md`, `docs/`, `scripts/`, `tests/`, `setup.ps1`, `userscripts/`) are not copied into `$HOME`.
 

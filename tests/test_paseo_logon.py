@@ -118,6 +118,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         parsed = json.loads(rendered)
         self.assertEqual(parsed["version"], 3)
         self.assertEqual(parsed["migrations"], {"legacy": True})
+        self.assertEqual(parsed["settings"]["releaseChannel"], "nightly")
         self.assertTrue(parsed["settings"]["daemon"]["keepRunningAfterQuit"])
 
 

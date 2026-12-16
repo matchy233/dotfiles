@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Keep Windows on the latest release of the Paseo fork.
+"""Keep Windows on the latest official release of Paseo.
 
-A missing app, the official build (app-update.yml names another repository) or
-an older fork version is replaced with the fork's latest release on the channel
-set in the app (beta includes pre-releases); a newer fork version is left alone.
-A running app is only killed for that during a remote sync
-(CHEZMOI_SYNC_REMOTE=1, set by scripts/sync-hosts.py), which ends its daemon's
-agents and starts Paseo again; on the machine the user is working on it is left
-running.
+A missing app, a fork build (app-update.yml names another repository), a
+non-nightly build when tracking nightly, or an older official version is
+replaced with the latest release on the configured channel (nightly or stable);
+a newer official build on that channel is left alone. A running app is only
+killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
+scripts/sync-hosts.py), which ends its daemon's agents and starts Paseo again;
+on the machine the user is working on it is left running.
 """
 
 import json
@@ -22,8 +22,10 @@ import tempfile
 import time
 import urllib.request
 
-FORK = "matchy233/paseo"
-RELEASES_API = f"https://api.github.com/repos/{FORK}/releases"
+UPSTREAM = "getpaseo/paseo"
+STABLE_RELEASE_API = f"https://api.github.com/repos/{UPSTREAM}/releases/latest"
+NIGHTLY_BASE = f"https://github.com/{UPSTREAM}/releases/download/0.0.0-nightly"
+NIGHTLY_FEED = f"{NIGHTLY_BASE}/nightly.yml"
 ARCHITECTURES = {"AMD64": "x64", "ARM64": "arm64"}
 EXIT_SECONDS = 10
 
@@ -90,33 +92,44 @@ def version_key(version):
     )
 
 
-def up_to_date(repository, version, tag):
-    return repository == FORK and bool(version) and version_key(version) >= version_key(tag)
+def up_to_date(repository, version, target_version, channel="nightly"):
+    if repository != UPSTREAM or not version:
+        return False
+    if channel == "nightly" and "-nightly." not in version:
+        return False
+    return version_key(version) >= version_key(target_version)
 
 
 def release_channel(settings):
     try:
-        return json.loads(settings.read_text(encoding="utf-8"))["settings"]["releaseChannel"]
+        channel = json.loads(settings.read_text(encoding="utf-8"))["settings"]["releaseChannel"]
     except (OSError, ValueError, KeyError, TypeError):
-        return "stable"
+        return "nightly"
+    return "stable" if channel == "stable" else "nightly"
+
+
+def parse_nightly_feed(text):
+    version_match = re.search(r"^version:\s*(\S+)", text, re.MULTILINE)
+    if not version_match:
+        return None
+    assets = [
+        {"name": name, "browser_download_url": f"{NIGHTLY_BASE}/{name}"}
+        for name in re.findall(r"^\s*-\s*url:\s*(\S+)", text, re.MULTILINE)
+    ]
+    return {"tag_name": version_match[1], "assets": assets}
 
 
 def latest_release(channel):
-    beta = channel == "beta"
-    # /releases/latest never returns a pre-release.
-    url = f"{RELEASES_API}?per_page=30" if beta else f"{RELEASES_API}/latest"
+    nightly = channel == "nightly"
+    url = NIGHTLY_FEED if nightly else STABLE_RELEASE_API
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
-            found = json.load(response)
+            if nightly:
+                return parse_nightly_feed(response.read().decode("utf-8"))
+            return json.load(response)
     except OSError as error:
-        print(f"paseo: cannot read the latest release of {FORK}: {error}")
+        print(f"paseo: cannot read the latest release of {UPSTREAM}: {error}")
         return None
-    return newest(found) if beta else found
-
-
-def newest(releases):
-    published = [release for release in releases if not release["draft"]]
-    return max(published, key=lambda release: version_key(release["tag_name"]), default=None)
 
 
 def download(url, destination):
@@ -137,10 +150,10 @@ def install(feed, release):
         print(f"paseo: installer exited with {done.returncode}")
         return 1
     now = installed_repository(feed)
-    if now != FORK:
+    if now != UPSTREAM:
         print(f"paseo: installed {release['tag_name']}, but the app still updates from {now}")
         return 1
-    print(f"paseo: installed {release['tag_name']} from {FORK}")
+    print(f"paseo: installed {release['tag_name']} from {UPSTREAM}")
     return 0
 
 
@@ -150,16 +163,17 @@ def main():
     app_dir = Path(os.environ["LOCALAPPDATA"]) / "Programs/Paseo"
     feed = app_dir / "resources/app-update.yml"
     settings = Path(os.environ["APPDATA"]) / "Paseo/desktop-settings.json"
-    release = latest_release(release_channel(settings))
+    channel = release_channel(settings)
+    release = latest_release(channel)
     if release is None:
         return 0 if feed.exists() else 1
     repository, version = installed_repository(feed), installed_version(app_dir)
-    if up_to_date(repository, version, release["tag_name"]):
+    if up_to_date(repository, version, release["tag_name"], channel):
         return 0
     have = f"{repository} {version}"
     was_running = paseo_running()
     if was_running and os.environ.get("CHEZMOI_SYNC_REMOTE") != "1":
-        print(f"paseo: {have} is not {FORK} {release['tag_name']}; quit Paseo and apply again to update")
+        print(f"paseo: {have} is not {UPSTREAM} {release['tag_name']}; quit Paseo and apply again to update")
         return 0
     if was_running:
         print(f"paseo: stopping Paseo ({have}) to install {release['tag_name']}")

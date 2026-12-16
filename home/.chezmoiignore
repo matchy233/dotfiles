@@ -64,16 +64,26 @@ Documents
 .local/bin/install-fonts.py
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
+{{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
 {{- if and (eq .chezmoi.os "linux") $daemonRole }}
 !.config/systemd
 !.config/systemd/user
 !.config/systemd/user/paseo.service
-{{- else if not (and (eq .chezmoi.os "darwin") $daemonRole) }}
+{{- else if not $cliDaemon }}
 .chezmoiscripts/25-paseo-daemon.py
+{{- end }}
+{{- if not (or $cliDaemon (and (eq .chezmoi.os "darwin") (eq $role "desktop"))) }}
 .local/bin/paseo
 {{- end }}
 {{- if not (and (eq .chezmoi.os "darwin") $daemonRole) }}
 Library
+{{- else }}
+{{- if ne $role "dev" }}
+Library/LaunchAgents
+{{- end }}
+{{- if ne $role "desktop" }}
+Library/Application Support
+{{- end }}
 {{- end }}
 {{- if not (includeTemplate "mise-native-linux" .) }}
 .bashrc

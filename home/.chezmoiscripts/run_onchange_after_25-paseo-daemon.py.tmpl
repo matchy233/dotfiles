@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Install the stable Paseo fork and run its daemon under user systemd or launchd.
+"""Install the official nightly Paseo CLI and run its daemon under user systemd or launchd.
 
-The app's "Update all hosts" owns upgrades after the fork is installed.
+The app's "Update all hosts" owns upgrades after the nightly CLI is installed.
 Restarting for a migration, unit or plist change ends agents running in the daemon.
 """
 # unit-sha256: {{ include "dot_config/private_systemd/private_user/paseo.service" | sha256sum }}
@@ -22,7 +22,7 @@ SERVICE = "paseo.service"
 UNIT = ".config/systemd/user/paseo.service"
 LABEL = "sh.paseo.daemon"
 PLIST = "Library/LaunchAgents/sh.paseo.daemon.plist"
-PACKAGE = "https://github.com/matchy233/paseo/releases/latest/download/paseo-cli.tgz"
+PACKAGE = "@getpaseo/cli@nightly"
 START_SECONDS = 30
 
 
@@ -55,7 +55,7 @@ def install_cli(prefix, env):
     # The daemon's updater derives this prefix from <prefix>/lib/node_modules and reinstalls there.
     done = run(
         [
-            npm, "install", "-g", "--prefix", prefix, "--allow-remote=all",
+            npm, "install", "-g", "--prefix", prefix,
             "--allow-scripts=esbuild,node-pty,msgpackr-extract", PACKAGE,
         ],
         env=env,
@@ -73,19 +73,23 @@ def cli_version(paseo, env):
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def ensure_fork(paseo, prefix, pending, env):
+def is_official_nightly(version):
+    return "-nightly." in version and "-matchy." not in version
+
+
+def ensure_nightly(paseo, prefix, pending, env):
     if paseo.exists():
         version = cli_version(paseo, env)
         if not version:
             print("paseo: cannot determine the installed CLI version")
             return ""
-        if "-matchy." in version:
+        if is_official_nightly(version):
             return version
     if not install_cli(prefix, env):
         return ""
     version = cli_version(paseo, env)
-    if "-matchy." not in version:
-        print("paseo: the npm install did not provide a working fork CLI")
+    if not is_official_nightly(version):
+        print("paseo: the npm install did not provide an official nightly CLI")
         return ""
     pending.touch()
     return version
@@ -232,7 +236,7 @@ def main():
     pending = share / ".chezmoi-restart-pending"
     path = os.pathsep.join([str(home / ".local/share/mise/shims"), str(home / ".local/bin"), *os.get_exec_path()])
     env = {**os.environ, "PATH": path}
-    version = ensure_fork(paseo, prefix, pending, env)
+    version = ensure_nightly(paseo, prefix, pending, env)
     if not version:
         return 1
     return reconcile(share, home, paseo, version, pending, env)

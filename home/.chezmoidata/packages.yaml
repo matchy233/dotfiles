@@ -28,8 +28,9 @@
 # Not listed here on purpose:
 #   age     run_before_00-install-age.py (needed before chezmoi decrypts anything)
 #   python  managed by uv (python.version below, run_onchange_after_96-install-default-python)
-#   Paseo   Windows: matchy233/paseo fork (run_after_89-install-paseo)
-#           Unix dev/desktop: fork CLI tarball via npm (run_onchange_after_25-paseo-daemon)
+#   Paseo   Windows: official getpaseo/paseo nightly (run_after_89-install-paseo)
+#           macOS desktop: Paseo.app manages itself on the nightly channel
+#           Linux / macOS dev: official @getpaseo/cli@nightly via npm (run_onchange_after_25-paseo-daemon)
 #   C++ on Linux: install-linux-packages.py also checks build-essential on dev and desktop.
 python:
   version: "3.14"
