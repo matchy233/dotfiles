@@ -26,9 +26,11 @@ LETTER = "V"
 DRIVE = f"{LETTER}:\\"
 LABEL = "DevDrive"
 GIB = 1024**3
-# Desktop has 2x2 TB disks and a 256 GiB cap, about one GiB per 15 GiB of physical storage.
+# A 2 TB system disk gets 256 GiB; smaller disks scale down to the nearest 8 GiB.
 MAX_SIZE_GIB = 256
-DISK_GIB_PER_DEV_DRIVE_GIB = 15
+DEV_DRIVE_GIB_PER_TB = 128
+SIZE_STEP_GIB = 8
+TB = 1000**4
 # Format-Volume -DevDrive refuses volumes under 50 GB.
 MIN_SIZE_GIB = 50
 HWND_BROADCAST = 0xFFFF
@@ -83,27 +85,31 @@ def broadcast_environment_change() -> None:
     )
 
 
-def total_physical_disk_gib() -> int:
+def system_disk_bytes() -> int:
+    letter = os.environ.get("SystemDrive", "C:")[0]
     result = subprocess.run(
         [
             "powershell.exe",
             "-NoProfile",
             "-Command",
-            "(Get-PhysicalDisk | Where-Object BusType -ne 'File Backed Virtual' | Measure-Object Size -Sum).Sum",
+            f"(Get-Partition -DriveLetter {letter} | Get-Disk).Size",
         ],
         capture_output=True,
         text=True,
         check=False,
     )
     try:
-        return int(float(result.stdout.strip())) // GIB
+        return int(result.stdout.strip())
     except ValueError:
         return 0
 
 
 def dev_drive_size_gib(free_gib: int) -> int:
-    total_gib = total_physical_disk_gib()
-    proportional = round(total_gib / DISK_GIB_PER_DEV_DRIVE_GIB) if total_gib else MAX_SIZE_GIB
+    disk_bytes = system_disk_bytes()
+    if disk_bytes:
+        proportional = round(disk_bytes / TB * DEV_DRIVE_GIB_PER_TB / SIZE_STEP_GIB) * SIZE_STEP_GIB
+    else:
+        proportional = MAX_SIZE_GIB
     return min(MAX_SIZE_GIB, proportional, free_gib // 2)
 
 
