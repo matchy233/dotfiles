@@ -1,0 +1,23 @@
+{{- if eq .chezmoi.os "windows" -}}
+#!/usr/bin/env python3
+"""Point PYTHONPATH at the LF-newline sitecustomize hook for every Windows process."""
+
+import os
+from pathlib import Path
+import subprocess
+import winreg
+
+hook_dir = Path.home() / ".config" / "python"
+
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+    try:
+        existing, _ = winreg.QueryValueEx(key, "PYTHONPATH")
+    except FileNotFoundError:
+        existing = ""
+
+parts = [p for p in str(existing).split(os.pathsep) if p and Path(p) != hook_dir]
+subprocess.run(
+    ["setx", "PYTHONPATH", os.pathsep.join([str(hook_dir), *parts])],
+    check=True,
+)
+{{ end -}}
