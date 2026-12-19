@@ -55,10 +55,12 @@ class Machine:
         volume: tuple[str, str] | None,
         free_gib: int = 1000,
         approve_uac: bool = True,
+        total_gib: int = 4000,
     ) -> None:
         self.volume = volume
         self.free_bytes = free_gib * GIB
         self.approve_uac = approve_uac
+        self.total_gib = total_gib
         self.registry = FakeWinreg()
         self.admin_scripts: list[str] = []
 
@@ -93,6 +95,7 @@ class WindowsDevDriveTest(unittest.TestCase):
             mock.patch.object(self.script, "DRIVE", str(self.dev_drive)),
             mock.patch.object(self.script, "winreg", machine.registry),
             mock.patch.object(self.script, "volume_info", side_effect=lambda _root: machine.volume),
+            mock.patch.object(self.script, "total_physical_disk_gib", return_value=machine.total_gib),
             mock.patch.object(self.script, "broadcast_environment_change"),
             mock.patch.object(self.script.shutil, "disk_usage", return_value=usage),
             mock.patch.object(self.script.subprocess, "run", side_effect=run),
@@ -136,6 +139,11 @@ class WindowsDevDriveTest(unittest.TestCase):
                 machine = Machine(volume=None, free_gib=free_gib)
                 self.apply(machine)
                 self.assertIn(f"maximum={free_gib // 2 * 1024}", machine.admin_scripts[0])
+
+    def test_vhd_size_follows_physical_storage_for_smaller_machines(self) -> None:
+        machine = Machine(volume=None, free_gib=300, total_gib=954)
+        self.apply(machine)
+        self.assertIn(f"maximum={64 * 1024}", machine.admin_scripts[0])
 
     def test_existing_dev_drive_needs_no_admin_prompt(self) -> None:
         machine = Machine(volume=DEV_DRIVE)

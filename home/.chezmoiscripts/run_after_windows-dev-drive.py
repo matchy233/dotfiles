@@ -26,7 +26,9 @@ LETTER = "V"
 DRIVE = f"{LETTER}:\\"
 LABEL = "DevDrive"
 GIB = 1024**3
+# Desktop has 2x2 TB disks and a 256 GiB cap, about one GiB per 15 GiB of physical storage.
 MAX_SIZE_GIB = 256
+DISK_GIB_PER_DEV_DRIVE_GIB = 15
 # Format-Volume -DevDrive refuses volumes under 50 GB.
 MIN_SIZE_GIB = 50
 HWND_BROADCAST = 0xFFFF
@@ -81,10 +83,35 @@ def broadcast_environment_change() -> None:
     )
 
 
+def total_physical_disk_gib() -> int:
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "(Get-PhysicalDisk | Where-Object BusType -ne 'File Backed Virtual' | Measure-Object Size -Sum).Sum",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    try:
+        return int(float(result.stdout.strip())) // GIB
+    except ValueError:
+        return 0
+
+
+def dev_drive_size_gib(free_gib: int) -> int:
+    total_gib = total_physical_disk_gib()
+    proportional = round(total_gib / DISK_GIB_PER_DEV_DRIVE_GIB) if total_gib else MAX_SIZE_GIB
+    return min(MAX_SIZE_GIB, proportional, free_gib // 2)
+
+
 def set_up_dev_drive() -> tuple[str, str] | None:
     system_root = Path(os.environ.get("SystemDrive", "C:") + "\\")
     vhd = system_root / "DevDrive" / "DevDrive.vhdx"
-    size_gib = min(MAX_SIZE_GIB, shutil.disk_usage(system_root).free // 2 // GIB)
+    free_gib = shutil.disk_usage(system_root).free // GIB
+    size_gib = dev_drive_size_gib(free_gib)
     if not vhd.exists() and size_gib < MIN_SIZE_GIB:
         print(f"dev drive: {system_root} has too little free space for a {MIN_SIZE_GIB} GB Dev Drive; skipped")
         return None
