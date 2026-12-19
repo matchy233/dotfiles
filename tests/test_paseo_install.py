@@ -15,28 +15,44 @@ SCRIPT = ROOT / "home/.chezmoiscripts/run_after_89-install-paseo.py"
 
 FORK_FEED = "owner: matchy233\nrepo: paseo\nprovider: github\n"
 OFFICIAL_FEED = "owner: getpaseo\nrepo: paseo\nprovider: github\nreleaseType: release\n"
-NIGHTLY_BASE = "https://github.com/getpaseo/paseo/releases/download/0.0.0-nightly"
 STABLE_LATEST = "0.21.5"
-NIGHTLY_LATEST = "0.21.5-nightly.20261215.2"
+NIGHTLY_OLDER = "0.21.6-nightly.20261215.1"
+NIGHTLY_LATEST = "0.21.6-nightly.20261216.1"
 STABLE_RELEASE = {
     "tag_name": f"v{STABLE_LATEST}",
+    "draft": False,
+    "prerelease": False,
     "assets": [
         {"name": "latest.yml", "browser_download_url": "https://example.test/latest.yml"},
         {"name": f"Paseo-Setup-{STABLE_LATEST}-x64.exe.blockmap", "browser_download_url": "https://example.test/stable-x64.blockmap"},
         {"name": f"Paseo-Setup-{STABLE_LATEST}-x64.exe", "browser_download_url": "https://example.test/stable-x64.exe"},
     ],
 }
-NIGHTLY_YML = f"""version: {NIGHTLY_LATEST}
-files:
-  - url: Paseo-Setup-{NIGHTLY_LATEST}.exe
-    sha512: abc
-    size: 100
-  - url: Paseo-Setup-{NIGHTLY_LATEST}-x64.exe
-    sha512: def
-    size: 50
-path: Paseo-Setup-{NIGHTLY_LATEST}.exe
-releaseDate: '2026-12-15T05:30:59.060Z'
-"""
+NIGHTLY_RELEASE = {
+    "tag_name": f"v{NIGHTLY_LATEST}",
+    "draft": False,
+    "prerelease": True,
+    "assets": [
+        {"name": "nightly.yml", "browser_download_url": "https://example.test/nightly.yml"},
+        {"name": f"Paseo-Setup-{NIGHTLY_LATEST}.exe", "browser_download_url": "https://example.test/nightly-combined.exe"},
+        {"name": f"Paseo-Setup-{NIGHTLY_LATEST}-x64.exe.blockmap", "browser_download_url": "https://example.test/nightly-x64.blockmap"},
+        {"name": f"Paseo-Setup-{NIGHTLY_LATEST}-x64.exe", "browser_download_url": "https://example.test/nightly-x64.exe"},
+    ],
+}
+RELEASES_LIST = [
+    {"tag_name": "v0.21.6-nightly.20261217.1", "draft": True, "prerelease": True, "assets": []},
+    {"tag_name": "v0.21.6-beta.1", "draft": False, "prerelease": True, "assets": []},
+    STABLE_RELEASE,
+    {
+        "tag_name": f"v{NIGHTLY_OLDER}",
+        "draft": False,
+        "prerelease": True,
+        "assets": [
+            {"name": f"Paseo-Setup-{NIGHTLY_OLDER}-x64.exe", "browser_download_url": "https://example.test/nightly-older-x64.exe"},
+        ],
+    },
+    NIGHTLY_RELEASE,
+]
 
 
 class VersionOrderTest(unittest.TestCase):
@@ -106,8 +122,8 @@ class MainTest(unittest.TestCase):
             raise self.release_error
         if url.endswith("/releases/latest"):
             return io.BytesIO(json.dumps(STABLE_RELEASE).encode("utf-8"))
-        self.assertTrue(url.endswith("/nightly.yml"))
-        return io.BytesIO(NIGHTLY_YML.encode("utf-8"))
+        self.assertIn("/releases?per_page=", url)
+        return io.BytesIO(json.dumps(RELEASES_LIST).encode("utf-8"))
 
     def run_main(self, feed_text=None, platform="win32", machine="AMD64", remote=False):
         self.downloads = []
@@ -159,11 +175,11 @@ class MainTest(unittest.TestCase):
         code, output = self.run_main(None)
 
         self.assertEqual(code, 0)
-        self.assertEqual(self.downloads, [f"{NIGHTLY_BASE}/Paseo-Setup-{NIGHTLY_LATEST}-x64.exe"])
-        self.assertIn(f"installed {NIGHTLY_LATEST}", output)
+        self.assertEqual(self.downloads, ["https://example.test/nightly-x64.exe"])
+        self.assertIn(f"installed v{NIGHTLY_LATEST}", output)
         self.assertEqual(self.launched, [])
 
-    def test_a_fork_or_stable_app_is_replaced_when_configured_for_nightly(self):
+    def test_a_fork_or_older_stable_app_is_replaced_when_configured_for_nightly(self):
         for feed, version in [(FORK_FEED, "0.20.3-matchy.1"), (OFFICIAL_FEED, STABLE_LATEST)]:
             with self.subTest(version=version):
                 self.commands.clear()
@@ -175,9 +191,9 @@ class MainTest(unittest.TestCase):
                 self.assertTrue(self.installed())
                 self.assertFalse(self.killed())
 
-    def test_a_nightly_newer_than_the_feed_is_never_downgraded(self):
+    def test_a_build_newer_than_the_nightly_feed_is_never_downgraded(self):
         self.running = True
-        for version in [NIGHTLY_LATEST, "0.21.6-nightly.20261216.1"]:
+        for version in [NIGHTLY_LATEST, "0.21.7-nightly.20261217.1", "0.22.0"]:
             with self.subTest(version=version):
                 self.commands.clear()
                 self.version = version
@@ -189,7 +205,7 @@ class MainTest(unittest.TestCase):
 
     def test_the_stable_channel_uses_releases_latest(self):
         self.channel = "stable"
-        self.version = NIGHTLY_LATEST
+        self.version = "0.21.5-nightly.20261215.2"
 
         code, output = self.run_main(OFFICIAL_FEED)
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Keep Windows on the latest official release of Paseo.
 
-A missing app, a fork build (app-update.yml names another repository), a
-non-nightly build when tracking nightly, or an older official version is
-replaced with the latest release on the configured channel (nightly or stable);
-a newer official build on that channel is left alone. A running app is only
-killed for that during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by
-scripts/sync-hosts.py), which ends its daemon's agents and starts Paseo again;
-on the machine the user is working on it is left running.
+A missing app, a fork build (app-update.yml names another repository), or an
+older official version is replaced with the latest release on the configured
+channel (nightly or stable); a newer official build (including a newer stable
+when tracking nightly) is left alone. A running app is only killed for that
+during a remote sync (CHEZMOI_SYNC_REMOTE=1, set by scripts/sync-hosts.py),
+which ends its daemon's agents and starts Paseo again; on the machine the user
+is working on it is left running.
 """
 
 import json
@@ -24,8 +24,7 @@ import urllib.request
 
 UPSTREAM = "getpaseo/paseo"
 STABLE_RELEASE_API = f"https://api.github.com/repos/{UPSTREAM}/releases/latest"
-NIGHTLY_BASE = f"https://github.com/{UPSTREAM}/releases/download/0.0.0-nightly"
-NIGHTLY_FEED = f"{NIGHTLY_BASE}/nightly.yml"
+RELEASES_API = f"https://api.github.com/repos/{UPSTREAM}/releases?per_page=20"
 ARCHITECTURES = {"AMD64": "x64", "ARM64": "arm64"}
 EXIT_SECONDS = 10
 
@@ -95,8 +94,6 @@ def version_key(version):
 def up_to_date(repository, version, target_version, channel="nightly"):
     if repository != UPSTREAM or not version:
         return False
-    if channel == "nightly" and "-nightly." not in version:
-        return False
     return version_key(version) >= version_key(target_version)
 
 
@@ -108,26 +105,33 @@ def release_channel(settings):
     return "stable" if channel == "stable" else "nightly"
 
 
-def parse_nightly_feed(text):
-    version_match = re.search(r"^version:\s*(\S+)", text, re.MULTILINE)
-    if not version_match:
-        return None
-    assets = [
-        {"name": name, "browser_download_url": f"{NIGHTLY_BASE}/{name}"}
-        for name in re.findall(r"^\s*-\s*url:\s*(\S+)", text, re.MULTILINE)
+NIGHTLY_TAG = re.compile(r"^v\d+\.\d+\.\d+-nightly\.\d{8}\.\d+$")
+
+
+def select_nightly_release(releases):
+    candidates = [
+        release
+        for release in releases
+        if isinstance(release, dict)
+        and not release.get("draft")
+        and release.get("prerelease") is True
+        and NIGHTLY_TAG.match(str(release.get("tag_name") or ""))
     ]
-    return {"tag_name": version_match[1], "assets": assets}
+    if not candidates:
+        return None
+    return max(candidates, key=lambda release: version_key(release["tag_name"]))
 
 
 def latest_release(channel):
     nightly = channel == "nightly"
-    url = NIGHTLY_FEED if nightly else STABLE_RELEASE_API
+    url = RELEASES_API if nightly else STABLE_RELEASE_API
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
+            payload = json.load(response)
             if nightly:
-                return parse_nightly_feed(response.read().decode("utf-8"))
-            return json.load(response)
-    except OSError as error:
+                return select_nightly_release(payload) if isinstance(payload, list) else None
+            return payload
+    except (OSError, ValueError) as error:
         print(f"paseo: cannot read the latest release of {UPSTREAM}: {error}")
         return None
 

@@ -8,7 +8,7 @@ All platforms track official `getpaseo/paseo` on the `nightly` channel.
 
 ### Windows
 
-- **App updates** (`home/.chezmoiscripts/run_after_89-install-paseo.py`): installs the latest official Paseo release when Paseo is missing, points at a fork, is non-nightly while configured for `nightly`, or is older than the latest release on the channel in `%APPDATA%\Paseo\desktop-settings.json` (`nightly` reads `0.0.0-nightly/nightly.yml`; `stable` reads `releases/latest`). Newer official builds are left alone.
+- **App updates** (`home/.chezmoiscripts/run_after_89-install-paseo.py`): installs the latest official Paseo release when Paseo is missing, points at a fork, or is older than the latest release on the channel in `%APPDATA%\Paseo\desktop-settings.json` (`nightly` picks the highest-version `v*-nightly.*` prerelease from `releases`; `stable` reads `releases/latest`). Newer official builds (including a newer stable while configured for `nightly`) are left alone.
   - A running Paseo is only stopped automatically during a remote sync (`CHEZMOI_SYNC_REMOTE=1`, set by `scripts/sync-hosts.py`), which stops running agents, updates the app, and starts it again. On the local machine, apply asks you to quit Paseo first.
   - `~/.local/bin/paseo.cmd` exposes the app's bundled CLI on `PATH`.
 - **Logon & Restart** (`home/.chezmoiscripts/run_after_90-keep-paseo-daemon.py`):
