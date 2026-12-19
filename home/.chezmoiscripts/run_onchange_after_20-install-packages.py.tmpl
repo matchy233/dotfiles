@@ -24,6 +24,7 @@ ROLE = {{ dig "role" "server" . | quote }}
 
 sys.exit(subprocess.run([sys.executable, str(HOME / ".local/bin/install-packages.py")]).returncode)
 {{- else if eq .chezmoi.os "linux" -}}
+import json
 {{ include ".chezmoitemplates/install-linux-packages.py" }}
 {{- $role := dig "role" "server" . }}
 {{- $packages := .packages.base }}

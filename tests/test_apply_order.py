@@ -61,6 +61,45 @@ class ApplyOrderTest(unittest.TestCase):
         self.assertIn(f"\n# systemd: {state}\n", render(name, os="linux"))
         self.assertNotIn("# systemd:", render(name, os="darwin"))
 
+    @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
+    def test_linux_package_bootstrap_runs_with_the_package_list(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            fake_bin = home / "fake-bin"
+            fake_bin.mkdir()
+            for name, output in (
+                ("dpkg-query", "installed"),
+                ("chezmoi", ""),
+                ("mise", ""),
+                ("rustup", ""),
+            ):
+                fake = fake_bin / name
+                fake.write_text(
+                    f"#!/bin/sh\nprintf {output}\n" if output else "#!/bin/sh\nexit 0\n",
+                    encoding="utf-8",
+                )
+                fake.chmod(0o755)
+            data = json.dumps(
+                {"chezmoi": {"os": "linux", "homeDir": str(home)}, "role": "server"}
+            )
+            script = home / "20-install-packages.py"
+            script.write_text(
+                subprocess.run(
+                    ["chezmoi", "--source", str(ROOT), "execute-template",
+                     "--override-data", data,
+                     "--file", str(SCRIPTS / "run_onchange_after_20-install-packages.py.tmpl")],
+                    capture_output=True, encoding="utf-8", check=True,
+                ).stdout,
+                encoding="utf-8",
+            )
+            done = subprocess.run(
+                [sys.executable, str(script)],
+                capture_output=True,
+                text=True,
+                env={"PATH": str(fake_bin), "HOME": str(home)},
+            )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_apt_packages_that_could_not_be_installed_are_retried_on_the_next_apply(self) -> None:
         script = load_script(ROOT / "home/.chezmoitemplates/install-linux-packages.py")
         packages = [{"name": "jq", "apt": "jq"}, {"name": "uv", "installer": "uv"}]
