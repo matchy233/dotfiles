@@ -334,11 +334,21 @@ class TestHygieneGuardTest(unittest.TestCase):
             "        env = {'PATH': '/a:/b'}\n"
             "        return env['PATH'].split(os.pathsep)\n"
         )
+        bad_assign_inside_split_outside = (
+            "import os\n"
+            "from unittest import mock\n"
+            "def test_assign_inside_split_outside():\n"
+            "    env = {}\n"
+            "    with mock.patch.object(os, 'pathsep', ':'):\n"
+            "        env['PATH'] = '/a:/b'\n"
+            "    return env['PATH'].split(os.pathsep)\n"
+        )
         self.assertEqual(len(check_test_hygiene([("tests/bad_path.py", bad)])), 1)
         self.assertEqual(len(check_test_hygiene([("tests/bad_f.py", bad_fstring)])), 1)
         self.assertEqual(len(check_test_hygiene([("tests/bad_sub.py", bad_subscript)])), 1)
         self.assertEqual(len(check_test_hygiene([("tests/bad_scope.py", bad_out_of_scope_mock)])), 1)
         self.assertEqual(len(check_test_hygiene([("tests/bad_unrel.py", bad_unrelated_mock)])), 1)
+        self.assertEqual(len(check_test_hygiene([("tests/bad_escape.py", bad_assign_inside_split_outside)])), 1)
 
     def test_portable_pathsep_join_and_windows_drive_paths_pass(self) -> None:
         good = (
@@ -353,8 +363,9 @@ class TestHygieneGuardTest(unittest.TestCase):
             "    env3 = {'PATH': f'C:/tools/{name}'}\n"
             "    return env1['PATH'].split(os.pathsep), env2['PATH'].split(os.pathsep), env3['PATH'].split(os.pathsep)\n"
             "def test_mocked_pathsep():\n"
+            "    env = {}\n"
             "    with mock.patch.object(os, 'pathsep', ':'):\n"
-            "        env = {'PATH': '/usr/bin:/bin'}\n"
+            "        env['PATH'] = '/usr/bin:/bin'\n"
             "        return env['PATH'].split(os.pathsep)\n"
         )
         self.assertEqual(check_test_hygiene([("tests/good_path.py", good)]), [])

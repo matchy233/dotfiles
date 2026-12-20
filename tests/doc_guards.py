@@ -247,17 +247,17 @@ def check_packages_invariants(packages_data: dict) -> list[str]:
     return errors
 
 
-def _is_path_constructor(func: ast.expr) -> bool:
-    if isinstance(func, ast.Name):
-        return func.id == "Path"
-    return isinstance(func, ast.Attribute) and func.attr == "Path"
+def _is_named_expr(expr: ast.expr, name: str) -> bool:
+    if isinstance(expr, ast.Name):
+        return expr.id == name
+    return isinstance(expr, ast.Attribute) and expr.attr == name
 
 
 def _is_file_path_resolve(node: ast.Call) -> bool:
     if not (isinstance(node.func, ast.Attribute) and node.func.attr == "resolve"):
         return False
     target = node.func.value
-    if not (isinstance(target, ast.Call) and len(target.args) == 1 and _is_path_constructor(target.func)):
+    if not (isinstance(target, ast.Call) and len(target.args) == 1 and _is_named_expr(target.func, "Path")):
         return False
     arg = target.args[0]
     return isinstance(arg, ast.Name) and arg.id == "__file__"
@@ -282,19 +282,13 @@ def _is_colon_delimited_path_expr(expr: ast.expr) -> bool:
     return False
 
 
-def _is_os_target(expr: ast.expr) -> bool:
-    if isinstance(expr, ast.Name):
-        return expr.id == "os"
-    return isinstance(expr, ast.Attribute) and expr.attr == "os"
-
-
 def _is_pathsep_patch(expr: ast.expr) -> bool:
     if not isinstance(expr, ast.Call):
         return False
     func = expr.func
     if isinstance(func, ast.Attribute) and func.attr == "object" and len(expr.args) >= 2:
         return (
-            _is_os_target(expr.args[0])
+            _is_named_expr(expr.args[0], "os")
             and isinstance(expr.args[1], ast.Constant)
             and expr.args[1].value == "pathsep"
         )
@@ -339,7 +333,7 @@ def _scan_unmocked_pathsep(node: ast.AST, mocked: bool) -> tuple[bool, list[int]
         if any(_is_pathsep_patch(item.context_expr) for item in node.items):
             mocked = True
     uses_pathsep = (not mocked) and isinstance(node, ast.Attribute) and node.attr == "pathsep"
-    colon_lines = [] if mocked else _colon_path_lines_on_node(node)
+    colon_lines = _colon_path_lines_on_node(node)
     for child in ast.iter_child_nodes(node):
         if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
