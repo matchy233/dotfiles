@@ -332,6 +332,93 @@ class SkillInstallerTest(unittest.TestCase):
                 'policy:\n\n    # comment\n    sandbox: read-only\n    allow_implicit_invocation: false\n\ninterface:\n  display_name: "Other"\n',
             )
 
+    def test_manual_hiding_handles_indented_frontmatter_dashes_flow_policy_and_nested_keys(self) -> None:
+        installer = load_installer()
+
+        def fake_runner(command: List[str], **kwargs: Any) -> None:
+            stage = Path(kwargs["cwd"])
+            skills_dir = stage / ".agents/skills"
+
+            multiline = skills_dir / "multiline"
+            multiline.mkdir(parents=True)
+            (multiline / "SKILL.md").write_text(
+                '---\nname: "multiline"\ndescription: |\n  First line\n  ---\n  Second line\n---\n\n# Body\n',
+                encoding="utf-8",
+            )
+            (multiline / "agents").mkdir()
+            (multiline / "agents/openai.yaml").write_text(
+                'policy: {allow_implicit_invocation: true, sandbox: "a, b"} # keep\n'
+                'interface:\n  display_name: "Multi"\n',
+                encoding="utf-8",
+            )
+
+            flow_add = skills_dir / "flow-add"
+            flow_add.mkdir(parents=True)
+            (flow_add / "SKILL.md").write_text('---\nname: "flow-add"\n---\n', encoding="utf-8")
+            (flow_add / "agents").mkdir()
+            (flow_add / "agents/openai.yaml").write_text(
+                'policy: {nested: {allow_implicit_invocation: true}, mode: strict}\n',
+                encoding="utf-8",
+            )
+
+            nested_policy = skills_dir / "nested-policy"
+            nested_policy.mkdir(parents=True)
+            (nested_policy / "SKILL.md").write_text('---\nname: "nested-policy"\n---\n', encoding="utf-8")
+            (nested_policy / "agents").mkdir()
+            (nested_policy / "agents/openai.yaml").write_text(
+                'policy:\n'
+                '  nested:\n'
+                '    allow_implicit_invocation: true\n'
+                '  sandbox: read-only\n'
+                '\n'
+                'interface:\n'
+                '  display_name: "Nested"\n',
+                encoding="utf-8",
+            )
+
+        names = ["multiline", "flow-add", "nested-policy"]
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, names)
+            (home / ".agents/manual-skills.json").write_text(
+                json.dumps(names), encoding="utf-8"
+            )
+
+            installer.install_skills(home, npx_path="/fake/npx", runner=fake_runner)
+
+            installed = home / ".agents/skills"
+
+            multiline_md = (installed / "multiline/SKILL.md").read_text(encoding="utf-8")
+            self.assertEqual(
+                multiline_md,
+                '---\nname: "multiline"\ndescription: |\n  First line\n  ---\n  Second line\ndisable-model-invocation: true\n---\n\n# Body\n',
+            )
+            multiline_policy = (installed / "multiline/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertEqual(
+                multiline_policy,
+                'policy: {allow_implicit_invocation: false, sandbox: "a, b"} # keep\n'
+                'interface:\n  display_name: "Multi"\n',
+            )
+
+            flow_add_policy = (installed / "flow-add/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertEqual(
+                flow_add_policy,
+                'policy: {nested: {allow_implicit_invocation: true}, mode: strict, allow_implicit_invocation: false}\n',
+            )
+
+            nested_yaml = (installed / "nested-policy/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertEqual(
+                nested_yaml,
+                'policy:\n'
+                '  nested:\n'
+                '    allow_implicit_invocation: true\n'
+                '  sandbox: read-only\n'
+                '  allow_implicit_invocation: false\n'
+                '\n'
+                'interface:\n'
+                '  display_name: "Nested"\n',
+            )
+
     def test_manual_skill_missing_from_lock_is_rejected(self) -> None:
         installer = load_installer()
         with tempfile.TemporaryDirectory() as directory:

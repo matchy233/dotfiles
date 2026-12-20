@@ -24,6 +24,8 @@ LINK_TARGET = re.compile(r"\]\((\.[^)\s#]+)")
 FRONTMATTER_KEY = re.compile(r"^disable-model-invocation[ \t]*:")
 POLICY_HEADER = re.compile(r"^policy[ \t]*:(.*)$")
 POLICY_KEY = re.compile(r"^([ \t]+)allow_implicit_invocation[ \t]*:")
+FLOW_POLICY_KEY = re.compile(r"^allow_implicit_invocation[ \t]*:")
+FLOW_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\'\'|[^\'])*\'|[{}[\],]|#[^\r\n]*')
 TOP_LEVEL_KEY = re.compile(r"^[^\s#]")
 INTERNET_TIMEOUT_SECONDS = 60
 
@@ -52,10 +54,10 @@ def _load_manual_names(manual_path: Path, declared: List[str]) -> List[str]:
 
 
 def _split_frontmatter(lines: List[str]) -> Optional[Tuple[List[str], int]]:
-    if not lines or lines[0].strip() != "---":
+    if not lines or lines[0].rstrip(" \t\r\n") != "---":
         return None
     for index in range(1, len(lines)):
-        if lines[index].strip() in {"---", "..."}:
+        if lines[index].rstrip(" \t\r\n") in {"---", "..."}:
             return lines[1:index], index
     return None
 
@@ -113,25 +115,73 @@ def _insert_policy_flag(body: List[str], indent: str, newline: str) -> List[str]
     ]
 
 
+def _strip_flow_comment(text: str) -> Tuple[str, str]:
+    for match in FLOW_TOKEN.finditer(text):
+        if match.group(0).startswith("#"):
+            return text[: match.start()].rstrip(), text[match.start() :]
+    return text.rstrip(), ""
+
+
+def _split_flow_entries(inner: str) -> List[str]:
+    entries: List[str] = []
+    depth = 0
+    start = 0
+    for match in FLOW_TOKEN.finditer(inner):
+        token = match.group(0)
+        if token in {"{", "["}:
+            depth += 1
+        elif token in {"}", "]"}:
+            depth -= 1
+        elif token == "," and depth == 0:
+            entries.append(inner[start : match.start()].strip())
+            start = match.end()
+    entries.append(inner[start:].strip())
+    return [entry for entry in entries if entry]
+
+
+def _update_flow_policy(rest: str, newline: str) -> Optional[str]:
+    code, comment = _strip_flow_comment(rest)
+    if not (code.startswith("{") and code.endswith("}")):
+        return None
+    updated: List[str] = []
+    replaced = False
+    for entry in _split_flow_entries(code[1:-1]):
+        if FLOW_POLICY_KEY.match(entry):
+            if not replaced:
+                updated.append("allow_implicit_invocation: false")
+                replaced = True
+        else:
+            updated.append(entry)
+    if not replaced:
+        updated.append("allow_implicit_invocation: false")
+    suffix = f" {comment}" if comment else ""
+    return f"policy: {{{', '.join(updated)}}}{suffix}{newline}"
+
+
 def _update_policy_block(block: List[str], newline: str) -> List[str]:
     match = POLICY_HEADER.match(block[0])
     rest = match.group(1).strip() if match else ""
+    if rest not in {"", "{}", "null", "~"}:
+        flow_header = _update_flow_policy(rest, newline)
+        if flow_header is not None:
+            return [flow_header, *block[1:]]
     header = f"policy:{newline}" if rest in {"{}", "null", "~"} else block[0]
     body = block[1:]
+    child_indent = _block_indent(body)
     updated: List[str] = []
     replaced = False
     for line in body:
         key_match = POLICY_KEY.match(line)
-        if key_match:
+        if key_match and key_match.group(1) == child_indent:
             if not replaced:
                 updated.append(
-                    f"{key_match.group(1)}allow_implicit_invocation: false{newline}"
+                    f"{child_indent}allow_implicit_invocation: false{newline}"
                 )
                 replaced = True
         else:
             updated.append(line)
     if not replaced:
-        updated = _insert_policy_flag(updated, _block_indent(body), newline)
+        updated = _insert_policy_flag(updated, child_indent, newline)
     return [header, *updated]
 
 

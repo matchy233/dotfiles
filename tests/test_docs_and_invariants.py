@@ -187,9 +187,9 @@ class PersonalHomePathGuardTest(unittest.TestCase):
         samples = [
             (
                 "doc.md",
-                "Use ~/age-key.txt, $HOME/.local/bin, %USERPROFILE%, "
-                "/home/<user>, C:\\Users\\<user>, -I/home/<user>/include, "
-                "foo/home/bar, ./home/dot_agents, foo-a/home/bar, "
+                "Use ~/age-key.txt, ~/home/tools, ~/Users/demo, $HOME/.local/bin, %USERPROFILE%, "
+                "/home/<user>, /home/..., C:\\Users\\<user>, -I/home/<user>/include, -IC:\\Users\\<user>\\include, "
+                "foo/home/bar, ./home/dot_agents, foo-a/home/bar, 目录/home/bar, "
                 "https://example.com/home/docs, http://home/index.",
             ),
         ]
@@ -204,9 +204,13 @@ class PersonalHomePathGuardTest(unittest.TestCase):
             ("e.txt", "CFLAGS=-I/home/alice/include"),
             ("f.txt", "LDFLAGS=-L/home/bob/lib"),
             ("g.txt", "CFLAGS='-I/Users/alice/include -L/Users/bob/lib'"),
+            ("h.txt", r"CFLAGS=-IC:\Users\alice\include"),
+            ("i.txt", r"CFLAGS=/IC:\Users\bob\include"),
+            ("j.txt", "path=/home/小明/config"),
+            ("k.txt", r"path=C:\Users\小明\AppData"),
         ]
         errors = check_personal_home_paths(samples)
-        self.assertEqual(len(errors), 8, errors)
+        self.assertEqual(len(errors), 12, errors)
 
     def test_tracked_non_test_repo_files_contain_no_personal_home_paths(self) -> None:
         tracked = subprocess.run(

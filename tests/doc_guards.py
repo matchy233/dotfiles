@@ -22,12 +22,14 @@ REPO_PATH_PREFIXES = (
     "setup.ps1",
 )
 PLACEHOLDER_CHARS = ("*", "<", ">", "{", "}", "...")
+_HOME_USER = r"[\w.-]*\w[\w.-]*"
 PERSONAL_HOME_PATH = re.compile(
-    r"(?:"
-    r"(?<![A-Za-z0-9_.])(?<!:/)/(?:Users|home)/([A-Za-z0-9._-]+)"
-    r"|(?<![A-Za-z0-9_./])-[A-Za-z]+/(?:Users|home)/([A-Za-z0-9._-]+)"
-    r"|(?<![A-Za-z0-9_])[A-Za-z]:\\{1,2}Users\\{1,2}([A-Za-z0-9._-]+)"
-    r")"
+    rf"(?:"
+    rf"(?<![\w.~])(?<!:/)/(?:Users|home)/({_HOME_USER})"
+    rf"|(?<![\w./~])-[A-Za-z]+/(?:Users|home)/({_HOME_USER})"
+    rf"|(?<![\w])[A-Za-z]:\\{{1,2}}Users\\{{1,2}}({_HOME_USER})"
+    rf"|(?<![\w./~])[-/][A-Za-z]+[A-Za-z]:\\{{1,2}}Users\\{{1,2}}({_HOME_USER})"
+    rf")"
 )
 AGENTS_SKILL_REF = re.compile(r"~/.agents/skills/([A-Za-z0-9._-]+)/SKILL\.md")
 UB_TOOL_LINE = re.compile(r"^.*~/.agents/tools/unclebob/[^\n]*$", re.MULTILINE)
