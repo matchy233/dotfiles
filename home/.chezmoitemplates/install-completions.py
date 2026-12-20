@@ -65,11 +65,56 @@ def _search_path(home: Path, platform_name: str) -> str:
     return sep.join(dict.fromkeys(entries))
 
 
+MISE_INSTALL_DIR_BY_BIN: dict[str, str] = {
+    "rg": "ripgrep",
+    "uvx": "uv",
+}
+
+
+def _scoop_shim_target(path: Path) -> Path | None:
+    shim_file = path.with_suffix(".shim")
+    try:
+        text = shim_file.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip().lower() == "path":
+            target = value.strip().strip('"').strip("'")
+            if not target:
+                return None
+            target_path = Path(target)
+            return target_path if target_path.is_absolute() else path.parent / target_path
+    return None
+
+
+def _mise_shim_stamp(path: Path) -> dict[str, object] | None:
+    installs = path.parent.parent / "installs"
+    if not installs.is_dir():
+        return None
+    tool_dir = installs / MISE_INSTALL_DIR_BY_BIN.get(path.stem, path.stem)
+    if not tool_dir.is_dir():
+        return None
+    for marker in ("global", "latest"):
+        candidate = tool_dir / marker
+        if candidate.exists():
+            try:
+                resolved = candidate.resolve()
+                stat = resolved.stat()
+            except OSError:
+                return None
+            return {"exe": str(resolved), "mtime_ns": stat.st_mtime_ns}
+    return None
+
+
 def _binary_stamp(executable: str) -> dict[str, object] | None:
     path = Path(executable)
-    # Shims stay constant across tool upgrades, so return None to re-check their output.
     if "shims" in path.parts:
-        return None
+        scoop_target = _scoop_shim_target(path)
+        if scoop_target is not None:
+            path = scoop_target
+        else:
+            return _mise_shim_stamp(path)
     try:
         resolved = path.resolve()
         stat = resolved.stat()

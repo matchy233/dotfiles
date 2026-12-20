@@ -8,6 +8,7 @@ Other devices reach the same distro through the aliases in the synced ssh config
 It also turns on systemd in /etc/wsl.conf, which sshd and the Paseo daemon unit need.
 """
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ import sys
 
 FIRST_PORT = 2222
 LOOPBACK = "127.0.0.1"
+STATE_FILE = "sshable-wsl-setup-state.json"
 SOCKET_OVERRIDE = "/etc/systemd/system/ssh.socket.d/zz-matchy-wsl.conf"
 SSHD_DROPIN = "/etc/ssh/sshd_config.d/05-matchy-tailnet.conf"
 BOOT_HEADER = re.compile(r"^\s*\[boot\]\s*$", re.IGNORECASE)
@@ -155,9 +157,10 @@ def ensure_systemd(distro):
     current = wsl_text(distro, "cat", "/etc/wsl.conf")
     wanted = with_systemd(current)
     if wanted == current:
-        return
+        return False
     run(["wsl", "-d", distro, "-u", "root", "--", "tee", "/etc/wsl.conf"], input=wanted.encode("utf-8"))
     print(f"[sshable-wsl-setup]: {distro}: turned on systemd in /etc/wsl.conf; run `wsl --terminate {distro}` when nothing runs in it")
+    return True
 
 
 def provision(distro, port, tailscale_ip, key):
@@ -191,7 +194,41 @@ def remember_ports(home, distros):
 
 def check_alias(alias):
     done = run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", alias, "true"])
-    print(f"[sshable-wsl-setup]: {alias}: {'ok' if done.returncode == 0 else 'ssh failed'}")
+    ok = done.returncode == 0
+    print(f"[sshable-wsl-setup]: {alias}: {'ok' if ok else 'ssh failed'}")
+    return ok
+
+
+def desired_fingerprint(distros, hostname, tailscale_ip, key):
+    return {
+        "distros": list(distros),
+        "hostname": hostname,
+        "tailscale_ip": tailscale_ip,
+        "key_sha256": hashlib.sha256(key.encode("utf-8")).hexdigest(),
+        "provision_sha256": hashlib.sha256(PROVISION.encode("utf-8")).hexdigest(),
+    }
+
+
+def is_up_to_date(state_path, config_path, fingerprint):
+    if not state_path.is_file() or not config_path.is_file():
+        return False
+    try:
+        saved = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if saved.get("fingerprint") != fingerprint:
+        return False
+    config_sha = hashlib.sha256(config_path.read_bytes()).hexdigest()
+    return saved.get("config_sha256") == config_sha
+
+
+def save_state(state_path, config_path, fingerprint):
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "fingerprint": fingerprint,
+        "config_sha256": hashlib.sha256(config_path.read_bytes()).hexdigest(),
+    }
+    state_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
@@ -207,21 +244,28 @@ def main():
         print(f"[sshable-wsl-setup]: {key_file} not found, skipping")
         return
 
-    ports = remember_ports(home, distros)
-    aliases = alias_names(socket.gethostname(), distros)
+    hostname = socket.gethostname()
     tailscale_ip = tailscale_address()
     key = key_file.read_text(encoding="utf-8").strip()
-    for distro in distros:
-        ensure_systemd(distro)
+    state_path = home / ".local" / "state" / "chezmoi" / STATE_FILE
+    config_path = home / ".ssh" / "config.wsl"
+    fingerprint = desired_fingerprint(distros, hostname, tailscale_ip, key)
+    if is_up_to_date(state_path, config_path, fingerprint):
+        return
+
+    ports = remember_ports(home, distros)
+    aliases = alias_names(hostname, distros)
+    systemd_changed = any(ensure_systemd(distro) for distro in distros)
     users = {distro: provision(distro, ports[distro], tailscale_ip, key) for distro in distros}
     entries = [
         {"alias": aliases[distro], "port": ports[distro], "user": user}
         for distro, user in users.items()
         if user
     ]
-    (home / ".ssh" / "config.wsl").write_text(ssh_config(entries), encoding="utf-8")
-    for entry in entries:
-        check_alias(entry["alias"])
+    config_path.write_text(ssh_config(entries), encoding="utf-8")
+    all_ok = all(check_alias(entry["alias"]) for entry in entries)
+    if not systemd_changed and len(entries) == len(distros) and all_ok:
+        save_state(state_path, config_path, fingerprint)
 
 
 if __name__ == "__main__":

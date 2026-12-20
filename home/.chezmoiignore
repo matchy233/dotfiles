@@ -28,6 +28,12 @@ Documents
 {{- end }}
 .local/bin/install-packages.py
 .local/bin/paseo.cmd
+.chezmoiscripts/33-windows-python-utf8.py
+.chezmoiscripts/34-windows-python-lf.py
+.chezmoiscripts/89-install-paseo.py
+.chezmoiscripts/90-keep-paseo-daemon.py
+.chezmoiscripts/92-sshable-wsl-setup.py
+.chezmoiscripts/windows-*.py
 {{- if ne .chezmoi.os "darwin" }}
 .local/share/cursors
 {{- end }}
@@ -38,6 +44,7 @@ Documents
 {{- if ne .chezmoi.os "darwin" }}
 .gnupg
 .zprofile
+.chezmoiscripts/macos-*.py
 {{- end }}
 {{- $keepsWindowsAwake := includeTemplate "keeps-windows-awake" . }}
 {{- if ne $role "desktop" }}

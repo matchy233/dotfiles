@@ -101,7 +101,7 @@ Fields per `paseoHosts` entry:
 
 ## Publish Check (`.githooks/pre-push`)
 
-Enabled automatically on every apply by `home/.chezmoiscripts/run_after_94-enable-git-hooks.py`. Before any push, `.githooks/check_publish.py` scans all unpublished commits (commit messages, file paths, and added lines):
+Enabled automatically on first apply (and on script changes) by `home/.chezmoiscripts/run_onchange_after_94-enable-git-hooks.py`. Before any push, `.githooks/check_publish.py` scans all unpublished commits (commit messages, file paths, and added lines):
 
 - Blocks any match for device names, hostnames, SSH logins, `privateNames`, or tailnet IPv4 addresses (sources: `home/.encrypted/paseo-hosts.json.age`, `~/.ssh/config*`, and local hostname). Refuses the push if it cannot read those sources.
 - Runs `gitleaks detect` over the same commits and refuses the push if a secret is found or `gitleaks` fails/is missing.

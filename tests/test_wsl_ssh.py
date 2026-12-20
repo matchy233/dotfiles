@@ -272,13 +272,40 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.conf_writes, [])
         self.assertNotIn("wsl --terminate", output)
 
-    def test_a_second_run_keeps_the_remembered_port(self):
+    def test_a_second_run_keeps_the_remembered_port_and_skips_reprovisioning(self):
         with tempfile.TemporaryDirectory() as home:
             self.execute(home)
-            self.execute(home)
+            self.assertEqual(len(self.provisioned), 1)
+
+            self.commands.clear()
+            output = self.execute(home)
             state = Path(home) / ".local" / "state" / "chezmoi" / "wsl-ssh-ports.json"
 
             self.assertEqual(json.loads(state.read_text(encoding="utf-8")), {"Ubuntu-26.04": 2222})
+            self.assertEqual(len(self.provisioned), 1)
+            self.assertEqual(output, "")
+            self.assertFalse(any("bash -s" in " ".join(cmd) for cmd in self.commands))
+
+    def test_changes_or_failed_ssh_check_retrigger_provisioning(self):
+        with tempfile.TemporaryDirectory() as home:
+            self.ssh_code = 255
+            self.execute(home)
+            self.assertEqual(len(self.provisioned), 1)
+
+            # Previous SSH probe failed, so state was not cached and next run retries.
+            self.ssh_code = 0
+            self.execute(home)
+            self.assertEqual(len(self.provisioned), 2)
+
+            # Tailscale IP change invalidates the cached fingerprint and re-provisions.
+            self.tailscale = (0, "100.64.0.2\n")
+            self.execute(home)
+            self.assertEqual(len(self.provisioned), 3)
+
+            # External edits to ~/.ssh/config.wsl also invalidate the cache.
+            (Path(home) / ".ssh" / "config.wsl").write_text("# modified\n", encoding="utf-8")
+            self.execute(home)
+            self.assertEqual(len(self.provisioned), 4)
 
 
 if __name__ == "__main__":

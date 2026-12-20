@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 try:
     import winreg
@@ -28,11 +29,43 @@ def start_at_logon(app):
         winreg.SetValueEx(key, "Paseo", 0, winreg.REG_SZ, f'"{app}"')
 
 
+def task_xml_matches(xml_text, pwsh, script):
+    try:
+        root = ET.fromstring(xml_text.strip())
+    except ET.ParseError:
+        return False
+    expected_cmd = str(pwsh).lower()
+    expected_args = f'-NoProfile -WindowStyle Hidden -File "{script}"'.lower()
+    logon_type = next((el.text.strip() for el in root.iter() if el.tag.endswith("LogonType") and el.text), "")
+    command = next((el.text.strip() for el in root.iter() if el.tag.endswith("Command") and el.text), "")
+    arguments = next((el.text.strip() for el in root.iter() if el.tag.endswith("Arguments") and el.text), "")
+    return (
+        logon_type == "InteractiveToken"
+        and command.lower() == expected_cmd
+        and arguments.lower() == expected_args
+    )
+
+
+def restart_task_matches(pwsh, script):
+    try:
+        query = subprocess.run(
+            ["schtasks", "/Query", "/TN", RESTART_TASK, "/XML"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return False
+    return query.returncode == 0 and task_xml_matches(query.stdout, pwsh, script)
+
+
 def register_restart_task(script):
     # Not PATH: in the apply that installs PowerShell 7, PATH does not have it yet.
     pwsh = Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe"
     if not pwsh.is_file():
         print("[paseo-keep-daemon]: PowerShell 7 is missing, so Restart-Paseo is not set up")
+        return
+    if restart_task_matches(pwsh, script):
         return
     register = (
         f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "

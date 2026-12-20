@@ -27,6 +27,7 @@ CHECKED = {
     "33-windows-python-utf8",
     "90-install-agent-skills",
     "91-bootstrap-ub-tools",
+    "94-enable-git-hooks",
     "96-install-default-python",
     "wsl-font-cache",
 }

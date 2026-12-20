@@ -51,6 +51,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         self.script = load_script(SCRIPT)
         self.registry = FakeRegistry()
         self.commands = []
+        self.task_xml = ""
 
     def run_main(self, settings=None, installed=True, platform="win32"):
         settings = desktop_settings(False) if settings is None else settings
@@ -64,6 +65,8 @@ class KeepPaseoDaemonTest(unittest.TestCase):
             pwsh = Path(directory, "Program Files/PowerShell/7/pwsh.exe")
             pwsh.parent.mkdir(parents=True)
             pwsh.write_bytes(b"")
+            self.pwsh = pwsh
+            self.restart_script = Path(directory) / ".config/powershell/restart-paseo.ps1"
             if settings:
                 settings_file.parent.mkdir(parents=True)
                 settings_file.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -81,7 +84,40 @@ class KeepPaseoDaemonTest(unittest.TestCase):
 
     def record(self, args, **kwargs):
         self.commands.append(args)
+        if args and args[0] == "schtasks":
+            if self.task_xml:
+                xml = self.task_xml.format(pwsh=self.pwsh, script=self.restart_script)
+                return mock.Mock(returncode=0, stdout=xml, stderr="")
+            return mock.Mock(returncode=1, stdout="", stderr="ERROR: The system cannot find the file specified.")
         return mock.Mock(returncode=0, stdout="", stderr="")
+
+    def test_existing_matching_restart_task_skips_powershell_registration(self):
+        self.task_xml = (
+            '<?xml version="1.0" encoding="UTF-16"?>'
+            '<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+            "<Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>"
+            "<Actions><Exec>"
+            "<Command>{pwsh}</Command>"
+            '<Arguments>-NoProfile -WindowStyle Hidden -File "{script}"</Arguments>'
+            "</Exec></Actions>"
+            "</Task>"
+        )
+
+        code, _, _ = self.run_main(desktop_settings(True))
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.commands), 1)
+        self.assertEqual(self.commands[0][0], "schtasks")
+
+    def test_missing_or_mismatched_restart_task_registers_via_powershell(self):
+        self.task_xml = ""
+
+        code, _, _ = self.run_main(desktop_settings(True))
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.commands), 2)
+        self.assertEqual(self.commands[0][0], "schtasks")
+        self.assertEqual(Path(self.commands[1][0]).name, "pwsh.exe")
 
     def test_paseo_starts_at_logon_and_its_settings_are_left_to_the_app(self):
         code, _, saved = self.run_main()

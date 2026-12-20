@@ -3,12 +3,13 @@
 
 import os
 import subprocess
+import sys
 
 
-def main() -> None:
+def main() -> int:
     source = os.environ.get("CHEZMOI_SOURCE_DIR")
     if source is None:
-        return
+        return 0
     done = subprocess.run(
         ["git", "-C", source, "config", "--local", "core.hooksPath", ".githooks"],
         capture_output=True,
@@ -16,7 +17,9 @@ def main() -> None:
     )
     if done.returncode != 0:
         print("[git-hooks]: not enabled:", done.stderr.strip())
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

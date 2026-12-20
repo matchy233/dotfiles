@@ -100,6 +100,57 @@ class InstallCompletionsTest(unittest.TestCase):
             self.assertFalse((comp_dir / "cargo.ps1").exists())
             self.assertIn([str(pnpm), "completion", "pwsh"], calls)
 
+    def test_caches_scoop_and_mise_shims_until_underlying_target_changes(self) -> None:
+        module = load_script(TEMPLATE)
+        calls: list[list[str]] = []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            # Scoop shim backed by a .shim file pointing at the real binary
+            scoop_app_v1 = home / "scoop/apps/gh/1.0/gh.exe"
+            scoop_app_v2 = home / "scoop/apps/gh/2.0/gh.exe"
+            scoop_app_v1.parent.mkdir(parents=True)
+            scoop_app_v2.parent.mkdir(parents=True)
+            scoop_app_v1.write_text("v1", encoding="utf-8")
+            scoop_app_v2.write_text("v2-longer", encoding="utf-8")
+            scoop_shims = home / "scoop/shims"
+            scoop_shims.mkdir(parents=True)
+            gh_shim = scoop_shims / "gh.exe"
+            gh_shim.write_text("shim", encoding="utf-8")
+            (scoop_shims / "gh.shim").write_text(f'path = "{scoop_app_v1}"\n', encoding="utf-8")
+
+            # mise shim backed by ../installs/<tool>/global (with rg -> ripgrep mapping)
+            mise_root = home / "AppData/Local/mise"
+            mise_shims = mise_root / "shims"
+            mise_shims.mkdir(parents=True)
+            rg_shim = mise_shims / "rg.exe"
+            rg_shim.write_text("shim", encoding="utf-8")
+            rg_global = mise_root / "installs/ripgrep/global"
+            rg_global.mkdir(parents=True)
+
+            found = {"gh": str(gh_shim), "rg": str(rg_shim)}
+
+            def fake_run(command, **kwargs):
+                calls.append(list(command))
+                return subprocess.CompletedProcess(command, 0, stdout=f"# {Path(command[0]).stem}\n", stderr="")
+
+            with (
+                mock.patch.object(module.shutil, "which", side_effect=lambda name, path=None: found.get(name)),
+                mock.patch.object(module.subprocess, "run", side_effect=fake_run),
+            ):
+                self.assertEqual(module.install_completions(home, platform_name="win32"), 0)
+                self.assertEqual(len(calls), 2)
+
+                # Unchanged scoop .shim target and mise global dir: zero invocations on second run.
+                self.assertEqual(module.install_completions(home, platform_name="win32"), 0)
+                self.assertEqual(len(calls), 2)
+
+                # Upgrading gh via Scoop updates gh.shim to point at v2: only gh regenerates.
+                (scoop_shims / "gh.shim").write_text(f'path = "{scoop_app_v2}"\n', encoding="utf-8")
+                self.assertEqual(module.install_completions(home, platform_name="win32"), 0)
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(Path(calls[-1][0]).stem, "gh")
+
     def test_failed_or_empty_completion_does_not_overwrite_or_abort(self) -> None:
         module = load_script(TEMPLATE)
 
