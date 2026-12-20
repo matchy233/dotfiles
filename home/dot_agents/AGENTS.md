@@ -32,7 +32,7 @@
 - Ask before changing any user-visible default (window size, config, UI behavior), showing old vs new; flag inherited branch changes.
 - Compute or cite numbers used in derivations; never quote them from memory.
 - Don't claim a task won't fit the schedule; state concrete steps, cost, and prerequisites and let the user decide.
-- Before publishing anything public (repo, PR, issue, discussion, package, plugin registry), verify no local absolute paths, usernames, device names, IPs, or ports appear in files, commit messages, or text without explicit approval; derive machine values at render time or keep them in `brain/`.
+- Keep local paths, usernames, device names, IPs, ports, and secrets out of public repos, PRs, issues, and packages (PreToolUse hook checks `gh` publish and `git push` commands).
 - When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
 - Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
