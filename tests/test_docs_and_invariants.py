@@ -22,10 +22,6 @@ from tests.script_loading import load_script
 ROOT = Path(__file__).absolute().parents[1]
 REPO_DOCS = (
     ROOT / "README.md",
-    ROOT / "docs/agents-and-skills.md",
-    ROOT / "docs/paseo-and-sync.md",
-    ROOT / "docs/platform-and-appearance.md",
-    ROOT / "home/dot_agents/README.md",
     ROOT / "home/dot_agents/skills/python/SKILL.md",
     ROOT / "home/dot_gemini/GEMINI.md",
     ROOT / "home/private_dot_pi/private_agent/instructions/deepseek.md",
