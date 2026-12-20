@@ -214,6 +214,14 @@
       "computedHash": "43dcfbde51ea1f9a77ba9bc5ff3ab80bd7326fcc3a2551e0a06b8e99643f0fbd",
       "installMode": "copy"
     },
+    "paseo-routing": {
+      "source": "matchy233/skills",
+      "commit": "ae8a8c27317de3adce9cff75e167811471b77005",
+      "sourceType": "github",
+      "skillPath": "skills/paseo-routing/SKILL.md",
+      "computedHash": "5ab490568572a69fcb4d9089962b7150717a970703ce23c69becd04fffdce747",
+      "installMode": "copy"
+    },
     "pixi": {
       "source": "matchy233/skills",
       "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
