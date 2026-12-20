@@ -1,0 +1,196 @@
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from tests.script_loading import load_script
+
+ROOT = Path(__file__).absolute().parents[1]
+HOOK_SCRIPT = ROOT / "home/dot_agents/hooks/check-publish.py"
+TEST_IP = ".".join(("100", "65", "1", "2"))
+
+
+def fake_secret() -> str:
+    return "ghp_" + secrets.token_hex(18)
+
+
+class CheckPublishHookTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.hook = load_script(HOOK_SCRIPT)
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "public-repo"
+        self.repo.mkdir()
+        self.git(self.repo, "init", "-q", "-b", "main")
+        self.git(self.repo, "config", "user.name", "Sam Developer")
+        self.git(self.repo, "config", "user.email", "sam@example.org")
+        self.git(self.repo, "remote", "add", "origin", "https://github.com/example/public-repo.git")
+        self.commit(self.repo, "init", {"README.md": "hello\n"})
+
+        self.private_repo = self.root / "ominibrain"
+        self.private_repo.mkdir()
+        self.git(self.private_repo, "init", "-q", "-b", "main")
+        self.git(self.private_repo, "config", "user.name", "Sam Developer")
+        self.git(self.private_repo, "config", "user.email", "sam@example.org")
+        self.git(
+            self.private_repo,
+            "remote",
+            "add",
+            "origin",
+            "ssh://git@example.invalid:22/matchy/ominibrain.git",
+        )
+        self.commit(self.private_repo, "init", {"README.md": "notes\n"})
+
+        self.fake_home = self.root / "samhome"
+        self.fake_home.mkdir()
+        self.terms = ({"study-pc"}, {"deploy42"})
+        self.leaks: list[str] = []
+
+    def git(self, repo: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def commit(self, repo: Path, message: str, files: dict[str, str]) -> None:
+        for name, text in files.items():
+            path = repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", message)
+
+    @contextmanager
+    def patched_env(self):
+        with (
+            mock.patch.object(self.hook, "load_terms", return_value=self.terms),
+            mock.patch.object(self.hook, "scan_text_secrets", side_effect=lambda _t: list(self.leaks)),
+            mock.patch.object(self.hook, "scan_commits_secrets", side_effect=lambda _r, _c: list(self.leaks)),
+            mock.patch.object(self.hook.Path, "home", return_value=self.fake_home),
+        ):
+            yield
+
+    def test_ordinary_commands_are_allowed_without_loading_terms(self) -> None:
+        with mock.patch.object(self.hook, "load_terms", side_effect=AssertionError("should not decrypt")):
+            for cmd in (
+                "ls -la",
+                "git status",
+                "gh pr view 123",
+                "gh api repos/example/public-repo",
+            ):
+                with self.subTest(cmd=cmd):
+                    self.assertIsNone(self.hook.inspect_command(cmd, str(self.repo)))
+
+    def test_gh_pr_create_blocks_ip_hostname_and_local_path(self) -> None:
+        with self.patched_env():
+            self.assertIn(
+                TEST_IP,
+                self.hook.inspect_command(f'gh pr create --title "fix" --body "see {TEST_IP}"', str(self.repo)),
+            )
+            self.assertIn(
+                "study-pc",
+                self.hook.inspect_command('gh pr create --title "fix on study-pc" --body "ok"', str(self.repo)),
+            )
+            self.assertIn(
+                "/Users/samhome",
+                self.hook.inspect_command('gh pr edit 1 --body "path /Users/samhome/file.py"', str(self.repo)),
+            )
+
+    def test_gh_pr_create_reads_body_file_and_checks_secrets(self) -> None:
+        body_file = self.root / "pr.md"
+        body_file.write_text("Summary mentioning study-pc host.\n", encoding="utf-8")
+        with self.patched_env():
+            reason = self.hook.inspect_command(f"gh pr create --title ok --body-file {body_file}", str(self.repo))
+            self.assertIn("study-pc", reason)
+
+            body_file.write_text("Clean PR summary.\n", encoding="utf-8")
+            self.leaks = ["leak: fake token"]
+            self.assertIn(
+                "leak: fake token",
+                self.hook.inspect_command(f"gh pr create --title ok --body-file {body_file}", str(self.repo)),
+            )
+
+    def test_gh_pr_targeting_ominibrain_skips_privacy_terms_but_keeps_secrets(self) -> None:
+        with self.patched_env():
+            self.assertIsNone(
+                self.hook.inspect_command(
+                    f'gh pr create -R matchy/ominibrain --title "host study-pc" --body "{TEST_IP}"',
+                    str(self.repo),
+                )
+            )
+            self.leaks = ["secret detected"]
+            self.assertIn(
+                "secret detected",
+                self.hook.inspect_command(
+                    'gh pr create -R matchy/ominibrain --title "ok" --body "clean"',
+                    str(self.repo),
+                ),
+            )
+
+    def test_git_push_checks_public_repo_and_allows_privacy_in_ominibrain(self) -> None:
+        self.commit(self.repo, "add note", {"note.txt": f"connect {TEST_IP} /Users/samhome/a\n"})
+        self.commit(self.private_repo, "add note", {"note.txt": f"host study-pc {TEST_IP}\n"})
+        with self.patched_env():
+            reason = self.hook.inspect_command(f"git -C {self.repo} push origin main", str(self.root))
+            self.assertIsNotNone(reason)
+            self.assertIn(TEST_IP, reason)
+            self.assertIn("/Users/samhome", reason)
+
+            self.assertIsNone(
+                self.hook.inspect_command(f"git -C {self.private_repo} push origin main", str(self.root))
+            )
+            self.leaks = ["secret in commit"]
+            self.assertIn(
+                "secret in commit",
+                self.hook.inspect_command(f"git -C {self.private_repo} push origin main", str(self.root)),
+            )
+
+    def test_adapter_output_shapes_for_agy_claude_and_codex(self) -> None:
+        with self.patched_env():
+            agy_out = self.hook.ADAPTERS["agy"](
+                {"toolCall": {"name": "run_command", "args": {"CommandLine": f'gh pr create --body "{TEST_IP}"'}}, "cwd": str(self.repo)}
+            )
+            self.assertEqual(agy_out["decision"], "deny")
+            self.assertIn(TEST_IP, agy_out["reason"])
+
+            claude_out = self.hook.ADAPTERS["claude"](
+                {"tool_name": "Bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
+            )
+            self.assertEqual(claude_out["hookSpecificOutput"]["hookEventName"], "PreToolUse")
+            self.assertEqual(claude_out["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIn(TEST_IP, claude_out["hookSpecificOutput"]["permissionDecisionReason"])
+
+            codex_out = self.hook.ADAPTERS["codex"](
+                {"tool_name": "Bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
+            )
+            self.assertEqual(codex_out["decision"], "block")
+            self.assertIn(TEST_IP, codex_out["reason"])
+
+            self.assertIsNone(
+                self.hook.ADAPTERS["agy"](
+                    {"toolCall": {"name": "run_command", "args": {"CommandLine": "echo hi"}}, "cwd": str(self.repo)}
+                )
+            )
+
+    def test_fail_closed_when_decrypt_fails_on_publish_command(self) -> None:
+        with mock.patch.object(self.hook, "load_terms", side_effect=RuntimeError("no age key")):
+            reason = self.hook.inspect_command('gh pr create --body "clean"', str(self.repo))
+            self.assertIn("no age key", reason)
+
+    def test_real_gitleaks_stdin_detects_constructed_token(self) -> None:
+        if os.environ.get("SKIP_GITLEAKS_SMOKE"):
+            self.skipTest("gitleaks smoke skipped")
+        findings = self.hook.scan_text_secrets(f"token = {fake_secret()}\n")
+        self.assertTrue(findings)
+
+
+if __name__ == "__main__":
+    unittest.main()
