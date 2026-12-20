@@ -30,7 +30,7 @@ SOURCES = json.loads({{ .ubTools | toJson | quote }})
 def git(tool: Path, *args: str, check: bool = False) -> str:
     result = subprocess.run(["git", "-C", str(tool), *args], capture_output=True, text=True)
     if check and result.returncode != 0:
-        raise SystemExit(f"{tool.name}: git {' '.join(args)} failed: {result.stderr.strip()}")
+        raise SystemExit(f"[ub-tools-bootstrap]: {tool.name}: git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -55,15 +55,15 @@ def point_at_source(tool: Path, source: dict) -> None:
     if on_url and on_branch:
         return
     if has_local_work(tool):
-        print(f"{tool.name}: local changes or commits; not moving it to {url}")
+        print(f"[ub-tools-bootstrap]: {tool.name}: local changes or commits; not moving it to {url}")
         return
     git(tool, "remote", "set-url", "origin", url, check=True)
     git(tool, "fetch", "-q", "origin", check=True)
     target = branch or default_branch(tool)
     if not target:
-        raise SystemExit(f"{tool.name}: cannot tell the default branch of {url}")
+        raise SystemExit(f"[ub-tools-bootstrap]: {tool.name}: cannot tell the default branch of {url}")
     git(tool, "checkout", "-q", "-B", target, f"origin/{target}", check=True)
-    print(f"{tool.name}: following {url} ({target})")
+    print(f"[ub-tools-bootstrap]: {tool.name}: following {url} ({target})")
 
 
 def locate_uv():
@@ -88,7 +88,7 @@ def install_uv() -> None:
         return
     fetch = "curl -LsSf" if shutil.which("curl") else "wget -qO-"
     if fetch.startswith("wget") and not shutil.which("wget"):
-        raise SystemExit("neither curl nor wget is available to download the uv installer")
+        raise SystemExit("[ub-tools-bootstrap]: neither curl nor wget is available to download the uv installer")
     subprocess.run(f"{fetch} https://astral.sh/uv/install.sh | sh", shell=True, check=True, env=env)
 
 
@@ -96,11 +96,11 @@ def find_uv() -> str:
     found = locate_uv()
     if found:
         return found
-    print(f"uv not found; installing it into {UV_INSTALL_DIR}")
+    print(f"[ub-tools-bootstrap]: uv not found; installing it into {UV_INSTALL_DIR}")
     install_uv()
     found = locate_uv()
     if not found:
-        raise SystemExit("uv installation did not produce an executable in a known location")
+        raise SystemExit("[ub-tools-bootstrap]: uv installation did not produce an executable in a known location")
     return found
 
 
@@ -126,7 +126,7 @@ def build(tool: Path, uv: str) -> None:
         check=True,
     )
     if not venv_works(tool):
-        raise SystemExit(f"{tool.name}: virtualenv built but `import {tool.name}` fails")
+        raise SystemExit(f"[ub-tools-bootstrap]: {tool.name}: virtualenv built but `import {tool.name}` fails")
 
 
 def main() -> None:
@@ -136,14 +136,14 @@ def main() -> None:
         if tool.name in SOURCES and (tool / ".git").exists():
             point_at_source(tool, SOURCES[tool.name])
         if venv_works(tool):
-            print(f"{tool.name}: ok")
+            print(f"[ub-tools-bootstrap]: {tool.name}: ok")
             continue
         uv = uv or find_uv()
         build(tool, uv)
-        print(f"{tool.name}: built")
+        print(f"[ub-tools-bootstrap]: {tool.name}: built")
     missing = sorted(set(SOURCES) - {tool.name for tool in tools})
     if missing:
-        raise SystemExit(f"not cloned under {TOOLS}, apply again to retry: {', '.join(missing)}")
+        raise SystemExit(f"[ub-tools-bootstrap]: not cloned under {TOOLS}, apply again to retry: {', '.join(missing)}")
 
 
 if __name__ == "__main__":

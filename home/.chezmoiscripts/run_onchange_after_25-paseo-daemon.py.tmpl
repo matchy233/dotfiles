@@ -45,13 +45,13 @@ def enable_linger(user):
             return
     except OSError:
         pass
-    print(f"paseo: to keep the daemon running after logout, run `sudo loginctl enable-linger {quote(user)}`")
+    print(f"[paseo-daemon-setup]: to keep the daemon running after logout, run `sudo loginctl enable-linger {quote(user)}`")
 
 
 def install_cli(prefix, env):
     npm = shutil.which("npm", path=env["PATH"])
     if npm is None:
-        print("paseo: npm not found; install Node and apply again")
+        print("[paseo-daemon-setup]: npm not found; install Node and apply again")
         return False
     # The daemon's updater derives this prefix from <prefix>/lib/node_modules and reinstalls there.
     done = run(
@@ -62,7 +62,7 @@ def install_cli(prefix, env):
         env=env,
     )
     if done.returncode != 0:
-        print(f"paseo: npm install failed: {done.stderr.strip()}")
+        print(f"[paseo-daemon-setup]: npm install failed: {done.stderr.strip()}")
     return done.returncode == 0
 
 
@@ -82,7 +82,7 @@ def ensure_nightly(paseo, prefix, pending, env):
     if paseo.exists():
         version = cli_version(paseo, env)
         if not version:
-            print("paseo: cannot determine the installed CLI version")
+            print("[paseo-daemon-setup]: cannot determine the installed CLI version")
             return ""
         if is_official_nightly(version):
             return version
@@ -90,7 +90,7 @@ def ensure_nightly(paseo, prefix, pending, env):
         return ""
     version = cli_version(paseo, env)
     if not is_official_nightly(version):
-        print("paseo: the npm install did not provide an official nightly CLI")
+        print("[paseo-daemon-setup]: the npm install did not provide an official nightly CLI")
         return ""
     pending.touch()
     return version
@@ -145,7 +145,7 @@ def restart_unit(share, home):
     for action in ("enable", "restart"):
         done = systemctl(action, SERVICE)
         if done.returncode != 0:
-            print(f"paseo: systemctl --user {action} {SERVICE} failed: {done.stderr.strip()}")
+            print(f"[paseo-daemon-setup]: systemctl --user {action} {SERVICE} failed: {done.stderr.strip()}")
             return False
     return True
 
@@ -153,7 +153,7 @@ def restart_unit(share, home):
 def reconcile_service(share, home, paseo, version, pending, env):
     reload = systemctl("show", SERVICE, "-p", "NeedDaemonReload", "--value")
     if reload.returncode != 0:
-        print("paseo: no user systemd here, so the daemon was not started")
+        print("[paseo-daemon-setup]: no user systemd here, so the daemon was not started")
         return 0
     if reload.stdout.strip() == "yes":
         # daemon-reload clears NeedDaemonReload even if the subsequent restart fails.
@@ -161,7 +161,7 @@ def reconcile_service(share, home, paseo, version, pending, env):
     if not pending.exists():
         return 0
     if systemctl("daemon-reload").returncode != 0:
-        print("paseo: no user systemd here, so the daemon was not started")
+        print("[paseo-daemon-setup]: no user systemd here, so the daemon was not started")
         return 0
     enable_linger(getuser())
     if not restart_unit(share, home):
@@ -171,7 +171,7 @@ def reconcile_service(share, home, paseo, version, pending, env):
 
 def confirm_started(share, home, paseo, version, pending, env):
     if not daemon_running(paseo, home, version, env):
-        print(f"paseo: the daemon did not report version {version}; see ~/.paseo/service.log")
+        print(f"[paseo-daemon-setup]: the daemon did not report version {version}; see ~/.paseo/service.log")
         return 1
     for path in old_installs(share):
         shutil.rmtree(path)
@@ -196,7 +196,7 @@ def restart_agent(domain, home, paseo, env):
     for args in (("enable", service), ("bootstrap", domain, home / PLIST), ("kickstart", "-k", service)):
         done = launchctl(*args)
         if done.returncode != 0:
-            print(f"paseo: launchctl {args[0]} failed for {service}: {done.stderr.strip()}")
+            print(f"[paseo-daemon-setup]: launchctl {args[0]} failed for {service}: {done.stderr.strip()}")
             return False
     return True
 
@@ -210,7 +210,7 @@ def reconcile_agent(share, home, paseo, version, pending, env):
         return 0
     domain = f"gui/{os.getuid()}"
     if launchctl("print", domain).returncode != 0:
-        print("paseo: no GUI session, so the daemon was not started; launchd loads it when you log in")
+        print("[paseo-daemon-setup]: no GUI session, so the daemon was not started; launchd loads it when you log in")
         return 0
     if not restart_agent(domain, home, paseo, env):
         return 1
@@ -229,7 +229,7 @@ def main():
         return 0
     home = Path.home()
     if not updated(home):
-        print(f"paseo: ~/{managed} was not updated; run `chezmoi apply --force ~/{managed}`, then apply again")
+        print(f"[paseo-daemon-setup]: ~/{managed} was not updated; run `chezmoi apply --force ~/{managed}`, then apply again")
         return 1
     share = home / ".local/share/paseo"
     prefix = share / "npm"

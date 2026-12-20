@@ -53,7 +53,7 @@ class EnableGitHooksTest(unittest.TestCase):
     def test_source_that_is_not_a_clone_is_reported(self) -> None:
         output = self.run_script(self.source)
 
-        self.assertIn("git-hooks: not enabled", output)
+        self.assertIn("[git-hooks]: not enabled", output)
 
     def test_nothing_happens_outside_chezmoi(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)

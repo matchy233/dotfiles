@@ -74,7 +74,7 @@ Fields per `paseoHosts` entry:
 
 ## WSL SSH Setup (Windows)
 
-`home/.chezmoiscripts/run_after_92-setup-wsl-ssh.py` makes each installed WSL distro (excluding `docker-desktop*`) reachable over SSH:
+`home/.chezmoiscripts/run_after_92-sshable-wsl-setup.py` makes each installed WSL distro (excluding `docker-desktop*`) reachable over SSH:
 
 - Enables `[boot] systemd=true` in `/etc/wsl.conf` (prints `wsl --terminate <distro>` if newly enabled).
 - Assigns each distro a persistent port (saved in `~/.local/state/chezmoi/wsl-ssh-ports.json`), configures `sshd` (via `ssh.socket` drop-in or `sshd_config.d`) to listen on loopback and the Tailscale IPv4 address if present, and installs `~/.ssh/id_ed25519.pub`.

@@ -32,7 +32,7 @@ def register_restart_task(script):
     # Not PATH: in the apply that installs PowerShell 7, PATH does not have it yet.
     pwsh = Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe"
     if not pwsh.is_file():
-        print("paseo: PowerShell 7 is missing, so Restart-Paseo is not set up")
+        print("[paseo-keep-daemon]: PowerShell 7 is missing, so Restart-Paseo is not set up")
         return
     register = (
         f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "
@@ -42,7 +42,7 @@ def register_restart_task(script):
     )
     result = subprocess.run([pwsh, "-NoProfile", "-Command", register], capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        print(f"paseo: could not register the {RESTART_TASK} task: {result.stderr.strip()}")
+        print(f"[paseo-keep-daemon]: could not register the {RESTART_TASK} task: {result.stderr.strip()}")
 
 
 def keeps_daemon_after_quit(settings_file):
@@ -63,7 +63,7 @@ def main():
     register_restart_task(Path(os.environ["USERPROFILE"]) / ".config/powershell/restart-paseo.ps1")
     # Desktop caches its settings and writes them back, so the user flips this one in the app.
     if not keeps_daemon_after_quit(settings_file):
-        print("paseo: turn on Settings > Daemon > Keep daemon running after quit")
+        print("[paseo-keep-daemon]: turn on Settings > Daemon > Keep daemon running after quit")
     return 0
 
 

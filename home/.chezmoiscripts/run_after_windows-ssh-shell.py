@@ -41,13 +41,13 @@ def main():
         return 0
     pwsh = Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe"
     if not pwsh.is_file():
-        print("ssh: PowerShell 7 is missing; run install-packages.py, then chezmoi apply")
+        print("[windows-ssh-shell]: PowerShell 7 is missing; run install-packages.py, then chezmoi apply")
         return 0
     if current_shell() == str(pwsh):
         return 0
     set_shell(str(pwsh))
     if current_shell() != str(pwsh):
-        print("ssh: DefaultShell not set; run chezmoi apply again and approve the admin prompt")
+        print("[windows-ssh-shell]: DefaultShell not set; run chezmoi apply again and approve the admin prompt")
     return 0
 
 

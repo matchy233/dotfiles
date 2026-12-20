@@ -65,19 +65,19 @@ def apply(actions, run):
                 "host", "update", registration_id, "--label", label, "--connection", connection
             )
         verb = "ok" if code == 0 else "failed"
-        print(f"paseo-hosts: {action[0]} {label}: {verb}", output.strip() if code else "")
+        print(f"[paseo-hosts-sync]: {action[0]} {label}: {verb}", output.strip() if code else "")
 
 
 def load_data():
     chezmoi = capture("chezmoi", "data", "--format", "json")
     if chezmoi.returncode != 0:
-        print("paseo-hosts: chezmoi data failed, skipping:", chezmoi.stderr.strip())
+        print("[paseo-hosts-sync]: chezmoi data failed, skipping:", chezmoi.stderr.strip())
         return None
     data = json.loads(chezmoi.stdout)
     encrypted = Path(data["chezmoi"]["sourceDir"]) / HOSTS_FILE
     hosts = capture("chezmoi", "decrypt", str(encrypted))
     if hosts.returncode != 0:
-        print("paseo-hosts: cannot decrypt the host list, skipping:", hosts.stderr.strip())
+        print("[paseo-hosts-sync]: cannot decrypt the host list, skipping:", hosts.stderr.strip())
         return None
     return {**data, **json.loads(hosts.stdout)}
 
@@ -94,7 +94,7 @@ def find_paseo():
 def main():
     exe = find_paseo()
     if exe is None:
-        print("paseo-hosts: paseo CLI not found, skipping")
+        print("[paseo-hosts-sync]: paseo CLI not found, skipping")
         return
 
     def run(*args):
@@ -106,7 +106,7 @@ def main():
         return
     listing = capture(exe, "host", "ls", "--json")
     if listing.returncode != 0:
-        print("paseo-hosts: daemon not reachable, skipping:", listing.stderr.strip())
+        print("[paseo-hosts-sync]: daemon not reachable, skipping:", listing.stderr.strip())
         return
     # `paseo host ls` omits the connection string, so read it from the daemon home's hosts.json.
     stored_file = Path.home() / ".paseo" / "hosts.json"

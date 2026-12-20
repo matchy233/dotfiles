@@ -79,9 +79,9 @@ def main():
     try:
         install()
     except (OSError, ValueError, KeyError, StopIteration, tarfile.TarError) as error:
-        print(f"age: install failed: {error!r}")
+        print(f"[age-install]: install failed: {error!r}")
     if not new_enough(shutil.which("age")):
-        print("age: 1.3 or newer is not on PATH, so encrypted files cannot be decrypted")
+        print("[age-install]: 1.3 or newer is not on PATH, so encrypted files cannot be decrypted")
     return 0
 
 

@@ -55,10 +55,10 @@ def switch_mode() -> None:
     try:
         result = run(["osascript", "-e", script], timeout=PROMPT_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
-        print(f"macOS did not switch to {THEME} mode in time. {PERMISSION_HINT}")
+        print(f"[macos-appearance]: macOS did not switch to {THEME} mode in time. {PERMISSION_HINT}")
         return
     if result.returncode:
-        print(f"macOS did not switch to {THEME} mode: {result.stderr.strip()}\n{PERMISSION_HINT}")
+        print(f"[macos-appearance]: macOS did not switch to {THEME} mode: {result.stderr.strip()}\n{PERMISSION_HINT}")
 
 
 def apply() -> None:

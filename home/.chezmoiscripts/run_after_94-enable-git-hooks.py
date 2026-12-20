@@ -15,7 +15,7 @@ def main() -> None:
         text=True,
     )
     if done.returncode != 0:
-        print("git-hooks: not enabled:", done.stderr.strip())
+        print("[git-hooks]: not enabled:", done.stderr.strip())
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ def find_uv(home: Path) -> str | None:
 def install_default_python(home: Path, runner: Callable = subprocess.run) -> int:
     uv = find_uv(home)
     if uv is None:
-        print("python: uv not found; install it and run chezmoi apply again", file=sys.stderr)
+        print("[python-default]: uv not found; install it and run chezmoi apply again", file=sys.stderr)
         return 1
     return runner([uv, "python", "install", VERSION, "--default"], check=False).returncode
 

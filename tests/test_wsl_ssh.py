@@ -10,7 +10,7 @@ from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
-SCRIPT = ROOT / "home/.chezmoiscripts/run_after_92-setup-wsl-ssh.py"
+SCRIPT = ROOT / "home/.chezmoiscripts/run_after_92-sshable-wsl-setup.py"
 KEY = "ssh-ed25519 AAAAC3Nza-test-key user@windows"
 
 

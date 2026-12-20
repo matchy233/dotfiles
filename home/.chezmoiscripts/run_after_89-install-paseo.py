@@ -132,7 +132,7 @@ def latest_release(channel):
                 return select_nightly_release(payload) if isinstance(payload, list) else None
             return payload
     except (OSError, ValueError) as error:
-        print(f"paseo: cannot read the latest release of {UPSTREAM}: {error}")
+        print(f"[paseo-install]: cannot read the latest release of {UPSTREAM}: {error}")
         return None
 
 
@@ -144,20 +144,20 @@ def download(url, destination):
 def install(feed, release):
     url = installer_url(release, platform.machine())
     if url is None:
-        print(f"paseo: {release['tag_name']} has no installer for {platform.machine()}")
+        print(f"[paseo-install]: {release['tag_name']} has no installer for {platform.machine()}")
         return 1
     with tempfile.TemporaryDirectory() as directory:
         installer = Path(directory) / "Paseo-Setup.exe"
         download(url, installer)
         done = subprocess.run([str(installer), "/S"])
     if done.returncode != 0:
-        print(f"paseo: installer exited with {done.returncode}")
+        print(f"[paseo-install]: installer exited with {done.returncode}")
         return 1
     now = installed_repository(feed)
     if now != UPSTREAM:
-        print(f"paseo: installed {release['tag_name']}, but the app still updates from {now}")
+        print(f"[paseo-install]: installed {release['tag_name']}, but the app still updates from {now}")
         return 1
-    print(f"paseo: installed {release['tag_name']} from {UPSTREAM}")
+    print(f"[paseo-install]: installed {release['tag_name']} from {UPSTREAM}")
     return 0
 
 
@@ -177,10 +177,10 @@ def main():
     have = f"{repository} {version}"
     was_running = paseo_running()
     if was_running and os.environ.get("CHEZMOI_SYNC_REMOTE") != "1":
-        print(f"paseo: {have} is not {UPSTREAM} {release['tag_name']}; quit Paseo and apply again to update")
+        print(f"[paseo-install]: {have} is not {UPSTREAM} {release['tag_name']}; quit Paseo and apply again to update")
         return 0
     if was_running:
-        print(f"paseo: stopping Paseo ({have}) to install {release['tag_name']}")
+        print(f"[paseo-install]: stopping Paseo ({have}) to install {release['tag_name']}")
         stop_paseo()
     code = install(feed, release)
     if was_running:

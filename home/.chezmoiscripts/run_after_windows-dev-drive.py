@@ -119,7 +119,7 @@ def set_up_dev_drive() -> tuple[str, str] | None:
     free_gib = shutil.disk_usage(system_root).free // GIB
     size_gib = dev_drive_size_gib(free_gib)
     if not vhd.exists() and size_gib < MIN_SIZE_GIB:
-        print(f"dev drive: {system_root} has too little free space for a {MIN_SIZE_GIB} GB Dev Drive; skipped")
+        print(f"[windows-dev-drive]: {system_root} has too little free space for a {MIN_SIZE_GIB} GB Dev Drive; skipped")
         return None
     log = Path(os.environ["TEMP"]) / "dev-drive-setup.log"
     script = ADMIN_SCRIPT % {
@@ -139,7 +139,7 @@ def set_up_dev_drive() -> tuple[str, str] | None:
     )
     result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", elevate], capture_output=True, check=False)
     if result.returncode != 0:
-        print(f"dev drive: setup did not finish; see {log}, then run chezmoi apply again and approve the admin prompt")
+        print(f"[windows-dev-drive]: setup did not finish; see {log}, then run chezmoi apply again and approve the admin prompt")
     return volume_info(DRIVE)
 
 
@@ -161,7 +161,7 @@ def main() -> int:
         return 0
     volume = volume_info(DRIVE)
     if volume is not None and volume != (LABEL, "ReFS"):
-        print(f"dev drive: {LETTER}: already belongs to another volume; skipped")
+        print(f"[windows-dev-drive]: {LETTER}: already belongs to another volume; skipped")
         return 0
     if volume is None:
         volume = set_up_dev_drive()
