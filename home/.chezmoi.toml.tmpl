@@ -19,6 +19,9 @@ umask = 0o022
     command = "pwsh"
     args = ["-NoLogo"]
 
+[update]
+    recurseSubmodules = false
+
 {{ end -}}
 [data]
     role = {{ $role | quote }}
