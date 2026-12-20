@@ -41,9 +41,8 @@
 
 ## Subagent Model Routing (Paseo)
 
-- Default new interactive threads to Opus 5.5 (high); keep the user's explicit model choice. `Sonnet 5.5` is manual-only (never automatic delegation or fallback).
-- Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
-- Before delegating, orchestrating, running overnight flows, or `/crew`, load `paseo-routing` and call `list_profiles` (profile `notes` hold the exact model/mode/thinking and role order); briefs never override `AGENTS.md`.
+- Keep the user's explicit model choice and never silently swap providers (only explicit unattended requests authorize quota/rate fallback; log and report each switch).
+- Before delegating, orchestrating, running overnight flows, or `/crew`, load `paseo-routing` and call `list_profiles`; briefs never override `AGENTS.md`.
 
 ## Writing Code (ub-mode) & Comments
 
