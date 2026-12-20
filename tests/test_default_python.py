@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -6,7 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from script_loading import load_script
+from tests.script_loading import load_script
 
 
 ROOT = Path(__file__).absolute().parents[1]
@@ -47,7 +48,15 @@ class DefaultPythonTest(unittest.TestCase):
         [[program, *arguments]] = self.calls
         # shutil.which on Windows takes the extension's case from PATHEXT.
         self.assertEqual(Path(program), uv)
-        self.assertEqual(arguments, ["python", "install", "3.14", "--default"])
+        data = json.loads(
+            subprocess.run(
+                ["chezmoi", "--source", str(ROOT), "data", "--format", "json"],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+        )
+        self.assertEqual(arguments, ["python", "install", data["python"]["version"], "--default"])
 
     def test_missing_uv_fails_so_chezmoi_retries_on_the_next_apply(self) -> None:
         with mock.patch.dict("os.environ", {"PATH": ""}), mock.patch.object(self.script, "DARWIN_UV_DIRS", ()):

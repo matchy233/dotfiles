@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -27,9 +28,9 @@ class GitIdentityTest(unittest.TestCase):
             path.mkdir(parents=True)
         key = self.home / "age-key.txt"
         subprocess.run(["chezmoi", "age-keygen", "--output", str(key)], check=True, capture_output=True)
-        recipient = subprocess.run(
-            ["chezmoi", "age-keygen", "-y", str(key)], check=True, capture_output=True, text=True
-        ).stdout.strip()
+        match = re.search(r"^# public key:\s*(\S+)", key.read_text(encoding="utf-8"), re.MULTILINE)
+        self.assertIsNotNone(match, "chezmoi age-keygen did not write a public key comment")
+        recipient = match.group(1)
         self.config = self.root / "chezmoi.toml"
         self.config.write_text(
             f'encryption = "age"\n[age]\nidentity = "{key.as_posix()}"\nrecipient = "{recipient}"\n',

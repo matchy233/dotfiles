@@ -1,24 +1,28 @@
 import json
 from pathlib import Path
-import re
 import subprocess
 import tomllib
 import unittest
 
+from tests.doc_guards import check_personal_home_paths
 
-ROOT = Path(__file__).resolve().parents[1]
+
+ROOT = Path(__file__).absolute().parents[1]
+TEMPLATE_JSON_FILES = frozenset(
+    {
+        "home/.chezmoitemplates/paseo-config.json",
+        "home/.chezmoitemplates/paseo-desktop-settings.json",
+    }
+)
 
 
 class SourceConfigTest(unittest.TestCase):
     def test_json_files_parse(self) -> None:
-        shared = [
-            ROOT / "home/.chezmoitemplates/claude-settings.json",
-            ROOT / "home/.chezmoitemplates/agy-settings.json",
-        ]
-        for path in [*(ROOT / "home/dot_agents").rglob("*.json"), *shared]:
-            if path.name.startswith("modify_"):
+        for path in sorted((ROOT / "home").rglob("*.json")):
+            rel = path.relative_to(ROOT).as_posix()
+            if path.name.startswith("modify_") or rel in TEMPLATE_JSON_FILES:
                 continue
-            with self.subTest(path=path.name):
+            with self.subTest(path=rel):
                 json.loads(path.read_text(encoding="utf-8"))
 
     def test_toml_files_parse(self) -> None:
@@ -43,20 +47,19 @@ class SourceConfigTest(unittest.TestCase):
         self.assertNotIn("model", config)
         self.assertNotIn("model_reasoning_effort", config)
 
-    def test_shared_source_has_no_absolute_linux_home_paths(self) -> None:
-        absolute_home = re.compile(r"/home/[A-Za-z0-9._-]+")
+    def test_shared_source_has_no_personal_home_paths(self) -> None:
         tracked_files = subprocess.run(
             ["git", "ls-files", "-z", "--", "home"],
             cwd=ROOT,
             check=True,
             capture_output=True,
         ).stdout.split(b"\0")
-        for relative in tracked_files:
-            if not relative or relative.endswith(b".age"):
-                continue
-            path = ROOT / relative.decode()
-            content = path.read_text(encoding="utf-8")
-            self.assertIsNone(absolute_home.search(content), path)
+        entries = [
+            (relative.decode(), (ROOT / relative.decode()).read_text(encoding="utf-8"))
+            for relative in tracked_files
+            if relative and not relative.endswith(b".age")
+        ]
+        self.assertEqual(check_personal_home_paths(entries), [])
 
     def test_local_only_source_paths_are_gitignored(self) -> None:
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

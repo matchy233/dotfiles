@@ -25,6 +25,7 @@ CHECKED = {
     "30-install-fonts",
     "32-agy-auto-compact",
     "33-windows-python-utf8",
+    "34-windows-python-lf",
     "90-install-agent-skills",
     "91-bootstrap-ub-tools",
     "94-enable-git-hooks",

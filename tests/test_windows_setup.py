@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 SETUP = ROOT / "setup.ps1"
 
 

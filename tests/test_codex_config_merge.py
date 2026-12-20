@@ -11,7 +11,7 @@ from tests.platform_support import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 
 
 @unittest.skipIf(

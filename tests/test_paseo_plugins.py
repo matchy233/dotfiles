@@ -108,6 +108,31 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("registry unreachable", output)
 
+    def test_unlisted_enabled_plugins_are_reported_while_disabled_ones_stay_quiet(self):
+        listing = json.dumps([
+            {"id": "zerosub", "enabled": True},
+            {"id": "token-tally", "enabled": True},
+            {"id": "pr-title", "enabled": True},
+            {"id": "turn-speed", "enabled": True},
+            {"id": "t3-themes", "enabled": True},
+            {"id": "retired-plugin", "enabled": False},
+        ])
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+             mock.patch.object(self.script, "ROLE", "server"), \
+             mock.patch.object(self.script, "KEEPS_WINDOWS_AWAKE", ""), \
+             mock.patch.object(self.script.shutil, "which", return_value=self.paseo), \
+             mock.patch.object(
+                 self.script.subprocess,
+                 "run",
+                 return_value=mock.Mock(returncode=0, stdout=listing, stderr=""),
+             ):
+            code = self.script.main()
+
+        output = out.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("t3-themes", output)
+        self.assertNotIn("retired-plugin", output)
+
 
 if __name__ == "__main__":
     unittest.main()

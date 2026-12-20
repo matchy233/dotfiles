@@ -11,7 +11,7 @@ from tests.platform_support import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 
 
 @unittest.skipIf(
@@ -79,12 +79,17 @@ class TargetLayoutTest(unittest.TestCase):
                 ".codex/AGENTS.md": ".agents/AGENTS.md",
                 ".codex/agents": ".agents/codex/agents",
                 ".claude/CLAUDE.md": ".agents/AGENTS.md",
+                ".claude/docs": ".agents/docs",
+                ".claude/keybindings.json": ".agents/claude/keybindings.json",
                 ".claude/settings.json": ".agents/claude/settings.json",
                 ".claude/skills": ".agents/skills",
                 ".claude/themes": ".agents/claude/themes",
+                ".claude.tesla/docs": ".agents/docs",
                 ".claude.tesla/keybindings.json": ".agents/claude/keybindings.json",
                 ".claude.tesla/themes": ".agents/claude/themes",
                 ".gemini/AGENTS.md": ".agents/AGENTS.md",
+                ".gemini/config/docs": ".agents/docs",
+                ".gemini/config/skills": ".agents/skills",
                 ".pi/agent/AGENTS.md": ".agents/AGENTS.md",
             }
             for link_name, target_name in links.items():

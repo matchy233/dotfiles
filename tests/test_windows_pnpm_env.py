@@ -8,7 +8,7 @@ from unittest import mock
 from tests.script_loading import load_script
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoiscripts/run_after_windows-pnpm-env.py"
 
 

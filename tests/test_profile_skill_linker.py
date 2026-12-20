@@ -1,28 +1,17 @@
-import importlib.util
 import os
 from pathlib import Path
-import sys
 import tempfile
-from types import ModuleType
 import unittest
 
+from tests.script_loading import load_script
 
-ROOT = Path(__file__).resolve().parents[1]
+
+ROOT = Path(__file__).absolute().parents[1]
 LINKER_PATH = ROOT / "home/dot_agents/link-profile-skills.py"
 
 
-def load_linker() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("link_profile_skills", LINKER_PATH)
-    if spec is None or spec.loader is None:
-        raise AssertionError(f"cannot load linker: {LINKER_PATH}")
-    module = importlib.util.module_from_spec(spec)
-    previous = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.dont_write_bytecode = previous
-    return module
+def load_linker():
+    return load_script(LINKER_PATH)
 
 
 def same(left: Path, right: Path) -> bool:

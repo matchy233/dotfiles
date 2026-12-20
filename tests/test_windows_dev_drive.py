@@ -179,6 +179,10 @@ class WindowsDevDriveTest(unittest.TestCase):
             self.assertEqual(self.script.main(), 0)
         run.assert_not_called()
 
+    def test_resolve_system_root_appends_backslash_only_for_drive_letters(self) -> None:
+        self.assertEqual(self.script.resolve_system_root("C:"), Path("C:\\"))
+        self.assertEqual(self.script.resolve_system_root("/tmp/system"), Path("/tmp/system"))
+
 
 if __name__ == "__main__":
     unittest.main()

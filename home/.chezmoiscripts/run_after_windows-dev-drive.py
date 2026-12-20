@@ -113,8 +113,12 @@ def dev_drive_size_gib(free_gib: int) -> int:
     return min(MAX_SIZE_GIB, proportional, free_gib // 2)
 
 
+def resolve_system_root(system_drive: str) -> Path:
+    return Path(f"{system_drive}\\") if system_drive.endswith(":") else Path(system_drive)
+
+
 def set_up_dev_drive() -> tuple[str, str] | None:
-    system_root = Path(os.environ.get("SystemDrive", "C:") + "\\")
+    system_root = resolve_system_root(os.environ.get("SystemDrive", "C:"))
     vhd = system_root / "DevDrive" / "DevDrive.vhdx"
     free_gib = shutil.disk_usage(system_root).free // GIB
     size_gib = dev_drive_size_gib(free_gib)

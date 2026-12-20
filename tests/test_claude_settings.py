@@ -25,7 +25,15 @@ class ClaudeSettingsTest(unittest.TestCase):
 
     def shared(self) -> dict:
         settings = json.loads(SHARED.read_text(encoding="utf-8"))
-        return {**settings, "autoCompactWindow": 233_000}
+        data = json.loads(
+            subprocess.run(
+                ["chezmoi", "--source", str(ROOT), "data", "--format", "json"],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+        )
+        return {**settings, "autoCompactWindow": int(data["autoCompact"]["tokens"]) + 33_000}
 
     def test_the_device_keeps_its_own_default_model(self) -> None:
         live = {**self.shared(), "model": "haiku", "statusLine": {"type": "stale"}}
