@@ -4,7 +4,7 @@ import unittest
 from tests.script_loading import load_script
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "scripts/chezmoi-git.py"
 
 
