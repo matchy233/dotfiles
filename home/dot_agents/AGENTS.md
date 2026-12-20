@@ -3,7 +3,7 @@
 ## Language & Wording (Chinese replies)
 
 - Reply in the language of the user's latest message, even when the handoff prompt, subagent reports, tool output, or repo differ.
-- **Banned words:** 守 / 守护 / 防线 ("guard/defend" metaphors), 高杠杆 / 杠杆 ("leverage" framing), 根因 (say "真正的原因" instead), 一句话 (state the point directly), 收口 (say what concretely happens, e.g. 合并到 / 改为 / 统一用), 夹具 (write fixture), 旧壳 / 新壳 / 继承壳 / 薄壳 / 空壳 (write wrapper or the actual subclass). Applies to replies, files, commits, and PR text.
+- No business jargon or coined metaphors in replies, files, commits, or PR text; state the concrete action (a Stop hook checks the banned-word list).
 - Write plainly without jargon or buzzwords; keep technical terms in English (`import`, lazy initialization, etc.) and explain in plain Chinese around them; skip forced analogies.
 
 ## Git Workflow
@@ -12,7 +12,7 @@
 - Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
 - Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
 - Keep history linear (rebase or fast-forward, no merge commits).
-- Show the PR title and body and wait for approval before opening any PR (including draft PRs); read the live body (`gh pr view`) before `gh pr edit` so user edits aren't overwritten, keep small PR bodies to 2-3 plain sentences, host PR screenshots on the fork's `pr-assets/<branch>` via commit-pinned raw URLs, and skip PRs on personal solo repos unless asked.
+- Wait for approval after showing title and body before opening any PR (including drafts); read `~/.agents/skills/pr-workflow/SKILL.md` first (manual-only).
 - Match `git log`'s style when history is in Chinese; otherwise write English, emoji-free Conventional Commits using `/caveman-commit`.
 
 ## Scripting & Tool Output
