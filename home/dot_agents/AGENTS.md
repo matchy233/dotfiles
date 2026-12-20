@@ -41,25 +41,14 @@
 
 ## Subagent Model Routing (Paseo)
 
-Default new interactive threads to Opus 5.5 (high). Keep the user's explicit model choice. Sonnet 5.5 is for manual selection only, never automatic delegation or fallback. Before delegating, call `list_profiles`: profile notes hold the exact provider/model/mode/thinking. Pick by role, in the listed order, using the cheapest capable target:
-
-- **Plan / discuss / coordinate**: `claude-opus-5-5` (`effort: high`), `gemini-4-neon`; orchestrator threads may run on `claude-opus-5-5`, `gemini-4-neon`, or `gpt-6.2-sol`. Prefer Opus for delegated UI (`effort: medium`) and performance issues (`effort: high`); this does not bar an interactive Opus thread from non-UI code.
-- **Execution needing judgment** (backend, refactors, bug fixes, tests): `claude-opus-5-5` (`effort: high`), `gemini-4-hydrogen`, `pi` / `deepseek/deepseek-flash` (with exact steps).
-- **Light work** (read-only exploration, lookup, summaries, swarm fan-out, test runs, git chores): `pi` / `deepseek/deepseek-flash` (no other DeepSeek model), `claude-haiku-5-5` (`plan` mode), `gpt-6-luna`.
-- **Review** (read-only; reply pass/block with <=3 blocking points, 15 lines max): `gpt-6.3-astra`, `gemini-4-carbon`, `claude-fable-5-2`, preferring a provider other than the implementer's. Keep these top-tier reviewers read-only — never use them to write code or run actual tests unless investigating a severe bug.
-- **Acting on review findings** (reviewer subagents, `interrogate`, bot or pasted reviews): a finding may be wrong, so act only on one you can trace in the code or reproduce, and never reshape the design on an unverified one. Treat each user ruling (e.g. "assume `clone` never panics") as a fixed constraint: put it in every later reviewer brief and `interrogate` intent, and drop findings that re-raise it.
-- **Prose** (docs, READMEs, guides, PR titles/bodies, issues): `gemini-4-neon` (thinking `high`) from verified facts, never Codex; show before publishing.
-- **Launch limits**: launch the chosen profile directly without guessing your own ceiling. Only if Paseo rejects it for mode limits, check your own `currentModeId` via `get_agent_status` and fall back to the next launchable profile (telling the user). Unattended modes skip permission prompts only; still confirm destructive or outward-facing actions.
-- **Overnight / unattended multi-agent flows**: set a ~10 min Paseo heartbeat (`create_heartbeat`) to poll `list_agents` (`wakeup` sleeping hosts), launch workers directly in the needed mode, and delete the heartbeat when done.
-- **Orchestrators vs handoffs**: orchestrator threads keep `notifyOnFinish: true` for workers they launch and report results; standalone worktree handoffs or sibling-project forwards start their own agent with a self-contained brief, reply with its link, and use `notifyOnFinish: false` without relaying; on completion, state which agents/worktrees are safe to archive (merged, clean) and why.
-- **Subagent hygiene**: launch a fresh agent for each unrelated task (reuse only for follow-ups on its own task); keep briefs task-only without repeating `AGENTS.md` rules; an agent or orchestrator brief never overrides `AGENTS.md`.
-- **`/crew`**: on Paseo, run it in the current thread, which must be unattended.
+- Default new interactive threads to Opus 5.5 (high); keep the user's explicit model choice. `Sonnet 5.5` is manual-only (never automatic delegation or fallback).
 - Never silently swap providers; only explicit unattended requests (`overnight`, `autopilot`, `yolo`, etc.) authorize auto-switching on quota/rate errors (log and report each switch).
+- Before delegating, orchestrating, running overnight flows, or `/crew`, load `paseo-routing` and call `list_profiles` (profile `notes` hold the exact model/mode/thinking and role order); briefs never override `AGENTS.md`.
 
 ## Writing Code (ub-mode) & Comments
 
 - Load `ub-mode` before writing or changing code in any repo (config, docs, one-off commands exempt); for `.ts`/`.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` directly (manual-only).
-- Run `crapper`, `dryer`, and `mutator` when the repo has tests and a supported language (Clojure, Java, Go, TypeScript, Rust, Python), or explain any skip in the final report; run `~/.agents/tools/unclebob/<tool>/<tool>` (Unix) or `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>` (Windows) from project root, and fix tool bugs only in separate fork checkouts.
+- Run `~/.agents/tools/unclebob/<tool>/<tool>` (Unix) or `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>` (Windows) for `crapper`/`dryer`/`mutator` on supported repos with tests (Clojure, Java, Go, TypeScript, Rust, Python), or explain any skip; fix tool bugs only in separate fork checkouts.
 - Before running `mutator` on code touching `$HOME`, services, docker, or SSH, isolate tests with temp `$HOME` and blocked external commands.
 - Design to KISS and SOLID: when they conflict, take the simplest design that meets the requirement.
 - Back every performance claim with a before/after measurement on the same input, never by reading the code; vet the number with `~/.agents/skills/benchmark-checklist/SKILL.md` (manual-only, read it directly).
@@ -74,6 +63,8 @@ Default new interactive threads to Opus 5.5 (high). Keep the user's explicit mod
 - Before fixing a bug, write the cause chain from the user action to the symptom with `file:line`, ending in code we own, and compare it with a working case of the same feature; for non-trivial bugs, have a reviewer check the chain before implementing.
 - Stop and report before a fix that patches a vendored library, adds a new flag or mode, or fixes a cross-platform bug with a platform-specific setting; first list the in-repo alternatives and the evidence ruling each out.
 - Fix the code, not the check: never skip a test, loosen a threshold, add a lint or type ignore, or edit an expected value just to make a failing check pass; if the check itself is wrong, say why and ask first.
+- **Acting on review findings** (reviewer subagents, `interrogate`, bot or pasted reviews): a finding may be wrong, so act only on one you can trace in the code or reproduce, and never reshape the design on an unverified one. Treat each user ruling (e.g. "assume `clone` never panics") as a fixed constraint: put it in every later reviewer brief and `interrogate` intent, and drop findings that re-raise it.
+- Default UI palette: for custom UI (`app` blocks, HTML previews, mockups, dashboards), use `~/.agents/ominibrain/notes/brand-palette.md` unless the target project specifies another palette.
 - Write final-state self-contained deliverables; fold feedback cleanly without mentioning drafts, versions, review rounds, or superseded decisions unless requested.
 
 ## Brain (Code Repos)
