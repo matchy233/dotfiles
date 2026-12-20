@@ -263,17 +263,73 @@ def _is_file_path_resolve(node: ast.Call) -> bool:
     return isinstance(arg, ast.Name) and arg.id == "__file__"
 
 
+def _is_colon_delimited_path_expr(expr: ast.expr) -> bool:
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        # Ignore single Windows drive prefixes like C:\Windows\System32.
+        stripped = re.sub(r"^[A-Za-z]:[\\/]", "", expr.value)
+        return ":" in stripped
+    if isinstance(expr, ast.JoinedStr):
+        return any(
+            isinstance(part, ast.Constant) and isinstance(part.value, str) and ":" in part.value
+            for part in expr.values
+        )
+    return False
+
+
+def _uses_os_pathsep(func: ast.AST) -> bool:
+    for node in ast.walk(func):
+        if isinstance(node, ast.Attribute) and node.attr == "pathsep":
+            return True
+    return False
+
+
+def _mocks_pathsep(func: ast.AST) -> bool:
+    for node in ast.walk(func):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "object":
+            if any(
+                isinstance(arg, ast.Constant) and arg.value == "pathsep"
+                for arg in node.args[1:2]
+            ):
+                return True
+    return False
+
+
+def _colon_path_entries(func: ast.AST) -> list[int]:
+    lines: list[int] = []
+    for node in ast.walk(func):
+        if not isinstance(node, ast.Dict):
+            continue
+        for key, value in zip(node.keys, node.values):
+            if (
+                isinstance(key, ast.Constant)
+                and key.value == "PATH"
+                and value is not None
+                and _is_colon_delimited_path_expr(value)
+            ):
+                lines.append(node.lineno)
+    return lines
+
+
+def _check_hygiene_node(label: str, node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Call) and _is_file_path_resolve(node):
+        return [f"{label}:{node.lineno}: use Path(__file__).absolute() instead of .resolve()"]
+    if isinstance(node, ast.ImportFrom) and node.module == "script_loading":
+        return [f"{label}:{node.lineno}: use `from tests.script_loading import ...`"]
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if _uses_os_pathsep(node) and not _mocks_pathsep(node):
+            return [
+                f"{label}:{lineno}: use os.pathsep.join(...) instead of literal ':' in PATH when using os.pathsep"
+                for lineno in _colon_path_entries(node)
+            ]
+    return []
+
+
 def check_test_hygiene(entries: Iterable[tuple[str, str]]) -> list[str]:
     errors: list[str] = []
     for label, source in entries:
         tree = ast.parse(source, filename=label)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and _is_file_path_resolve(node):
-                errors.append(
-                    f"{label}:{node.lineno}: use Path(__file__).absolute() instead of .resolve()"
-                )
-            elif isinstance(node, ast.ImportFrom) and node.module == "script_loading":
-                errors.append(
-                    f"{label}:{node.lineno}: use `from tests.script_loading import ...`"
-                )
+            errors.extend(_check_hygiene_node(label, node))
     return errors

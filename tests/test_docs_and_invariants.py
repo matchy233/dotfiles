@@ -300,6 +300,40 @@ class TestHygieneGuardTest(unittest.TestCase):
         errors = check_test_hygiene([("tests/bad.py", source)])
         self.assertEqual(len(errors), 3)
 
+    def test_nonportable_colon_path_with_os_pathsep_is_reported(self) -> None:
+        bad = (
+            "import os\n"
+            "from unittest import mock\n"
+            "def test_lookup():\n"
+            "    with mock.patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):\n"
+            "        assert '/usr/bin' in os.environ['PATH'].split(os.pathsep)\n"
+        )
+        bad_fstring = (
+            "import os\n"
+            "def test_fstring(a, b):\n"
+            "    env = {'PATH': f'{a}:{b}'}\n"
+            "    return env['PATH'].split(os.pathsep)\n"
+        )
+        self.assertEqual(len(check_test_hygiene([("tests/bad_path.py", bad)])), 1)
+        self.assertEqual(len(check_test_hygiene([("tests/bad_f.py", bad_fstring)])), 1)
+
+    def test_portable_pathsep_join_and_windows_drive_paths_pass(self) -> None:
+        good = (
+            "import os\n"
+            "from unittest import mock\n"
+            "def test_portable(a, b):\n"
+            "    with mock.patch.dict(os.environ, {'PATH': os.pathsep.join([a, b])}):\n"
+            "        assert a in os.environ['PATH'].split(os.pathsep)\n"
+            "def test_windows_drive():\n"
+            "    env = {'PATH': r'C:\\Windows\\System32'}\n"
+            "    return env['PATH'].split(os.pathsep)\n"
+            "def test_mocked_pathsep():\n"
+            "    with mock.patch.object(os, 'pathsep', ':'):\n"
+            "        env = {'PATH': '/usr/bin:/bin'}\n"
+            "        return env['PATH'].split(os.pathsep)\n"
+        )
+        self.assertEqual(check_test_hygiene([("tests/good_path.py", good)]), [])
+
     def test_repository_tests_pass_hygiene_checks(self) -> None:
         entries = [
             (f"tests/{p.name}", p.read_text(encoding="utf-8"))

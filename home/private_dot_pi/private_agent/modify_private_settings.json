@@ -18,8 +18,22 @@
 {{-     end -}}
 {{-   end -}}
 {{- end -}}
-{{- $managed := dict "theme" "chezmoi" -}}
-{{- if $overrides }}{{ $_ := set $managed "compaction" (dict "modelOverrides" $overrides) }}{{ end -}}
-{{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
+{{- $merged := deepCopy $current -}}
+{{- $_ := set $merged "theme" "chezmoi" -}}
+{{- $compaction := dict -}}
+{{- if and (hasKey $merged "compaction") (kindIs "map" (get $merged "compaction")) -}}
+{{-   $compaction = deepCopy (get $merged "compaction") -}}
+{{- end -}}
+{{- if $overrides -}}
+{{-   $_ := set $compaction "modelOverrides" $overrides -}}
+{{-   $_ := set $merged "compaction" $compaction -}}
+{{- else -}}
+{{-   $_ := unset $compaction "modelOverrides" -}}
+{{-   if $compaction -}}
+{{-     $_ := set $merged "compaction" $compaction -}}
+{{-   else -}}
+{{-     $_ := unset $merged "compaction" -}}
+{{-   end -}}
+{{- end -}}
 {{- if and .chezmoi.stdin (eq (toJson $merged) (toJson $current)) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}
 {{ end -}}
