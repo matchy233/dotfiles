@@ -83,3 +83,4 @@ Shared local repo memory at repo root `brain/` (in a worktree: parent of `git re
 - Layout: `index.md` (relative links to every folder/doc, no inlined content), `notes/` (durable project knowledge, lowercase-hyphenated, <=~50 lines), `design/`, `changelog/`, `plans/`, `logs/<agent-identity>-YYYY-MM-DD.md`.
 - Read `brain/index.md` and relevant notes at session start; write/merge durable project notes or propose global rule/lint changes when corrected (`/reflect`, `/correct`).
 - Local by default (ignored via global `~/.config/git/ignore`): never stage/commit `brain/` unless asked; summarize useful context in the PR body.
+- Private cross-machine facts: `~/.agents/ominibrain/index.md` (run `sync.py` after edits).
