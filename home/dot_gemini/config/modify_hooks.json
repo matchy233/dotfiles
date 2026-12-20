@@ -2,7 +2,10 @@
 {{- /* Antigravity's /hooks command writes this file too; merge so only the hooks named here are reset. */ -}}
 {{- $current := dict -}}
 {{- if trim .chezmoi.stdin }}{{ $current = fromJson .chezmoi.stdin }}{{ end -}}
-{{- $languageHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" agy" (.chezmoi.homeDir | replace "\\" "/")) "timeout" 30 -}}
-{{- $managed := dict "reply-language" (dict "Stop" (list $languageHook)) -}}
+{{- $home := .chezmoi.homeDir | replace "\\" "/" -}}
+{{- $languageHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" agy" $home) "timeout" 30 -}}
+{{- $publishHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/check-publish.py\" agy" $home) "timeout" 30 -}}
+{{- $publishGroup := dict "matcher" "run_command" "hooks" (list $publishHook) -}}
+{{- $managed := dict "reply-language" (dict "Stop" (list $languageHook)) "publish-check" (dict "PreToolUse" (list $publishGroup)) -}}
 {{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
 {{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}{{ end -}}
