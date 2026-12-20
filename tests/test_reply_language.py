@@ -58,6 +58,13 @@ class ReplyLanguageHookTest(unittest.TestCase):
             "收口",
             self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这里需要把所有入口收口到一个函数里。"),
         )
+        self.assertIn(
+            "杠杆",
+            self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这个改动是一个高杠杆优化。"),
+        )
+        self.assertIsNone(
+            self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这个守护进程目前运行正常。"),
+        )
         self.assertIsNone(
             self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这里不要在正文写 `收口`，直接说明合并到哪里。"),
         )
