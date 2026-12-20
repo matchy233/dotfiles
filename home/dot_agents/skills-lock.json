@@ -230,6 +230,14 @@
       "computedHash": "76bbea3d94898a0674e1907116ffb2efbd2fd0beb39e7ca2cc61b81af56bb486",
       "installMode": "copy"
     },
+    "pr-workflow": {
+      "source": "matchy233/skills",
+      "commit": "0036c77abd350f82b47cd88de6faa29b58791799",
+      "sourceType": "github",
+      "skillPath": "skills/pr-workflow/SKILL.md",
+      "computedHash": "69cd005ce7371be6a2ba206480b56918601a138af5367e45dc1351fac7863f84",
+      "installMode": "copy"
+    },
     "recall": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
