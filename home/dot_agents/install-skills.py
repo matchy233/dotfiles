@@ -21,6 +21,10 @@ Fetcher = Callable[[str, str, str], bytes]
 # for example ../../docs/harness/claude-code.md. Only the skills/ directory is
 # installed by the CLI, so those links break unless the docs come along.
 LINK_TARGET = re.compile(r"\]\((\.[^)\s#]+)")
+FRONTMATTER_KEY = re.compile(r"^disable-model-invocation[ \t]*:")
+POLICY_HEADER = re.compile(r"^policy[ \t]*:(.*)$")
+POLICY_KEY = re.compile(r"^([ \t]+)allow_implicit_invocation[ \t]*:")
+TOP_LEVEL_KEY = re.compile(r"^[^\s#]")
 INTERNET_TIMEOUT_SECONDS = 60
 
 
@@ -47,17 +51,115 @@ def _load_manual_names(manual_path: Path, declared: List[str]) -> List[str]:
     return names
 
 
+def _split_frontmatter(lines: List[str]) -> Optional[Tuple[List[str], int]]:
+    if not lines or lines[0].strip() != "---":
+        return None
+    for index in range(1, len(lines)):
+        if lines[index].strip() in {"---", "..."}:
+            return lines[1:index], index
+    return None
+
+
+def _set_frontmatter_flag(text: str) -> str:
+    newline = "\r\n" if "\r\n" in text else "\n"
+    flag_line = f"disable-model-invocation: true{newline}"
+    lines = text.splitlines(keepends=True)
+    parsed = _split_frontmatter(lines)
+    if parsed is None:
+        if not text:
+            return f"---{newline}{flag_line}---{newline}"
+        return f"---{newline}{flag_line}---{newline}{newline}{text}"
+    fm_lines, close_idx = parsed
+    updated: List[str] = []
+    replaced = False
+    for line in fm_lines:
+        if FRONTMATTER_KEY.match(line):
+            if not replaced:
+                updated.append(flag_line)
+                replaced = True
+        else:
+            updated.append(line)
+    if not replaced:
+        updated.append(flag_line)
+    return "".join([lines[0], *updated, *lines[close_idx:]])
+
+
+def _find_policy_span(lines: List[str]) -> Optional[Tuple[int, int]]:
+    for start, line in enumerate(lines):
+        if POLICY_HEADER.match(line):
+            end = start + 1
+            while end < len(lines) and not TOP_LEVEL_KEY.match(lines[end]):
+                end += 1
+            return start, end
+    return None
+
+
+def _block_indent(body: List[str]) -> str:
+    for line in body:
+        stripped = line.lstrip(" \t")
+        if stripped.strip() and not stripped.startswith("#"):
+            return line[: len(line) - len(stripped)] or "  "
+    return "  "
+
+
+def _insert_policy_flag(body: List[str], indent: str, newline: str) -> List[str]:
+    insert_at = len(body)
+    while insert_at > 0 and not body[insert_at - 1].strip():
+        insert_at -= 1
+    return [
+        *body[:insert_at],
+        f"{indent}allow_implicit_invocation: false{newline}",
+        *body[insert_at:],
+    ]
+
+
+def _update_policy_block(block: List[str], newline: str) -> List[str]:
+    match = POLICY_HEADER.match(block[0])
+    rest = match.group(1).strip() if match else ""
+    header = f"policy:{newline}" if rest in {"{}", "null", "~"} else block[0]
+    body = block[1:]
+    updated: List[str] = []
+    replaced = False
+    for line in body:
+        key_match = POLICY_KEY.match(line)
+        if key_match:
+            if not replaced:
+                updated.append(
+                    f"{key_match.group(1)}allow_implicit_invocation: false{newline}"
+                )
+                replaced = True
+        else:
+            updated.append(line)
+    if not replaced:
+        updated = _insert_policy_flag(updated, _block_indent(body), newline)
+    return [header, *updated]
+
+
+def _set_openai_policy(text: str) -> str:
+    newline = "\r\n" if "\r\n" in text else "\n"
+    default_block = f"policy:{newline}  allow_implicit_invocation: false{newline}"
+    if not text.strip():
+        return default_block
+    normalized = text if text.endswith(("\n", "\r\n")) else f"{text}{newline}"
+    lines = normalized.splitlines(keepends=True)
+    span = _find_policy_span(lines)
+    if span is None:
+        return f"{normalized}{default_block}"
+    start, end = span
+    return "".join(
+        [*lines[:start], *_update_policy_block(lines[start:end], newline), *lines[end:]]
+    )
+
+
 def _hide_from_model(skill: Path) -> None:
     # Claude Code and pi read the frontmatter flag; Codex reads agents/openai.yaml.
     skill_file = skill / "SKILL.md"
     text = skill_file.read_text(encoding="utf-8")
-    flag = "disable-model-invocation: true"
-    if flag not in text:
-        head, separator, rest = text.partition("\n")
-        skill_file.write_text(f"{head}{separator}{flag}\n{rest}", encoding="utf-8")
+    skill_file.write_text(_set_frontmatter_flag(text), encoding="utf-8")
     policy = skill / "agents/openai.yaml"
     policy.parent.mkdir(exist_ok=True)
-    policy.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+    existing = policy.read_text(encoding="utf-8") if policy.is_file() else ""
+    policy.write_text(_set_openai_policy(existing), encoding="utf-8")
 
 
 def _remove_path(path: Path) -> None:

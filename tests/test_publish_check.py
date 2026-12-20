@@ -306,6 +306,95 @@ class PublishCheckTest(unittest.TestCase):
         self.assertIn("stdin", stderr.getvalue())
 
 
+class SecretFindingsContractTest(unittest.TestCase):
+    """Tests gitleaks exit-code and output handling without requiring gitleaks."""
+
+    def setUp(self) -> None:
+        self.script = load_script(SCRIPT)
+
+    def _completed(self, returncode: int, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=["gitleaks", "detect"],
+            returncode=returncode,
+            stdout=stdout,
+            stderr=stderr,
+        )
+
+    def test_exit_42_always_refuses_even_with_empty_or_stderr_only_report(self) -> None:
+        cases = (
+            ("empty stdout and stderr", "", "", "exit 42"),
+            ("whitespace-only stdout", "  \n\t\n", "", "exit 42"),
+            ("stderr-only report", "", "WRN leaks found: 1\n", "leaks found: 1"),
+            ("whitespace stdout with stderr report", " \n", "Finding: REDACTED\n", "Finding: REDACTED"),
+            ("stdout report", "Finding: stdout-REDACTED\n", "WRN noise\n", "stdout-REDACTED"),
+        )
+        for label, stdout, stderr, expected in cases:
+            with self.subTest(label):
+                completed = self._completed(self.script.LEAKS_FOUND, stdout=stdout, stderr=stderr)
+                with mock.patch.object(self.script.subprocess, "run", return_value=completed):
+                    found = self.script.secret_findings(["abc1234"])
+                self.assertTrue(found, label)
+                self.assertTrue(any(expected in line for line in found), (label, found))
+
+    def test_clean_exit_0_returns_empty_and_errors_raise(self) -> None:
+        clean = self._completed(0, stdout="", stderr="INF no leaks found\n")
+        with mock.patch.object(self.script.subprocess, "run", return_value=clean):
+            self.assertEqual(self.script.secret_findings(["abc1234"]), [])
+
+        for label, completed in (
+            ("nonzero non-42 exit", self._completed(1, stderr="bad flag")),
+            ("exit 0 with gitleaks ERR", self._completed(0, stderr="12:00PM ERR git error")),
+        ):
+            with self.subTest(label):
+                with mock.patch.object(self.script.subprocess, "run", return_value=completed):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        self.script.secret_findings(["abc1234"])
+
+    def test_push_refuses_when_gitleaks_exits_42_with_empty_stdout(self) -> None:
+        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        repo = root / "repo"
+        repo.mkdir()
+        (root / ".ssh").mkdir()
+        (root / "gitconfig").write_text("[user]\n\tname = Sam\n\temail = sam@example.org\n", encoding="utf-8")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(repo)
+        env = {"GIT_CONFIG_GLOBAL": str(root / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
+        with mock.patch.dict(os.environ, env):
+            subprocess.run(["git", "init", "-q", "-b", "main"], check=True)
+            (repo / "a.txt").write_text("hello\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], check=True)
+            head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+            real_run = subprocess.run
+
+            def fake_subprocess_run(args, *pargs, **kwargs):
+                if args and args[0] == self.script.GITLEAKS:
+                    return self._completed(self.script.LEAKS_FOUND, stdout="", stderr="WRN secret in stderr\n")
+                return real_run(args, *pargs, **kwargs)
+
+            real_script_run = self.script.run
+
+            def fake_script_run(*args: str) -> str:
+                if args[0] == "chezmoi":
+                    return json.dumps(HOSTS)
+                return real_script_run(*args)
+
+            line = f"refs/heads/main {head} refs/heads/main {ZERO}\n"
+            output = io.StringIO()
+            with (
+                mock.patch.object(self.script, "run", fake_script_run),
+                mock.patch.object(self.script.subprocess, "run", fake_subprocess_run),
+                mock.patch.object(self.script.Path, "home", return_value=root),
+                mock.patch.object(self.script.socket, "gethostname", return_value="DEV-LAPTOP"),
+                contextlib.redirect_stdout(output),
+            ):
+                code = self.script.main(["origin", "url"], io.StringIO(line))
+        self.assertEqual(code, 1, output.getvalue())
+        self.assertIn("secret in stderr", output.getvalue())
+
+
 @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
 class GitleaksTest(unittest.TestCase):
     """Runs the real gitleaks over commits in a scratch repository."""

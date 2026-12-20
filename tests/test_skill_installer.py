@@ -223,6 +223,115 @@ class SkillInstallerTest(unittest.TestCase):
             )
             self.assertFalse((skills / "beta/agents").exists())
 
+    def test_manual_hiding_updates_frontmatter_and_preserves_codex_metadata(self) -> None:
+        installer = load_installer()
+
+        def fake_runner(command: List[str], **kwargs: Any) -> None:
+            stage = Path(kwargs["cwd"])
+            skills_dir = stage / ".agents/skills"
+
+            body_example = skills_dir / "body-example"
+            body_example.mkdir(parents=True)
+            (body_example / "SKILL.md").write_text(
+                '---\nname: "body-example"\n---\n\n```yaml\ndisable-model-invocation: true\n```\n',
+                encoding="utf-8",
+            )
+
+            existing_false = skills_dir / "existing-false"
+            existing_false.mkdir(parents=True)
+            (existing_false / "SKILL.md").write_text(
+                '---\nname: "existing-false"\ndisable-model-invocation: false\ndisable-model-invocation: true\n---\n\n# Body\n',
+                encoding="utf-8",
+            )
+            (existing_false / "agents").mkdir()
+            (existing_false / "agents/openai.yaml").write_text(
+                'interface:\n  display_name: "Existing"\n\npolicy:\n  allow_implicit_invocation: true\n  allow_implicit_invocation: false\n  other_setting: keep\n',
+                encoding="utf-8",
+            )
+
+            no_frontmatter = skills_dir / "no-frontmatter"
+            no_frontmatter.mkdir(parents=True)
+            (no_frontmatter / "SKILL.md").write_text(
+                "# Plain skill\n\nNo YAML header here.\n",
+                encoding="utf-8",
+            )
+            (no_frontmatter / "agents").mkdir()
+            (no_frontmatter / "agents/openai.yaml").write_text(
+                'interface:\n  display_name: "Plain"\n  short_description: "Keep me"\n',
+                encoding="utf-8",
+            )
+
+            empty_policy = skills_dir / "empty-policy"
+            empty_policy.mkdir(parents=True)
+            (empty_policy / "SKILL.md").write_text("", encoding="utf-8")
+            (empty_policy / "agents").mkdir()
+            (empty_policy / "agents/openai.yaml").write_text(
+                'policy: {}\n\ninterface:\n  display_name: "Empty"\n',
+                encoding="utf-8",
+            )
+
+            other_policy = skills_dir / "other-policy"
+            other_policy.mkdir(parents=True)
+            (other_policy / "SKILL.md").write_text(
+                '---\nname: "other-policy"\n---\n', encoding="utf-8"
+            )
+            (other_policy / "agents").mkdir()
+            (other_policy / "agents/openai.yaml").write_text(
+                'policy:\n\n    # comment\n    sandbox: read-only\n\ninterface:\n  display_name: "Other"\n',
+                encoding="utf-8",
+            )
+
+        names = ["body-example", "existing-false", "no-frontmatter", "empty-policy", "other-policy"]
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, names)
+            (home / ".agents/manual-skills.json").write_text(
+                json.dumps(names), encoding="utf-8"
+            )
+
+            installer.install_skills(home, npx_path="/fake/npx", runner=fake_runner)
+
+            installed = home / ".agents/skills"
+
+            body_text = (installed / "body-example/SKILL.md").read_text(encoding="utf-8")
+            frontmatter_block = body_text.split("---\n")[1]
+            self.assertIn("disable-model-invocation: true\n", frontmatter_block)
+            self.assertIn("```yaml\ndisable-model-invocation: true\n```", body_text)
+
+            false_text = (installed / "existing-false/SKILL.md").read_text(encoding="utf-8")
+            self.assertNotIn("disable-model-invocation: false", false_text)
+            self.assertEqual(false_text.count("disable-model-invocation:"), 1)
+            self.assertIn("disable-model-invocation: true\n", false_text.split("---\n")[1])
+            false_policy = (installed / "existing-false/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertIn('interface:\n  display_name: "Existing"\n', false_policy)
+            self.assertEqual(false_policy.count("allow_implicit_invocation:"), 1)
+            self.assertIn("  allow_implicit_invocation: false\n", false_policy)
+            self.assertNotIn("allow_implicit_invocation: true", false_policy)
+            self.assertIn("  other_setting: keep\n", false_policy)
+
+            no_fm_text = (installed / "no-frontmatter/SKILL.md").read_text(encoding="utf-8")
+            self.assertTrue(
+                no_fm_text.startswith("---\ndisable-model-invocation: true\n---\n\n# Plain skill\n"),
+                no_fm_text,
+            )
+            no_fm_policy = (installed / "no-frontmatter/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertIn('interface:\n  display_name: "Plain"\n  short_description: "Keep me"\n', no_fm_policy)
+            self.assertIn("policy:\n  allow_implicit_invocation: false\n", no_fm_policy)
+
+            empty_text = (installed / "empty-policy/SKILL.md").read_text(encoding="utf-8")
+            self.assertEqual(empty_text, "---\ndisable-model-invocation: true\n---\n")
+            empty_policy_text = (installed / "empty-policy/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertEqual(
+                empty_policy_text,
+                'policy:\n  allow_implicit_invocation: false\n\ninterface:\n  display_name: "Empty"\n',
+            )
+
+            other_policy_text = (installed / "other-policy/agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertEqual(
+                other_policy_text,
+                'policy:\n\n    # comment\n    sandbox: read-only\n    allow_implicit_invocation: false\n\ninterface:\n  display_name: "Other"\n',
+            )
+
     def test_manual_skill_missing_from_lock_is_rejected(self) -> None:
         installer = load_installer()
         with tempfile.TemporaryDirectory() as directory:

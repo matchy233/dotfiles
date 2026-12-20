@@ -188,7 +188,10 @@ def secret_findings(commits: list[str]) -> list[str]:
         timeout=120,
     )
     if done.returncode == LEAKS_FOUND:
-        return [line for line in done.stdout.splitlines() if line.strip()]
+        lines = [line for line in done.stdout.splitlines() if line.strip()]
+        if not lines:
+            lines = [line for line in done.stderr.splitlines() if line.strip()]
+        return lines or [f"gitleaks reported secrets (exit {LEAKS_FOUND})"]
     # When git fails, gitleaks logs ERR, scans nothing and still exits 0.
     if done.returncode or GITLEAKS_ERROR.search(ANSI.sub("", done.stderr)):
         raise subprocess.CalledProcessError(
