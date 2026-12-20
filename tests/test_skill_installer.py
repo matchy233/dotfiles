@@ -419,6 +419,58 @@ class SkillInstallerTest(unittest.TestCase):
                 '  display_name: "Nested"\n',
             )
 
+    def test_manual_hiding_handles_unquoted_hash_values_and_quoted_policy_keys(self) -> None:
+        installer = load_installer()
+
+        def fake_runner(command: List[str], **kwargs: Any) -> None:
+            stage = Path(kwargs["cwd"])
+            skills_dir = stage / ".agents/skills"
+
+            cases = {
+                "flow-hash": 'policy: {language: C#, allow_implicit_invocation: true} # keep\n',
+                "flow-double": 'policy: {"allow_implicit_invocation": true, language: C#}\n',
+                "flow-single": "policy: {'allow_implicit_invocation': true, mode: strict}\n",
+                "block-double": 'policy:\n  "allow_implicit_invocation": true\n  other: keep\n',
+                "block-single": "policy:\n  'allow_implicit_invocation': true\n  other: keep\n",
+            }
+            for name, policy_text in cases.items():
+                skill = skills_dir / name
+                (skill / "agents").mkdir(parents=True)
+                (skill / "SKILL.md").write_text(f'---\nname: "{name}"\n---\n', encoding="utf-8")
+                (skill / "agents/openai.yaml").write_text(policy_text, encoding="utf-8")
+
+        names = ["flow-hash", "flow-double", "flow-single", "block-double", "block-single"]
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(home, names)
+            (home / ".agents/manual-skills.json").write_text(
+                json.dumps(names), encoding="utf-8"
+            )
+
+            installer.install_skills(home, npx_path="/fake/npx", runner=fake_runner)
+
+            installed = home / ".agents/skills"
+            self.assertEqual(
+                (installed / "flow-hash/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy: {language: C#, allow_implicit_invocation: false} # keep\n",
+            )
+            self.assertEqual(
+                (installed / "flow-double/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy: {allow_implicit_invocation: false, language: C#}\n",
+            )
+            self.assertEqual(
+                (installed / "flow-single/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy: {allow_implicit_invocation: false, mode: strict}\n",
+            )
+            self.assertEqual(
+                (installed / "block-double/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy:\n  allow_implicit_invocation: false\n  other: keep\n",
+            )
+            self.assertEqual(
+                (installed / "block-single/agents/openai.yaml").read_text(encoding="utf-8"),
+                "policy:\n  allow_implicit_invocation: false\n  other: keep\n",
+            )
+
     def test_manual_skill_missing_from_lock_is_rejected(self) -> None:
         installer = load_installer()
         with tempfile.TemporaryDirectory() as directory:

@@ -21,11 +21,18 @@ Fetcher = Callable[[str, str, str], bytes]
 # for example ../../docs/harness/claude-code.md. Only the skills/ directory is
 # installed by the CLI, so those links break unless the docs come along.
 LINK_TARGET = re.compile(r"\]\((\.[^)\s#]+)")
-FRONTMATTER_KEY = re.compile(r"^disable-model-invocation[ \t]*:")
+FRONTMATTER_KEY = re.compile(
+    r"""^(?:disable-model-invocation|"disable-model-invocation"|'disable-model-invocation')[ \t]*:"""
+)
 POLICY_HEADER = re.compile(r"^policy[ \t]*:(.*)$")
-POLICY_KEY = re.compile(r"^([ \t]+)allow_implicit_invocation[ \t]*:")
-FLOW_POLICY_KEY = re.compile(r"^allow_implicit_invocation[ \t]*:")
-FLOW_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\'\'|[^\'])*\'|[{}[\],]|#[^\r\n]*')
+_POLICY_KEY_NAME = (
+    r"""(?:allow_implicit_invocation|"allow_implicit_invocation"|'allow_implicit_invocation')"""
+)
+POLICY_KEY = re.compile(rf"^([ \t]+){_POLICY_KEY_NAME}[ \t]*:")
+FLOW_POLICY_KEY = re.compile(rf"^{_POLICY_KEY_NAME}[ \t]*:")
+FLOW_TOKEN = re.compile(
+    r'"(?:\\.|[^"\\])*"|\'(?:\'\'|[^\'])*\'|[{}[\],]|(?:^|(?<=[ \t]))#[^\r\n]*'
+)
 TOP_LEVEL_KEY = re.compile(r"^[^\s#]")
 INTERNET_TIMEOUT_SECONDS = 60
 
