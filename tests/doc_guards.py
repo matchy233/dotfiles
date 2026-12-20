@@ -263,53 +263,90 @@ def _is_file_path_resolve(node: ast.Call) -> bool:
     return isinstance(arg, ast.Name) and arg.id == "__file__"
 
 
+WINDOWS_DRIVE_PREFIX = re.compile(r"(?:^|;)[A-Za-z]:[\\/]")
+
+
+def _has_posix_path_colon(text: str) -> bool:
+    return ":" in WINDOWS_DRIVE_PREFIX.sub("", text)
+
+
 def _is_colon_delimited_path_expr(expr: ast.expr) -> bool:
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-        # Ignore single Windows drive prefixes like C:\Windows\System32.
-        stripped = re.sub(r"^[A-Za-z]:[\\/]", "", expr.value)
-        return ":" in stripped
+        return _has_posix_path_colon(expr.value)
     if isinstance(expr, ast.JoinedStr):
-        return any(
-            isinstance(part, ast.Constant) and isinstance(part.value, str) and ":" in part.value
+        sample = "".join(
+            part.value if isinstance(part, ast.Constant) and isinstance(part.value, str) else "_VAR_"
             for part in expr.values
+        )
+        return _has_posix_path_colon(sample)
+    return False
+
+
+def _is_os_target(expr: ast.expr) -> bool:
+    if isinstance(expr, ast.Name):
+        return expr.id == "os"
+    return isinstance(expr, ast.Attribute) and expr.attr == "os"
+
+
+def _is_pathsep_patch(expr: ast.expr) -> bool:
+    if not isinstance(expr, ast.Call):
+        return False
+    func = expr.func
+    if isinstance(func, ast.Attribute) and func.attr == "object" and len(expr.args) >= 2:
+        return (
+            _is_os_target(expr.args[0])
+            and isinstance(expr.args[1], ast.Constant)
+            and expr.args[1].value == "pathsep"
+        )
+    if (
+        (isinstance(func, ast.Attribute) and func.attr == "patch")
+        or (isinstance(func, ast.Name) and func.id == "patch")
+    ) and expr.args:
+        target = expr.args[0]
+        return (
+            isinstance(target, ast.Constant)
+            and isinstance(target.value, str)
+            and (target.value == "os.pathsep" or target.value.endswith(".os.pathsep"))
         )
     return False
 
 
-def _uses_os_pathsep(func: ast.AST) -> bool:
-    for node in ast.walk(func):
-        if isinstance(node, ast.Attribute) and node.attr == "pathsep":
-            return True
-    return False
+def _colon_path_lines_on_node(node: ast.AST) -> list[int]:
+    if isinstance(node, ast.Dict):
+        return [
+            node.lineno
+            for key, value in zip(node.keys, node.values)
+            if isinstance(key, ast.Constant)
+            and key.value == "PATH"
+            and value is not None
+            and _is_colon_delimited_path_expr(value)
+        ]
+    if isinstance(node, ast.Assign) and _is_colon_delimited_path_expr(node.value):
+        if any(
+            isinstance(target, ast.Subscript)
+            and isinstance(target.slice, ast.Constant)
+            and target.slice.value == "PATH"
+            for target in node.targets
+        ):
+            return [node.lineno]
+    if isinstance(node, ast.keyword) and node.arg == "PATH" and _is_colon_delimited_path_expr(node.value):
+        return [getattr(node, "lineno", node.value.lineno)]
+    return []
 
 
-def _mocks_pathsep(func: ast.AST) -> bool:
-    for node in ast.walk(func):
-        if not isinstance(node, ast.Call):
+def _scan_unmocked_pathsep(node: ast.AST, mocked: bool) -> tuple[bool, list[int]]:
+    if isinstance(node, (ast.With, ast.AsyncWith)):
+        if any(_is_pathsep_patch(item.context_expr) for item in node.items):
+            mocked = True
+    uses_pathsep = (not mocked) and isinstance(node, ast.Attribute) and node.attr == "pathsep"
+    colon_lines = [] if mocked else _colon_path_lines_on_node(node)
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
-        if isinstance(node.func, ast.Attribute) and node.func.attr == "object":
-            if any(
-                isinstance(arg, ast.Constant) and arg.value == "pathsep"
-                for arg in node.args[1:2]
-            ):
-                return True
-    return False
-
-
-def _colon_path_entries(func: ast.AST) -> list[int]:
-    lines: list[int] = []
-    for node in ast.walk(func):
-        if not isinstance(node, ast.Dict):
-            continue
-        for key, value in zip(node.keys, node.values):
-            if (
-                isinstance(key, ast.Constant)
-                and key.value == "PATH"
-                and value is not None
-                and _is_colon_delimited_path_expr(value)
-            ):
-                lines.append(node.lineno)
-    return lines
+        child_uses, child_lines = _scan_unmocked_pathsep(child, mocked)
+        uses_pathsep = uses_pathsep or child_uses
+        colon_lines.extend(child_lines)
+    return uses_pathsep, colon_lines
 
 
 def _check_hygiene_node(label: str, node: ast.AST) -> list[str]:
@@ -318,10 +355,12 @@ def _check_hygiene_node(label: str, node: ast.AST) -> list[str]:
     if isinstance(node, ast.ImportFrom) and node.module == "script_loading":
         return [f"{label}:{node.lineno}: use `from tests.script_loading import ...`"]
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        if _uses_os_pathsep(node) and not _mocks_pathsep(node):
+        decorated_mock = any(_is_pathsep_patch(dec) for dec in node.decorator_list)
+        uses_pathsep, colon_lines = _scan_unmocked_pathsep(node, decorated_mock)
+        if uses_pathsep:
             return [
                 f"{label}:{lineno}: use os.pathsep.join(...) instead of literal ':' in PATH when using os.pathsep"
-                for lineno in _colon_path_entries(node)
+                for lineno in colon_lines
             ]
     return []
 

@@ -310,8 +310,35 @@ class TestHygieneGuardTest(unittest.TestCase):
             "    env = {'PATH': f'{a}:{b}'}\n"
             "    return env['PATH'].split(os.pathsep)\n"
         )
+        bad_subscript = (
+            "import os\n"
+            "def test_subscript():\n"
+            "    env = {}\n"
+            "    env['PATH'] = '/a:/b'\n"
+            "    return env['PATH'].split(os.pathsep)\n"
+        )
+        bad_out_of_scope_mock = (
+            "import os\n"
+            "from unittest import mock\n"
+            "def test_out_of_scope_mock():\n"
+            "    with mock.patch.object(os, 'pathsep', ':'):\n"
+            "        pass\n"
+            "    env = {'PATH': '/a:/b'}\n"
+            "    return env['PATH'].split(os.pathsep)\n"
+        )
+        bad_unrelated_mock = (
+            "import os\n"
+            "from unittest import mock\n"
+            "def test_unrelated_mock(other):\n"
+            "    with mock.patch.object(other, 'pathsep', ':'):\n"
+            "        env = {'PATH': '/a:/b'}\n"
+            "        return env['PATH'].split(os.pathsep)\n"
+        )
         self.assertEqual(len(check_test_hygiene([("tests/bad_path.py", bad)])), 1)
         self.assertEqual(len(check_test_hygiene([("tests/bad_f.py", bad_fstring)])), 1)
+        self.assertEqual(len(check_test_hygiene([("tests/bad_sub.py", bad_subscript)])), 1)
+        self.assertEqual(len(check_test_hygiene([("tests/bad_scope.py", bad_out_of_scope_mock)])), 1)
+        self.assertEqual(len(check_test_hygiene([("tests/bad_unrel.py", bad_unrelated_mock)])), 1)
 
     def test_portable_pathsep_join_and_windows_drive_paths_pass(self) -> None:
         good = (
@@ -320,9 +347,11 @@ class TestHygieneGuardTest(unittest.TestCase):
             "def test_portable(a, b):\n"
             "    with mock.patch.dict(os.environ, {'PATH': os.pathsep.join([a, b])}):\n"
             "        assert a in os.environ['PATH'].split(os.pathsep)\n"
-            "def test_windows_drive():\n"
-            "    env = {'PATH': r'C:\\Windows\\System32'}\n"
-            "    return env['PATH'].split(os.pathsep)\n"
+            "def test_windows_drive(name):\n"
+            "    env1 = {'PATH': r'C:\\Windows\\System32'}\n"
+            "    env2 = {'PATH': r'C:\\bin;D:\\tools'}\n"
+            "    env3 = {'PATH': f'C:/tools/{name}'}\n"
+            "    return env1['PATH'].split(os.pathsep), env2['PATH'].split(os.pathsep), env3['PATH'].split(os.pathsep)\n"
             "def test_mocked_pathsep():\n"
             "    with mock.patch.object(os, 'pathsep', ':'):\n"
             "        env = {'PATH': '/usr/bin:/bin'}\n"
