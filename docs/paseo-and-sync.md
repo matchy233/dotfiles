@@ -33,7 +33,7 @@ All platforms track official `getpaseo/paseo` on the `nightly` channel.
 
 ## Paseo Config, Plugins & Keep-Awake
 
-- **Config merge** (`home/private_dot_paseo/modify_private_config.json`): merges `home/.chezmoitemplates/paseo-config.json` over `~/.paseo/config.json` while preserving runtime state such as installed plugins. Also removes retired providers (e.g., `claude-tesla`). On Windows with the [Dev Drive](platform-and-appearance.md#shell-tmux--userscripts), it sets `worktrees.root` to `V:\paseo-worktrees`.
+- **Config merge** (`home/private_dot_paseo/modify_private_config.json`): merges `home/.chezmoitemplates/paseo-config.json` over `~/.paseo/config.json` while preserving existing providers and runtime state such as installed plugins (device-specific or retired providers are kept until removed manually). On Windows with the [Dev Drive](platform-and-appearance.md#shell-tmux--userscripts), it sets `worktrees.root` to `V:\paseo-worktrees`.
   - Per-machine `data.paseo.tailscaleIp` in `~/.config/chezmoi/chezmoi.toml` is preserved across `chezmoi init` and added to `daemon.listen`.
 - **Plugins** (`home/.chezmoiscripts/run_after_95-install-paseo-plugins.py.tmpl`): installs missing plugins from the Paseo registry and leaves installed ones to `paseo plugin update`:
   - **Every machine**: `zerosub` (`git:matchy233/zerosub`), `token-tally` (`matchy233/token-tally`), `pr-title` (`~/.paseo/local-plugins/pr-title`), `turn-speed` (`drenalol/turn-speed`).

@@ -49,7 +49,7 @@ Running agents and the Paseo daemon pick up threshold changes after restart.
 ## Hooks
 
 - **Reply language & banned words**:
-  - `home/dot_agents/hooks/reply-language.py` runs as a `Stop` hook for Claude Code, Codex, and Antigravity CLI (with an equivalent TypeScript extension for pi). It checks replies against the user's latest substantial message language and blocks configured banned words.
+  - `home/dot_agents/hooks/reply-language.py` runs as a `Stop` hook for Claude Code, Codex, and Antigravity CLI (with an equivalent TypeScript extension for pi). It enforces a one-way Chinese reply requirement when the user's latest substantial message is Chinese (Chinese replies to English prompts are allowed) and blocks configured banned words.
 
 ## Skills Management
 

@@ -20,9 +20,9 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
     |-- .chezmoi.toml.tmpl    # init prompts (role, keepAwakeLinger) and age config
     |-- .chezmoidata/         # packages, fonts, themes, appearance, terminal, agents, ub-tools
     |-- .chezmoiexternal.toml.tmpl  # ub-mode tools and tmux plugins
-    |-- .chezmoiscripts/      # package, mise, agent CLI, Paseo, theme, font, skill scripts
+    |-- .chezmoiscripts/      # package, mise, agent CLI, Paseo, theme, font, skill, ominibrain sync scripts
     |-- .chezmoitemplates/    # shared JSON/shell templates for modify_ targets
-    |-- .encrypted/           # age-encrypted git identity and Paseo host list
+    |-- .encrypted/           # age-encrypted git identity, Paseo host list, and ominibrain remote config
     |-- dot_agents/           # shared AGENTS.md, skills, hooks, Claude/Codex shared config
     |-- dot_claude/           # Claude Code links, hooks, statusline
     |-- dot_claude.tesla/     # second Claude account links (ZeroSub)
@@ -37,7 +37,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
 ## New Machine
 
 1. Install `git`, `chezmoi`, and `python3` (plus `scoop` on Windows or [zerobrew](https://zerobrew.rs) on macOS for CLI packages).
-2. Place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1…`), which chezmoi's built-in age cannot read; `age` 1.3 or newer is installed for you (`home/.chezmoiscripts/run_before_00-install-age.py`: scoop on Windows, zerobrew on macOS, the official release into `~/.local/bin` on Linux, which must be on `PATH`). Without the key, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, bell sound, Windows cursors) are skipped or unavailable.
+2. Place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1…`), which chezmoi's built-in age cannot read; `age` 1.3 or newer is installed for you (`home/.chezmoiscripts/run_before_00-install-age.py`: scoop on Windows, zerobrew on macOS, the official release into `~/.local/bin` on Linux, which must be on `PATH`). Without the key, apply still works, but encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, ominibrain clone/daily sync via `home/.chezmoiscripts/run_after_98-sync-ominibrain.py`, bell sound, Windows cursors) are skipped or unavailable.
 3. Initialize without applying:
 
    ```sh
@@ -46,7 +46,7 @@ The chezmoi source root is `home/` (set in `.chezmoiroot`), so repository-level 
 
    `chezmoi init` prompts for:
    - `role`: `server` (base CLI), `dev` (base + dev tools, agent CLIs, Paseo daemon), or `desktop` (dev + desktop fonts, Paseo desktop plugins, alert sounds, and optional Windows GUI apps).
-   - `keepAwakeLinger`: Windows and WSL only — stay awake 30 minutes after the last Paseo agent turn (default `false`).
+   - `keepAwakeLinger`: stay awake 30 minutes after the last Paseo agent turn (default `false`; prompted unconditionally during `chezmoi init`, while `home/.chezmoitemplates/keeps-windows-awake` gates it to Windows and WSL).
 
 4. Preview, then apply:
 
@@ -138,11 +138,12 @@ chezmoi re-add <file>
 
   Add `-NoPush` to stop after committing `home/.chezmoidata/terminal.json`.
 
-- **Edit encrypted data** (Git identity, Paseo host list, or fleet SSH host keys):
+- **Edit encrypted data** (Git identity, Paseo host list, ominibrain remote URL for daily `home/.chezmoiscripts/run_after_98-sync-ominibrain.py` scheduling, or fleet SSH host keys):
 
   ```sh
   chezmoi edit-encrypted "$(chezmoi source-path)/.encrypted/git-identity.json.age"
   chezmoi edit-encrypted "$(chezmoi source-path)/.encrypted/paseo-hosts.json.age"
+  chezmoi edit-encrypted "$(chezmoi source-path)/.encrypted/ominibrain.json.age"
   chezmoi edit-encrypted "$(chezmoi source-path ~/.ssh/known_hosts.fleet)"
   ```
 
@@ -179,6 +180,7 @@ Run repository tests and checks from the repo root:
 
 ```sh
 python3 -m unittest discover -s tests -v
+node --experimental-test-module-mocks --test tests/paseo-pr-title.test.mjs   # requires `zod` resolvable by Node
 git diff --check
 chezmoi managed
 ```
