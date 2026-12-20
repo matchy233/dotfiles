@@ -21,7 +21,7 @@ All platforms track official `getpaseo/paseo` on the `nightly` channel.
 
 - **Daemon & CLI** (`home/.chezmoiscripts/run_onchange_after_25-paseo-daemon.py.tmpl`):
   - Installs `@getpaseo/cli@nightly` into `~/.local/share/paseo/npm` when missing or not an official `-nightly.` build (including replacing old `-matchy.` fork builds), using `--allow-scripts=esbuild,node-pty,msgpackr-extract`.
-  - Subsequent upgrades are handled by the Paseo app's "Update all hosts" in the same prefix.
+  - Subsequent upgrades in the same prefix are manual (the retired fork's "Update all hosts" is no longer used).
   - Manages `~/.config/systemd/user/paseo.service` (with explicit `PNPM_HOME` and `PATH` including `~/.local/share/mise/shims`, `~/.local/share/pnpm/bin`, and `~/.local/bin`) and restarts it after an install or unit change (stopping active agents). After confirming the running version, it removes legacy `cli-*` and `node-*` directories.
   - Checks systemd lingering and enables it without prompting if possible; otherwise prints `sudo loginctl enable-linger "$USER"`.
   - WSL daemons listen on a separate loopback port from Windows (configured in `home/.chezmoitemplates/paseo-config.json`) because WSL mirrored networking shares Windows loopback.
