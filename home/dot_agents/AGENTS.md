@@ -32,7 +32,7 @@
 - Compute or cite numbers used in derivations; never quote them from memory.
 - Don't claim a task won't fit the schedule; state concrete steps, cost, and prerequisites and let the user decide.
 - Keep local paths, usernames, device names, IPs, ports, and secrets out of public repos, PRs, issues, and packages (PreToolUse hook checks `gh` publish and `git push` commands).
-- When you hit a platform-specific failure or quirk on macOS, WSL, or Windows (such as SSH shells, daemons, permissions, junctions, symlinks, encoding, networking, or interop), read the matching platform skill if it is installed. Match the remote OS when you work over SSH.
+- When working on platform-specific areas on macOS, WSL, or Windows (LaunchAgents, Keychain, JXA, OpenSSH, UAC, junctions, symlinks, encoding, networking, `ssh.socket`, `systemd`, `.wslconfig`) or when a command fails unexpectedly, read the matching platform skill first if it is installed. Match the remote OS when working over SSH.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
 - 1Password: see `~/.agents/ominibrain/notes/one-password-op.md` for `Agent` vault, service-account token path, and `op` / `op-run` usage.
 - Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
@@ -73,4 +73,5 @@ Shared local repo memory at repo root `brain/` (in a worktree: parent of `git re
 - Layout: `index.md` (relative links to every folder/doc, no inlined content), `notes/` (durable project knowledge, lowercase-hyphenated, <=~50 lines), `design/`, `changelog/`, `plans/`, `logs/<agent-identity>-YYYY-MM-DD.md`.
 - Read `brain/index.md` and relevant notes at session start; write/merge durable project notes or propose global rule/lint changes when corrected (`/reflect`, `/correct`).
 - Local by default (ignored via global `~/.config/git/ignore`): never stage/commit `brain/` unless asked; summarize useful context in the PR body.
-- Private cross-machine facts: `~/.agents/ominibrain/index.md` (when you add, move, or remove a machine-level service, scheduled job, DNS/Tailscale rule, or 1Password item, update its note and run `sync.py`).
+- Private cross-machine facts: `~/.agents/ominibrain/index.md` (run `sync.py` after edits).
+- After deploying, moving, or removing a service, scheduled job, DNS/Tailscale rule, or 1Password item, update the matching `omnibrain` note and run `sync.py`.
