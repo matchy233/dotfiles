@@ -32,7 +32,7 @@
 - Compute or cite numbers used in derivations; never quote them from memory.
 - Don't claim a task won't fit the schedule; state concrete steps, cost, and prerequisites and let the user decide.
 - Keep local paths, usernames, device names, IPs, ports, and secrets out of public repos, PRs, issues, and packages (PreToolUse hook checks `gh` publish and `git push` commands).
-- When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
+- When you hit a platform-specific failure or quirk on macOS, WSL, or Windows (such as SSH shells, daemons, permissions, junctions, symlinks, encoding, networking, or interop), read the matching platform skill if it is installed. Match the remote OS when you work over SSH.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
 - 1Password: agent tokens live in the `Agent` vault. The service account token is in `~/.config/op/agent-sa-token` (synced by chezmoi, exported by zsh as `OP_SERVICE_ACCOUNT_TOKEN`); when a process lacks it, prefix `op` with `OP_SERVICE_ACCOUNT_TOKEN="$(cut -d= -f2- ~/.config/op/agent-sa-token)"` so `op` uses the service account instead of falling back to the 1Password app approval prompt; read secrets with `op read "op://Agent/<item>/<field>"`.
 - Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
