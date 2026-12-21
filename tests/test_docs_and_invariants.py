@@ -23,8 +23,9 @@ ROOT = Path(__file__).absolute().parents[1]
 REPO_DOCS = (
     ROOT / "README.md",
     ROOT / "home/dot_agents/skills/python/SKILL.md",
-    ROOT / "home/dot_gemini/GEMINI.md",
-    ROOT / "home/private_dot_pi/private_agent/instructions/deepseek.md",
+    ROOT / "home/dot_agents/providers/deepseek.md",
+    ROOT / "home/dot_agents/providers/gemini.md",
+    ROOT / "home/dot_agents/providers/openai.md",
 )
 
 

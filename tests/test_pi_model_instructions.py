@@ -9,22 +9,28 @@ import unittest
 
 ROOT = Path(__file__).absolute().parents[1]
 EXTENSION = ROOT / "home/private_dot_pi/private_agent/extensions/model-instructions.ts"
-DEEPSEEK_MD = ROOT / "home/private_dot_pi/private_agent/instructions/deepseek.md"
+PROVIDERS_DIR = ROOT / "home/dot_agents/providers"
 
 
 @unittest.skipUnless(shutil.which("node"), "runs with Node.js")
 class PiModelInstructionsTest(unittest.TestCase):
-    def run_extension(self, cases: list[dict], *, with_instruction_file: bool = True) -> list:
+    def run_extension(
+        self,
+        cases: list[dict],
+        *,
+        provider_files: dict[str, str] | None = None,
+    ) -> list:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            if with_instruction_file:
-                target = home / ".pi/agent/instructions/deepseek.md"
-                target.parent.mkdir(parents=True)
-                target.write_text(
-                    DEEPSEEK_MD.read_text(encoding="utf-8"),
-                    encoding="utf-8",
-                    newline="\n",
-                )
+            if provider_files:
+                target_dir = home / ".agents/providers"
+                target_dir.mkdir(parents=True)
+                for name, content in provider_files.items():
+                    (target_dir / name).write_text(
+                        content,
+                        encoding="utf-8",
+                        newline="\n",
+                    )
 
             script = (
                 "import { pathToFileURL } from 'node:url';\n"
@@ -52,8 +58,20 @@ class PiModelInstructionsTest(unittest.TestCase):
             )
             return json.loads(result.stdout)
 
-    def test_deepseek_models_receive_instructions_and_others_do_not(self) -> None:
-        expected = DEEPSEEK_MD.read_text(encoding="utf-8").strip()
+    def test_provider_models_receive_matching_instructions_and_others_do_not(self) -> None:
+        source_files = {
+            "claude.md": "empty_claude.md",
+            "openai.md": "openai.md",
+            "gemini.md": "gemini.md",
+            "deepseek.md": "deepseek.md",
+        }
+        files = {
+            target: (PROVIDERS_DIR / source).read_text(encoding="utf-8")
+            for target, source in source_files.items()
+        }
+        deepseek_expected = files["deepseek.md"].strip()
+        openai_expected = files["openai.md"].strip()
+        gemini_expected = files["gemini.md"].strip()
         cases = [
             {
                 "event": {"systemPrompt": "BASE"},
@@ -65,6 +83,18 @@ class PiModelInstructionsTest(unittest.TestCase):
             },
             {
                 "event": {"systemPrompt": "BASE"},
+                "ctx": {"model": {"provider": "openai-codex", "id": "gpt-6.2-sol"}},
+            },
+            {
+                "event": {"systemPrompt": "BASE"},
+                "ctx": {"model": {"provider": "google", "id": "gemini-3-pro"}},
+            },
+            {
+                "event": {"systemPrompt": "BASE"},
+                "ctx": {"model": {"provider": "anthropic", "id": "claude-opus-5.5"}},
+            },
+            {
+                "event": {"systemPrompt": "BASE"},
                 "ctx": {"model": {"provider": "moonshotai-cn", "id": "kimi-k3.1-pro"}},
             },
             {
@@ -72,23 +102,26 @@ class PiModelInstructionsTest(unittest.TestCase):
                 "ctx": {},
             },
             {
-                "event": {"systemPrompt": f"BASE\n\n{expected}"},
+                "event": {"systemPrompt": f"BASE\n\n{deepseek_expected}"},
                 "ctx": {"model": {"provider": "deepseek", "id": "deepseek-flash"}},
             },
         ]
 
-        results = self.run_extension(cases)
+        results = self.run_extension(cases, provider_files=files)
 
-        self.assertEqual(results[0], {"systemPrompt": f"BASE\n\n{expected}"})
-        self.assertEqual(results[1], {"systemPrompt": f"BASE\n\n{expected}"})
-        self.assertIsNone(results[2])
-        self.assertIsNone(results[3])
+        self.assertEqual(results[0], {"systemPrompt": f"BASE\n\n{deepseek_expected}"})
+        self.assertEqual(results[1], {"systemPrompt": f"BASE\n\n{deepseek_expected}"})
+        self.assertEqual(results[2], {"systemPrompt": f"BASE\n\n{openai_expected}"})
+        self.assertEqual(results[3], {"systemPrompt": f"BASE\n\n{gemini_expected}"})
         self.assertIsNone(results[4])
+        self.assertIsNone(results[5])
+        self.assertIsNone(results[6])
+        self.assertIsNone(results[7])
 
     def test_missing_instruction_file_is_ignored_gracefully(self) -> None:
         results = self.run_extension(
             [{"event": {"systemPrompt": "BASE"}, "ctx": {"model": {"provider": "deepseek", "id": "deepseek-flash"}}}],
-            with_instruction_file=False,
+            provider_files=None,
         )
         self.assertIsNone(results[0])
 

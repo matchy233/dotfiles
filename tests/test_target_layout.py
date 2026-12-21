@@ -56,14 +56,21 @@ class TargetLayoutTest(unittest.TestCase):
                 ".zshrc",
                 ".dircolors",
                 ".agents/AGENTS.md",
+                ".agents/providers/claude.md",
+                ".agents/providers/openai.md",
+                ".agents/providers/gemini.md",
+                ".agents/providers/deepseek.md",
                 ".agents/codex/config.shared.toml",
                 ".agents/claude/themes/chezmoi.json",
                 ".agents/install-skills.py",
+                ".claude/CLAUDE.md",
+                ".codex/AGENTS.md",
                 ".codex/rules/git.rules",
                 ".codex/themes/chezmoi.tmTheme",
+                ".gemini/AGENTS.md",
                 ".gemini/GEMINI.md",
+                ".pi/agent/AGENTS.md",
                 ".pi/agent/extensions/model-instructions.ts",
-                ".pi/agent/instructions/deepseek.md",
                 ".pi/agent/themes/chezmoi.json",
                 ".config/fontconfig/fonts.conf",
                 ".config/fsh/overlay.ini",
@@ -75,10 +82,25 @@ class TargetLayoutTest(unittest.TestCase):
             # conda is not used; pixi manages scientific packages per project.
             self.assertFalse((home / ".condarc").exists())
 
+            shared_agents = (home / ".agents/AGENTS.md").read_text(encoding="utf-8")
+            for copy_name in [
+                ".codex/AGENTS.md",
+                ".gemini/AGENTS.md",
+                ".pi/agent/AGENTS.md",
+            ]:
+                copy_path = home / copy_name
+                self.assertFalse(copy_path.is_symlink(), copy_name)
+                self.assertEqual(copy_path.read_text(encoding="utf-8"), shared_agents)
+
+            claude_md = home / ".claude/CLAUDE.md"
+            self.assertFalse(claude_md.is_symlink())
+            self.assertEqual(
+                claude_md.read_text(encoding="utf-8"),
+                "@../.agents/AGENTS.md\n@../.agents/providers/claude.md\n",
+            )
+
             links = {
-                ".codex/AGENTS.md": ".agents/AGENTS.md",
                 ".codex/agents": ".agents/codex/agents",
-                ".claude/CLAUDE.md": ".agents/AGENTS.md",
                 ".claude/docs": ".agents/docs",
                 ".claude/keybindings.json": ".agents/claude/keybindings.json",
                 ".claude/settings.json": ".agents/claude/settings.json",
@@ -87,10 +109,8 @@ class TargetLayoutTest(unittest.TestCase):
                 ".claude.tesla/docs": ".agents/docs",
                 ".claude.tesla/keybindings.json": ".agents/claude/keybindings.json",
                 ".claude.tesla/themes": ".agents/claude/themes",
-                ".gemini/AGENTS.md": ".agents/AGENTS.md",
                 ".gemini/config/docs": ".agents/docs",
                 ".gemini/config/skills": ".agents/skills",
-                ".pi/agent/AGENTS.md": ".agents/AGENTS.md",
             }
             for link_name, target_name in links.items():
                 link = home / link_name

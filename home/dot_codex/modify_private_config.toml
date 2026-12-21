@@ -4,6 +4,7 @@
 {{-   $current = .chezmoi.stdin | fromToml -}}
 {{- end -}}
 {{- $shared := include "dot_agents/codex/config.shared.toml" | fromToml -}}
+{{- $_ := set $shared "developer_instructions" (include "dot_agents/providers/openai.md") -}}
 {{- $_ := set $shared "model_auto_compact_token_limit" (int .autoCompact.tokens) -}}
 {{- $tui := mergeOverwrite (dict) (index $shared "tui") (dict "theme" "chezmoi") -}}
 {{- $_ := set $shared "tui" $tui -}}
