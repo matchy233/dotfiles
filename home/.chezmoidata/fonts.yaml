@@ -13,6 +13,24 @@ fonts:
   - url: "https://github.com/lxgw/kose-font/releases/download/v3.126/XiaolaiMono-Regular.ttf"
     sha256: "802b658db492e02ae5b659f5b56d7d4ef8f77609515bdcc82f462ae912888c33"
     files: ["XiaolaiMono-Regular.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Light.ttf"
+    sha256: "9a50e3f0f51fad60d68152d5191bce1a495bfc4b9ceb1cee24833835511d1dca"
+    files: ["LXGWWenKai-Light.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf"
+    sha256: "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b"
+    files: ["LXGWWenKai-Regular.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Medium.ttf"
+    sha256: "f4b8a34d1f838fe411540cb7c97b1c384ac9738a876c4104500bc42508b2312a"
+    files: ["LXGWWenKai-Medium.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKaiMono-Light.ttf"
+    sha256: "b3144f534329d6b17188967d3843fb479cef1aa59949e976186d2d6015e3bc01"
+    files: ["LXGWWenKaiMono-Light.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKaiMono-Regular.ttf"
+    sha256: "895ce1d2fa00d5ca3bec0329d38e3190454f4b5fa7b4733f491c419faf9753a1"
+    files: ["LXGWWenKaiMono-Regular.ttf"]
+  - url: "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKaiMono-Medium.ttf"
+    sha256: "87edc1b6e2a5a6aae1f91b0a600538f3b2924e0f69c0080b97e50cd6f8763546"
+    files: ["LXGWWenKaiMono-Medium.ttf"]
   # Every Sarasa family and region (CL, SC, TC, HC, J, K) in TTC collections.
   - url: "https://github.com/be5invis/Sarasa-Gothic/releases/download/v1.0.44/Sarasa-TTC-1.0.44.7z"
     sha256: "39db5a49a5917e6f2534e90d0316566599fcdacb2eaf06687e10f5aa64e77d8c"
