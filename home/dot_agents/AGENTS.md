@@ -35,6 +35,7 @@
 - Keep local paths, usernames, device names, IPs, ports, and secrets out of public repos, PRs, issues, and packages (PreToolUse hook checks `gh` publish and `git push` commands).
 - When targeting or troubleshooting a specific OS (`macOS`, `Linux/WSL`, `Windows`) — including remotely over SSH — load that platform's skill if installed instead of matching only the local host OS.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
+- 1Password: agent tokens live in the `Agent` vault. The service account token is in `~/.config/op/agent-sa-token` (synced by chezmoi, exported by zsh as `OP_SERVICE_ACCOUNT_TOKEN`); when a process lacks it, prefix `op` with `OP_SERVICE_ACCOUNT_TOKEN="$(cut -d= -f2- ~/.config/op/agent-sa-token)"` so `op` uses the service account instead of falling back to the 1Password app approval prompt; read secrets with `op read "op://Agent/<item>/<field>"`.
 - Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
 - Ask before recursive remote disk scans; kill only remote PIDs you started, never by broad name pattern.
 - When personal config is missing (e.g. SSH host keys), fix the `dotfiles` source instead of a temp workaround; on macOS use `zerobrew`, never propose Homebrew.
