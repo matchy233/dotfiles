@@ -30,6 +30,7 @@ CHECKED = {
     "91-bootstrap-ub-tools",
     "94-enable-git-hooks",
     "96-install-default-python",
+    "99-reload-paseo-config",
     "wsl-font-cache",
 }
 

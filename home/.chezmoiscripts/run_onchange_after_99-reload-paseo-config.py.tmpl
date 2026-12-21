@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Reload the running Paseo daemon after chezmoi updates ~/.paseo/config.json."""
+# paseo-config-sha256: {{ includeTemplate "paseo-config.json" . | sha256sum }}
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def find_paseo():
+    home = Path.home()
+    fallbacks = [str(home / ".local/bin"), str(home / ".local/share/paseo/npm/bin")]
+    if sys.platform == "win32":
+        local_app = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
+        fallbacks.append(str(local_app / "Programs/Paseo/resources/bin"))
+    return shutil.which("paseo", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
+
+
+def reload_paseo():
+    paseo = find_paseo()
+    if paseo is None:
+        return 0
+    status = subprocess.run(
+        [paseo, "daemon", "status", "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if status.returncode != 0:
+        print(f"[paseo-reload]: status failed: {(status.stderr or status.stdout).strip()}", file=sys.stderr)
+        return 1
+    try:
+        info = json.loads(status.stdout)
+    except ValueError as error:
+        print(f"[paseo-reload]: invalid status JSON: {error}", file=sys.stderr)
+        return 1
+    if info.get("localDaemon") != "running":
+        return 0
+    done = subprocess.run(
+        [paseo, "daemon", "reload"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        print(f"[paseo-reload]: reload failed: {(done.stderr or done.stdout).strip()}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(reload_paseo())
