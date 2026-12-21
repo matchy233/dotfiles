@@ -310,13 +310,6 @@
       "computedHash": "408a314c838839b68664a0b4b8f163f6f29e1d96c9355bc898132f9ff0fcf124",
       "installMode": "copy"
     },
-    "tdd": {
-      "source": "mattpocock/skills",
-      "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
-      "sourceType": "github",
-      "skillPath": "skills/engineering/tdd/SKILL.md",
-      "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c"
-    },
     "teach": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
@@ -342,11 +335,12 @@
       "installMode": "copy"
     },
     "ub-mode": {
-      "source": "unclebob/ub-mode",
-      "commit": "3da62bf3fcfd2034de41f30d920d2739e566171f",
+      "source": "matchy233/skills",
+      "commit": "0a3c9eae08ab672e82c22cc176164be3f761b37b",
       "sourceType": "github",
-      "skillPath": "SKILL.md",
-      "computedHash": "e0ab965e4367a86ece58520732a16d1a9bd4d5dcca3f49aabd440c7a01d300f0"
+      "skillPath": "skills/ub-mode/SKILL.md",
+      "computedHash": "0db6ddde4615bf59f07b81e29cf0b1d8f5c865d7d04174ebce5776f2eacb5f46",
+      "installMode": "copy"
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
