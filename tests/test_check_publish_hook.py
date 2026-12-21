@@ -182,6 +182,35 @@ class CheckPublishHookTest(unittest.TestCase):
                 )
             )
 
+    def test_powershell_push_keeps_backslashes_in_repo_path(self) -> None:
+        self.commit(self.repo, "add note", {"note.txt": f"connect {TEST_IP}\n"})
+        with self.patched_env():
+            for adapter in ("claude", "codex"):
+                with self.subTest(adapter=adapter):
+                    out = self.hook.ADAPTERS[adapter](
+                        {
+                            "tool_name": "PowerShell",
+                            "tool_input": {"command": f"git -C {self.repo} push origin main"},
+                            "cwd": str(self.root),
+                        }
+                    )
+                    self.assertIsNotNone(out)
+                    self.assertIn(TEST_IP, json.dumps(out))
+
+    def test_bash_push_still_unescapes_backslashes(self) -> None:
+        self.commit(self.repo, "add note", {"note.txt": f"connect {TEST_IP}\n"})
+        escaped = self.repo.as_posix().replace("/", "\\/")
+        with self.patched_env():
+            out = self.hook.ADAPTERS["claude"](
+                {
+                    "tool_name": "Bash",
+                    "tool_input": {"command": f"git -C {escaped} push origin main"},
+                    "cwd": str(self.root),
+                }
+            )
+            self.assertIsNotNone(out)
+            self.assertIn(TEST_IP, out["hookSpecificOutput"]["permissionDecisionReason"])
+
     def test_fail_closed_when_decrypt_fails_on_publish_command(self) -> None:
         with mock.patch.object(self.hook, "load_terms", side_effect=RuntimeError("no age key")):
             reason = self.hook.inspect_command('gh pr create --body "clean"', str(self.repo))

@@ -18,7 +18,9 @@ import shlex
 import shutil
 import subprocess
 import sys
-from typing import Iterator
+from typing import Iterator, Literal
+
+Shell = Literal["posix", "powershell"]
 
 PRIVATE_REPOS = ("matchy/ominibrain",)
 LEAKS_FOUND = 42
@@ -105,9 +107,23 @@ def _remote_slug(repo: Path, remote: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _tokens(command: str) -> list[str]:
+def native_shell() -> Shell:
+    return "powershell" if os.name == "nt" else "posix"
+
+
+def tool_shell(tool_name: str) -> Shell:
+    return "powershell" if tool_name == "PowerShell" else "posix"
+
+
+def _tokens(command: str, shell: Shell) -> list[str]:
+    lexer = shlex.shlex(command, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    if shell == "powershell":
+        # PowerShell keeps `\` literal (Windows paths); its escape character is the backtick.
+        lexer.escape = "`"
     try:
-        return shlex.split(command)
+        return list(lexer)
     except ValueError:
         return command.split()
 
@@ -174,10 +190,10 @@ def scan_commits_secrets(repo: Path, commits: list[str]) -> list[str]:
         return mod.secret_findings(commits)
 
 
-def _extract_body_files(command: str, cwd: Path) -> list[tuple[str, str]]:
+def _extract_body_files(command: str, cwd: Path, shell: Shell) -> list[tuple[str, str]]:
     if not GH_PUBLISH.search(command):
         return []
-    tokens = _tokens(command)
+    tokens = _tokens(command, shell)
     loaded = []
     for idx, tok in enumerate(tokens):
         raw = None
@@ -203,13 +219,13 @@ def _git_author(repo: Path) -> str:
     return done.stdout.strip()
 
 
-def _resolve_repo_and_remote(command: str, cwd: Path) -> tuple[Path, str]:
+def _resolve_repo_and_remote(command: str, cwd: Path, shell: Shell) -> tuple[Path, str]:
     repo = cwd
     cd_match = CD_PREFIX.search(command)
     if cd_match:
         candidate = Path(cd_match.group(1).strip("'\"")).expanduser()
         repo = candidate if candidate.is_absolute() else (cwd / candidate).resolve()
-    tokens = _tokens(command)
+    tokens = _tokens(command, shell)
     remote = "origin"
     try:
         git_idx = next(i for i, t in enumerate(tokens) if Path(t).name == "git")
@@ -243,10 +259,10 @@ def _format_problems(problems: list[str]) -> str:
     return "publish check blocked:\n" + "\n".join(f"- {p}" for p in problems[:20])
 
 
-def _inspect_gh(command: str, cwd: Path, terms: tuple[set[str], set[str]]) -> list[str]:
+def _inspect_gh(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell: Shell) -> list[str]:
     repo_match = REPO_FLAG.search(command)
     slug = repo_match.group(1) if repo_match else _remote_slug(cwd, "origin")
-    payloads = [("command", command), *_extract_body_files(command, cwd)]
+    payloads = [("command", command), *_extract_body_files(command, cwd, shell)]
     problems: list[str] = []
     for label, text in payloads:
         problems.extend(scan_text_secrets(text))
@@ -257,8 +273,8 @@ def _inspect_gh(command: str, cwd: Path, terms: tuple[set[str], set[str]]) -> li
     return problems
 
 
-def _inspect_git_push(command: str, cwd: Path, terms: tuple[set[str], set[str]]) -> list[str]:
-    repo, remote = _resolve_repo_and_remote(command, cwd)
+def _inspect_git_push(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell: Shell) -> list[str]:
+    repo, remote = _resolve_repo_and_remote(command, cwd, shell)
     commits = _outgoing_commits(repo, remote)
     if not commits:
         return []
@@ -272,17 +288,18 @@ def _inspect_git_push(command: str, cwd: Path, terms: tuple[set[str], set[str]])
     return problems
 
 
-def inspect_command(command: str, cwd: str | None) -> str | None:
+def inspect_command(command: str, cwd: str | None, shell: Shell | None = None) -> str | None:
     if not command or not _is_publish_command(command):
         return None
     work_dir = Path(cwd) if cwd else Path.cwd()
+    shell = shell or native_shell()
     try:
         terms = load_terms()
         problems: list[str] = []
         if _is_gh_publish(command):
-            problems.extend(_inspect_gh(command, work_dir, terms))
+            problems.extend(_inspect_gh(command, work_dir, terms, shell))
         if GIT_PUSH.search(command):
-            problems.extend(_inspect_git_push(command, work_dir, terms))
+            problems.extend(_inspect_git_push(command, work_dir, terms, shell))
     except Exception as error:
         return f"publish check failed closed: {error}"
     return _format_problems(problems) if problems else None
@@ -299,10 +316,11 @@ def agy(event: dict) -> dict | None:
 
 
 def claude(event: dict) -> dict | None:
-    if event.get("tool_name") not in ("Bash", "PowerShell"):
+    tool_name = event.get("tool_name")
+    if tool_name not in ("Bash", "PowerShell"):
         return None
     command = (event.get("tool_input") or {}).get("command") or ""
-    if reason := inspect_command(command, event.get("cwd")):
+    if reason := inspect_command(command, event.get("cwd"), tool_shell(tool_name)):
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -314,10 +332,11 @@ def claude(event: dict) -> dict | None:
 
 
 def codex(event: dict) -> dict | None:
-    if event.get("tool_name") not in ("Bash", "PowerShell"):
+    tool_name = event.get("tool_name")
+    if tool_name not in ("Bash", "PowerShell"):
         return None
     command = (event.get("tool_input") or {}).get("command") or ""
-    if reason := inspect_command(command, event.get("cwd")):
+    if reason := inspect_command(command, event.get("cwd"), tool_shell(tool_name)):
         return {"decision": "block", "reason": reason}
     return None
 
