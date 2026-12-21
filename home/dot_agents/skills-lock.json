@@ -119,14 +119,6 @@
       "computedHash": "0dbfd568f36ab2a597878fcd38fd4c44565e640e994e8e654ba828b2eee5aec5",
       "installMode": "copy"
     },
-    "grilling": {
-      "source": "mattpocock/skills",
-      "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
-      "sourceType": "github",
-      "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": "2ec305e94fd9cc7fb73af2d068c70ab9afe7f9a90d5a0dfb982b00a8f8f350a3",
-      "installMode": "copy"
-    },
     "how": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",

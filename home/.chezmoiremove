@@ -1,3 +1,4 @@
 # Targets that older versions of this repo created and nothing uses anymore.
 .claude/hooks/fxtwitter-webfetch.py
 .agents/skills/find-skills
+.agents/skills/grilling
