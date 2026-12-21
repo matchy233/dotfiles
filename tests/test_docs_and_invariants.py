@@ -269,9 +269,23 @@ class PackagesAndPaseoConfigInvariantTest(unittest.TestCase):
             check=True,
         ).stdout
         paseo = json.loads(rendered)
-        profiles = {p["id"]: p for p in paseo["daemon"]["agentProfiles"]}
-        self.assertIn("manual", profiles["sonnet-general"]["notes"].lower())
-        self.assertIn("default", profiles["opus-design"]["notes"].lower())
+        profile_list = paseo["daemon"]["agentProfiles"]
+        ids = [p["id"] for p in profile_list]
+        self.assertEqual(len(ids), len(set(ids)))
+        unattended = {
+            "claude": "bypassPermissions",
+            "codex": "full-access",
+            "antigravity": "full-access",
+        }
+        for profile in profile_list:
+            for field in ("id", "name", "provider", "model", "notes"):
+                self.assertTrue(profile.get(field), f"{profile.get('id')} missing {field}")
+            if "modeId" in profile and not profile["id"].startswith("review-"):
+                self.assertEqual(profile["modeId"], unattended[profile["provider"]])
+        profiles = {p["id"]: p for p in profile_list}
+        self.assertTrue(profiles["review-codex"].get("options", {}).get("plan_mode"))
+        self.assertEqual(profiles["review-codex"]["thinkingOptionId"], "max")
+        self.assertEqual(profiles["review-claude"]["modeId"], "plan")
 
 
 class TestHygieneGuardTest(unittest.TestCase):
