@@ -115,7 +115,7 @@ class OminibrainSyncTest(unittest.TestCase):
             self.assertEqual(run.call_args_list[0].args[0], ["systemctl", "--user", "daemon-reload"])
             self.assertEqual(run.call_args_list[2].args[0], ["systemctl", "--user", "enable", "--now", "ominibrain-sync.timer"])
 
-    def test_windows_uses_pythonw_and_skips_when_already_registered(self) -> None:
+    def test_windows_uses_pythonw_and_registers_again_only_when_not_hourly(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             python_exe = base / "python.exe"
@@ -135,21 +135,24 @@ class OminibrainSyncTest(unittest.TestCase):
                 self.script.install_windows(str(python_exe), sync_py, repo)
             register_cmd = run.call_args_list[1].args[0][3]
             self.assertIn(str(pythonw), register_cmd)
-            self.assertIn("-Daily -At '04:30'", register_cmd)
+            self.assertIn("-Once -At '00:30' -RepetitionInterval (New-TimeSpan -Hours 1)", register_cmd)
             self.assertIn("-StartWhenAvailable", register_cmd)
             self.assertIn("-AllowStartIfOnBatteries", register_cmd)
 
-            current = json.dumps({
-                "Execute": str(pythonw),
-                "Arguments": f'"{sync_py}"',
-                "WorkingDirectory": str(repo),
-            })
-            with (
-                mock.patch.dict("os.environ", {"ProgramFiles": str(base)}),
-                mock.patch.object(self.script, "run", return_value=ok(current)) as run,
-            ):
-                self.script.install_windows(str(python_exe), sync_py, repo)
-            self.assertEqual(len(run.call_args_list), 1)
+            for interval, calls in (("PT1H", 1), (None, 2)):
+                current = json.dumps({
+                    "Execute": str(pythonw),
+                    "Arguments": f'"{sync_py}"',
+                    "WorkingDirectory": str(repo),
+                    "Interval": interval,
+                })
+                with (
+                    self.subTest(interval=interval),
+                    mock.patch.dict("os.environ", {"ProgramFiles": str(base)}),
+                    mock.patch.object(self.script, "run", return_value=ok(current)) as run,
+                ):
+                    self.script.install_windows(str(python_exe), sync_py, repo)
+                    self.assertEqual(len(run.call_args_list), calls)
 
     def test_windows_skips_without_pythonw_to_avoid_flashing_console(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

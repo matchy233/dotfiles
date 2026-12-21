@@ -175,7 +175,8 @@ def build_windows_script(pythonw, sync_py, repo):
         f"$action = New-ScheduledTaskAction -Execute '{ps_quote(pythonw)}' "
         f"-Argument '\"{ps_quote(sync_py)}\"' "
         f"-WorkingDirectory '{ps_quote(repo)}'; "
-        f"$trigger = New-ScheduledTaskTrigger -Daily -At '{HOUR:02d}:{MINUTE:02d}'; "
+        f"$trigger = New-ScheduledTaskTrigger -Once -At '00:{MINUTE:02d}' "
+        "-RepetitionInterval (New-TimeSpan -Hours 1); "
         "$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable "
         "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
         "$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive; "
@@ -189,7 +190,8 @@ def windows_task_current(pwsh, pythonw, sync_py, repo):
         f"$t = Get-ScheduledTask -TaskName '{TASK_NAME}' -ErrorAction SilentlyContinue; "
         "if ($null -eq $t) { exit 1 }; "
         "$a = $t.Actions[0]; "
-        "@{Execute=$a.Execute; Arguments=$a.Arguments; WorkingDirectory=$a.WorkingDirectory} "
+        "@{Execute=$a.Execute; Arguments=$a.Arguments; WorkingDirectory=$a.WorkingDirectory; "
+        "Interval=$t.Triggers[0].Repetition.Interval} "
         "| ConvertTo-Json -Compress"
     )
     done = run([pwsh, "-NoProfile", "-Command", check])
@@ -203,6 +205,7 @@ def windows_task_current(pwsh, pythonw, sync_py, repo):
         "Execute": str(pythonw),
         "Arguments": f'"{sync_py}"',
         "WorkingDirectory": str(repo),
+        "Interval": "PT1H",
     }
 
 
