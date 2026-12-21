@@ -66,7 +66,7 @@ class PluginTest(unittest.TestCase):
                 self.assertIn("installed zerosub", output)
 
     def test_existing_installation_adds_only_the_local_pr_title_plugin(self):
-        self.installed = ["zerosub", "token-tally", "turn-speed"]
+        self.installed = ["zerosub", "token-tally", "turn-speed", "hostdeck"]
 
         code, _ = self.run_main()
 
@@ -74,7 +74,7 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(self.installs(), [str(Path.home() / ".paseo/local-plugins/pr-title")])
 
     def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
-        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed"]
+        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
 
         code, output = self.run_main()
 
@@ -114,6 +114,7 @@ class PluginTest(unittest.TestCase):
             {"id": "token-tally", "enabled": True},
             {"id": "pr-title", "enabled": True},
             {"id": "turn-speed", "enabled": True},
+            {"id": "hostdeck", "enabled": True},
             {"id": "t3-themes", "enabled": True},
             {"id": "retired-plugin", "enabled": False},
         ])
