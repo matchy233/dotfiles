@@ -12,7 +12,6 @@
 - Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
 - Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
 - Keep history linear (rebase or fast-forward, no merge commits).
-- Wait for approval after showing title and body before opening any PR (including drafts); read `~/.agents/skills/pr-workflow/SKILL.md` first (manual-only).
 - Match `git log`'s style when history is in Chinese; otherwise write English, emoji-free Conventional Commits using `/caveman-commit`.
 
 ## Scripting & Tool Output
