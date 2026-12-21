@@ -47,17 +47,13 @@
 ## Writing Code (ub-mode) & Comments
 
 - Load `ub-mode` before writing or changing code in any repo (config, docs, one-off commands exempt); for `.ts`/`.tsx`, read `~/.agents/skills/typescript-best-practices/SKILL.md` directly (manual-only).
-- Run `~/.agents/tools/unclebob/<tool>/<tool>` (Unix) or `~/.agents/tools/unclebob/<tool>/.venv/Scripts/python -m <tool>` (Windows) for `crapper`/`dryer`/`mutator` on supported repos with tests (Clojure, Java, Go, TypeScript, Rust, Python), or explain any skip; fix tool bugs only in separate fork checkouts.
-- Before running `mutator` on code touching `$HOME`, services, docker, or SSH, isolate tests with temp `$HOME` and blocked external commands.
 - Design to KISS and SOLID: when they conflict, take the simplest design that meets the requirement.
 - Back every performance claim with a before/after measurement on the same input, never by reading the code; vet the number with `~/.agents/skills/benchmark-checklist/SKILL.md` (manual-only, read it directly).
 - Cover everything a requested reference implementation supports, or list omissions explicitly.
-- `ub-mode` overrides: commit per Git Workflow (branch first off default branch; push only when asked); log to `brain/logs/<agent-identity>-YYYY-MM-DD.md`; for a function over CRAP 10, add tests first and split only when the extracted piece has a clear name and purpose; in general, don't split one-caller helpers or one-use constants into `_`-prefixed clutter (use `_` only for genuinely private names).
 - **Code comments** (docstrings count): default none; add only for non-inferable verified facts — (1) invariant, ordering, or trap a refactor must preserve, (2) sync tag or link to issue/spec/ADR, or (3) one-line durable why / rejected alternative. Never restate code, describe plans, or invent rationales; enforce conventions via types/tests/lint/AGENTS.md, and update or delete comments with the code.
 
 ## Tests & Deliverables
 
-- `tdd` / `ub-mode` scaffolding tests stay untracked or in `brain/`, never committed; before shipping a feature, rewrite shipped PR tests from scratch around real business scenarios and later corner-case regressions.
 - Reproduce bugs and verify fixes through the real user entry point (app, CLI, or daemon), never solely via internal-function scripts or unit tests.
 - Before fixing a bug, write the cause chain from the user action to the symptom with `file:line`, ending in code we own, and compare it with a working case of the same feature; for non-trivial bugs, have a reviewer check the chain before implementing.
 - Stop and report before a fix that patches a vendored library, adds a new flag or mode, or fixes a cross-platform bug with a platform-specific setting; first list the in-repo alternatives and the evidence ruling each out.
