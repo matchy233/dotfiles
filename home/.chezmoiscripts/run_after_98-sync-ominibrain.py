@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clone ominibrain when missing and schedule a daily silent sync."""
+"""Clone ominibrain when missing and schedule a silent sync."""
 
 import json
 import os
@@ -89,7 +89,7 @@ def build_launchd_plist(home, python_exe, sync_py, repo):
         "Label": LABEL,
         "ProgramArguments": [str(python_exe), str(sync_py)],
         "WorkingDirectory": str(repo),
-        "StartCalendarInterval": {"Hour": HOUR, "Minute": MINUTE},
+        "StartCalendarInterval": {"Minute": MINUTE},
         "EnvironmentVariables": {"PATH": path_env},
     })
 

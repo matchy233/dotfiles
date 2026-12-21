@@ -60,7 +60,7 @@ class OminibrainSyncTest(unittest.TestCase):
                 ["chezmoi", "decrypt", Path(source) / ".encrypted/ominibrain.json.age"],
             )
 
-    def test_launchd_plist_schedules_daily_run_and_skips_reload_when_unchanged(self) -> None:
+    def test_launchd_plist_schedules_hourly_run_and_skips_reload_when_unchanged(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / ".agents/ominibrain"
@@ -77,7 +77,7 @@ class OminibrainSyncTest(unittest.TestCase):
             self.assertEqual(parsed["Label"], "local.ominibrain.sync")
             self.assertEqual(parsed["ProgramArguments"], ["/usr/bin/python3", str(sync_py)])
             self.assertEqual(parsed["WorkingDirectory"], str(repo))
-            self.assertEqual(parsed["StartCalendarInterval"], {"Hour": 4, "Minute": 30})
+            self.assertEqual(parsed["StartCalendarInterval"], {"Minute": 30})
             self.assertEqual(run.call_args_list[1].args[0], ["launchctl", "bootstrap", "gui/501", plist])
 
             with (
