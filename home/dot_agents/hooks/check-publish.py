@@ -32,7 +32,14 @@ GH_API_WRITE = re.compile(
     r"(?:(?:^|\s)(?:-X|--method)(?:=|\s+)(?:POST|PUT|PATCH)\b|(?:^|\s)(?:-f|-F|--field|--raw-field|--input)\b|\bgraphql\b)",
     re.IGNORECASE,
 )
-GIT_PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
+_GIT_ARG = r"""(?:"[^"]*"|'[^']*'|[^\s;&|]+)"""
+# Only git's global options may sit between `git` and the `push` subcommand.
+GIT_PUSH = re.compile(
+    rf"\bgit(?:\.exe)?"
+    rf"(?:\s+(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env))\s+{_GIT_ARG}"
+    rf"|\s+--?[\w-]+(?:={_GIT_ARG})?)*"
+    rf"\s+push\b"
+)
 REPO_FLAG = re.compile(r"(?:^|\s)(?:-R|--repo)(?:=|\s+)['\"]?([^'\"\s]+)")
 CD_PREFIX = re.compile(r"\bcd\s+(['\"]?[^;&|\n]+?['\"]?)\s*(?:&&|;)")
 REMOTE_URL_REPO = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$")

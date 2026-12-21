@@ -83,6 +83,8 @@ class CheckPublishHookTest(unittest.TestCase):
             for cmd in (
                 "ls -la",
                 "git status",
+                "git stash push -m wip",
+                'git commit -m "push the fix later"',
                 "gh pr view 123",
                 "gh api repos/example/public-repo",
             ):
