@@ -67,6 +67,15 @@
         "notes": "Implementation work (backend, business logic, refactors, bug fixes, tests, and UI) using Antigravity's separate Claude quota."
       },
       {
+        "id": "builder-codex",
+        "name": "Builder · Codex (Astra)",
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "modeId": "full-access",
+        "thinkingOptionId": "high",
+        "notes": "Implementation work: backend, business logic, refactors, bug fixes, tests, and UI."
+      },
+      {
         "id": "review-codex",
         "name": "Review · Astra",
         "provider": "codex",
@@ -76,7 +85,7 @@
         "options": {
           "plan_mode": true
         },
-        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run tests unless investigating a severe bug."
+        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with concise, concrete blocking issues only (skip nitpicks). Never write code or run tests unless investigating a severe bug."
       },
       {
         "id": "review-gemini",
@@ -85,7 +94,7 @@
         "model": "gemini-4-carbon",
         "modeId": "full-access",
         "thinkingOptionId": "high",
-        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run tests unless investigating a severe bug."
+        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with concise, concrete blocking issues only (skip nitpicks). Never write code or run tests unless investigating a severe bug."
       },
       {
         "id": "review-claude",
@@ -94,7 +103,7 @@
         "model": "claude-fable-5-2",
         "modeId": "plan",
         "thinkingOptionId": "high",
-        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with at most 3 blocking points (15 lines max). Never write code or run tests unless investigating a severe bug."
+        "notes": "Read-only code reviewer (prefer a different provider than the implementer). Reply pass/block with concise, concrete blocking issues only (skip nitpicks). Never write code or run tests unless investigating a severe bug."
       },
       {
         "id": "light",
