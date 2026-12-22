@@ -9,7 +9,7 @@ Paseo to update it; the device running this never gets it.
 
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from pathlib import Path
 import re
@@ -136,11 +136,14 @@ def main(argv: list[str]) -> int:
     if not hosts:
         print("no chezmoi-managed host in the host list")
         return 1
+    all_ok = True
     with ThreadPoolExecutor(len(hosts)) as pool:
-        results = list(pool.map(sync, hosts))
-    for name, outcome in results:
-        print(f"{name}: {outcome}")
-    return 0 if all(outcome == "ok" for _, outcome in results) else 1
+        futures = [pool.submit(sync, host) for host in hosts]
+        for done in as_completed(futures):
+            name, outcome = done.result()
+            print(f"{name}: {outcome}", flush=True)
+            all_ok = all_ok and outcome == "ok"
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -114,6 +115,37 @@ class SyncHostsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(sorted(output.splitlines()), ["desk-wsl: ok", "desk: ok"])
         self.assertEqual(len(self.commands), 2)
+
+    def test_each_host_is_printed_and_flushed_as_it_finishes(self) -> None:
+        fast_flushed = threading.Event()
+        slow_released = False
+
+        class TrackingStream(io.StringIO):
+            def flush(self) -> None:
+                super().flush()
+                if "desk: ok\n" in self.getvalue():
+                    fast_flushed.set()
+
+        orig_fake_run = self.fake_run
+
+        def staged_run(command, **options):
+            nonlocal slow_released
+            if "desk-wsl-alias" in " ".join(command):
+                slow_released = fast_flushed.wait(timeout=0.5)
+            return orig_fake_run(command, **options)
+
+        output = TrackingStream()
+        with (
+            mock.patch.object(self.script.subprocess, "run", staged_run),
+            mock.patch.object(self.script.socket, "gethostname", return_value="DESK"),
+            mock.patch.object(self.script.sys, "platform", "win32"),
+            contextlib.redirect_stdout(output),
+        ):
+            code = self.script.main([])
+
+        self.assertEqual(code, 0)
+        self.assertTrue(slow_released, "fast host output was buffered until slow host finished")
+        self.assertEqual(output.getvalue().splitlines(), ["desk: ok", "desk-wsl: ok"])
 
     def test_this_device_is_synced_locally_and_never_marked_remote(self) -> None:
         for platform, expected in (
