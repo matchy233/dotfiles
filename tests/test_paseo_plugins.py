@@ -94,7 +94,7 @@ class PluginTest(unittest.TestCase):
                 self.assertIn("installed zerosub", output)
 
     def test_existing_installation_adds_only_the_local_pr_title_plugin(self):
-        self.installed = ["zerosub", "token-tally", "turn-speed", "hostdeck"]
+        self.installed = ["zerosub", "token-tally", "turn-speed", "hostdeck", "genui"]
 
         code, _ = self.run_main()
 
@@ -102,7 +102,7 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(self.installs(), [str(Path.home() / ".paseo/local-plugins/pr-title")])
 
     def test_non_fork_plugins_are_left_alone_and_current_fork_stays_quiet(self):
-        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
+        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck", "genui"]
 
         code, output = self.run_main()
 
@@ -110,7 +110,7 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(self.plugin_commands("update"), [["zerosub", "--ref", "matchy", "--yes", "--json"]])
 
     def test_outdated_fork_branch_is_updated_and_logged(self):
-        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
+        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck", "genui"]
         self.update_stdout = json.dumps([{"id": "zerosub", "outcome": "updated"}])
 
         code, output = self.run_main()
@@ -125,7 +125,7 @@ class PluginTest(unittest.TestCase):
         ):
             with self.subTest(label):
                 self.commands.clear()
-                self.installed = [entry, "token-tally", "pr-title", "turn-speed", "hostdeck"]
+                self.installed = [entry, "token-tally", "pr-title", "turn-speed", "hostdeck", "genui"]
 
                 code, output = self.run_main()
 
@@ -145,6 +145,7 @@ class PluginTest(unittest.TestCase):
             "pr-title",
             "turn-speed",
             "hostdeck",
+            "genui",
         ]
 
         code, output = self.run_main()
@@ -160,6 +161,7 @@ class PluginTest(unittest.TestCase):
             "pr-title",
             "turn-speed",
             "hostdeck",
+            "genui",
         ]
         self.remove_code = 1
 
@@ -176,7 +178,7 @@ class PluginTest(unittest.TestCase):
         ):
             with self.subTest(label):
                 self.commands.clear()
-                self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
+                self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck", "genui"]
                 self.update_code = 1
                 self.update_stdout = stdout
 
@@ -220,6 +222,7 @@ class PluginTest(unittest.TestCase):
             {"id": "pr-title", "enabled": True},
             {"id": "turn-speed", "enabled": True},
             {"id": "hostdeck", "enabled": True},
+            {"id": "genui", "enabled": True},
             {"id": "t3-themes", "enabled": True},
             {"id": "retired-plugin", "enabled": False},
         ]
