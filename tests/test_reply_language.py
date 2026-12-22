@@ -92,6 +92,95 @@ class ReplyLanguageHookTest(unittest.TestCase):
             self.hook.decide((["Check this draft"], ""), "Example:\n```\na — b\nc —— d\n```\nDone."),
         )
 
+    def test_write_dash_check_filters_prose_extensions_and_code(self) -> None:
+        self.assertIsNotNone(self.hook.check_write_texts("docs/note.md", ["Short — pause."]))
+        self.assertIsNotNone(self.hook.check_write_texts("README.MD", ["这里有问题——需要改。"]))
+        self.assertIsNotNone(self.hook.check_write_texts("notes.txt", ["Bar \u2015 here."]))
+        self.assertIsNone(self.hook.check_write_texts("src/app.py", ["msg = 'a — b'"]))
+        self.assertIsNone(self.hook.check_write_texts("docs/note.md", ["Use `—` or `——` only in code; 2020–2026."]))
+        self.assertIsNone(self.hook.check_write_texts("docs/note.md", ["```md\nfoo — bar\n```\nClean."]))
+
+    def test_write_adapters_for_claude_agy_codex_and_pi(self) -> None:
+        claude_write = self.hook.ADAPTERS["write-claude"](
+            {"tool_name": "Write", "tool_input": {"file_path": "/tmp/a.md", "content": "Hello — world"}}
+        )
+        self.assertEqual(claude_write["hookSpecificOutput"]["permissionDecision"], "deny")
+        claude_edit = self.hook.ADAPTERS["write-claude"](
+            {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/a.md", "new_string": "中文——句子"}}
+        )
+        self.assertEqual(claude_edit["hookSpecificOutput"]["hookEventName"], "PreToolUse")
+        claude_multi = self.hook.ADAPTERS["write-claude"](
+            {"tool_name": "MultiEdit", "tool_input": {"file_path": "/tmp/a.rst", "edits": [{"new_string": "ok"}, {"new_string": "bad — line"}]}}
+        )
+        self.assertEqual(claude_multi["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIsNone(
+            self.hook.ADAPTERS["write-claude"](
+                {"tool_name": "Write", "tool_input": {"file_path": "/tmp/a.py", "content": "x = '—'"}}
+            )
+        )
+
+        agy_write = self.hook.ADAPTERS["write-agy"](
+            {"toolCall": {"name": "write_file", "args": {"Path": "/tmp/a.md", "Content": "Bad — doc"}}}
+        )
+        self.assertEqual(agy_write["decision"], "deny")
+        agy_edit = self.hook.ADAPTERS["write-agy"](
+            {"toolCall": {"name": "edit_file", "args": {"Path": "/tmp/a.mdx", "Edits": [{"Target": "x", "Replacement": "坏——句"}]}}}
+        )
+        self.assertEqual(agy_edit["decision"], "deny")
+        agy_single = self.hook.ADAPTERS["write-agy"](
+            {"toolCall": {"name": "edit_file", "args": {"Path": "/tmp/a.md", "Replacement": "Single — edit"}}}
+        )
+        self.assertEqual(agy_single["decision"], "deny")
+
+        patch_bad = (
+            "*** Begin Patch\n"
+            "*** Update File: notes.md\n"
+            "@@ section\n"
+            " unchanged — ignored\n"
+            "-removed — ignored\n"
+            "+added —— checked\n"
+            "*** End Patch\n"
+        )
+        codex_bad = self.hook.ADAPTERS["write-codex"](
+            {"tool_name": "apply_patch", "tool_input": {"command": patch_bad}}
+        )
+        self.assertEqual(codex_bad["hookSpecificOutput"]["permissionDecision"], "deny")
+        patch_move = (
+            "*** Begin Patch\n"
+            "*** Update File: old.bin\n"
+            "*** Move to: new.md\n"
+            "+moved — line\n"
+            "*** End Patch\n"
+        )
+        self.assertIsNotNone(
+            self.hook.ADAPTERS["write-codex"](
+                {"tool_name": "apply_patch", "tool_input": {"command": patch_move}}
+            )
+        )
+        patch_ok = (
+            "*** Begin Patch\n"
+            "*** Update File: notes.md\n"
+            "@@ section\n"
+            " old context — ignored\n"
+            "-deleted — ignored\n"
+            "+clean replacement\n"
+            "*** Add File: script.py\n"
+            "+x = '—'\n"
+            "*** End Patch\n"
+        )
+        self.assertIsNone(
+            self.hook.ADAPTERS["write-codex"](
+                {"tool_name": "apply_patch", "tool_input": {"command": patch_ok}}
+            )
+        )
+
+        self.assertTrue(
+            self.hook.ADAPTERS["write-check"]({"path": "README.md", "texts": ["One — two"]})["rewrite"]
+        )
+        self.assertFalse(
+            self.hook.ADAPTERS["write-check"]({"path": "README.py", "texts": ["One — two"]})["rewrite"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

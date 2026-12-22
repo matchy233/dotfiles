@@ -69,6 +69,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ~/.agents/hooks/reply-language.py write-claude",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [

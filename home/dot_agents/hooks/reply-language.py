@@ -1,13 +1,15 @@
-"""Stop hook shared by every agent: send back a reply in the wrong language, with a banned word, or with an em dash.
+"""Stop and PreToolUse hook shared by every agent for reply language, banned words, and em dashes.
 
-Usage: reply-language.py claude|codex|agy   (hook event JSON on stdin)
-       reply-language.py check              ({"user": [oldest, ..., newest], "reply": "..."} on stdin)
+Usage: reply-language.py claude|codex|agy               (Stop hook JSON on stdin)
+       reply-language.py write-claude|write-codex|write-agy  (PreToolUse hook JSON on stdin)
+       reply-language.py check                           ({"user": [oldest, ..., newest], "reply": "..."} on stdin)
+       reply-language.py write-check                     ({"path": "...", "texts": ["..."]} on stdin)
 
 The language is set by the user's own latest substantial message. Tool output,
 agent and task messages, summaries and system text never count, and a short
 English line ("continue") after Chinese keeps Chinese.
 
-Exit code 2 makes Claude and Codex continue, so errors exit 0 and let the reply through.
+Exit code 2 makes Claude and Codex continue, so errors exit 0 and let the call through.
 """
 
 from __future__ import annotations
@@ -27,6 +29,9 @@ BANNED_WORDS = ("收口", "夹具", "根因", "防线", "杠杆", "一句话", "
 BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
 EM_DASH = re.compile(r"[\u2014\u2015]")
 EM_DASH_REASON = "回复里用了破折号或 em dash（\u2014 / \u2014\u2014），改成逗号、冒号、括号或拆成两句后重写这条回复。"
+WRITE_DASH_REASON = "写入 {path} 的新文本里用了破折号或 em dash（\u2014 / \u2014\u2014），改成逗号、冒号、括号或拆成两句后再写入。"
+PROSE_SUFFIXES = frozenset({".md", ".mdx", ".txt", ".rst"})
+PATCH_HEADERS = ("*** Add File: ", "*** Update File: ")
 
 MACHINE_BLOCK = re.compile(
     r"<(system-reminder|paseo-system|paseo-message|task-notification|chat-history-summary|"
@@ -197,7 +202,105 @@ def check(request: dict) -> dict:
     return {"rewrite": reason is not None, "reason": reason or REASON}
 
 
-ADAPTERS = {"claude": claude, "codex": codex, "agy": agy, "check": check}
+def check_write_texts(path: str, snippets: Iterable[str]) -> str | None:
+    if Path(path).suffix.lower() not in PROSE_SUFFIXES:
+        return None
+    for snippet in snippets:
+        if snippet and EM_DASH.search(CODE.sub(" ", snippet)):
+            return WRITE_DASH_REASON.format(path=path)
+    return None
+
+
+def extract_patch_additions(patch: str) -> dict[str, list[str]]:
+    added: dict[str, list[str]] = {}
+    current_path: str | None = None
+    for line in patch.splitlines():
+        if line.startswith(PATCH_HEADERS):
+            current_path = line.split(": ", 1)[1].strip()
+        elif line.startswith("*** Move to: ") and current_path is not None:
+            current_path = line.split(": ", 1)[1].strip()
+        elif line.startswith(("*** Delete File: ", "*** End Patch")):
+            current_path = None
+        elif current_path is not None and line.startswith("+"):
+            added.setdefault(current_path, []).append(line[1:])
+    return added
+
+
+def deny_pre_tool_use(reason: str) -> dict:
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
+def write_claude(event: dict) -> dict | None:
+    tool_input = event.get("tool_input") or {}
+    snippets = _claude_snippets(event.get("tool_name"), tool_input)
+    if snippets is None:
+        return None
+    if reason := check_write_texts(tool_input.get("file_path") or "", snippets):
+        return deny_pre_tool_use(reason)
+    return None
+
+
+def _claude_snippets(tool_name: str | None, tool_input: dict) -> list[str] | None:
+    if tool_name == "Write":
+        return [tool_input.get("content") or ""]
+    if tool_name == "Edit":
+        return [tool_input.get("new_string") or ""]
+    if tool_name == "MultiEdit":
+        return [e.get("new_string") or "" for e in tool_input.get("edits") or []]
+    return None
+
+
+def write_agy(event: dict) -> dict | None:
+    tool_call = event.get("toolCall") or {}
+    args = tool_call.get("args") or {}
+    snippets = _agy_snippets(tool_call.get("name"), args)
+    if snippets is None:
+        return None
+    if reason := check_write_texts(args.get("Path") or "", snippets):
+        return {"decision": "deny", "reason": reason}
+    return None
+
+
+def _agy_snippets(name: str | None, args: dict) -> list[str] | None:
+    if name == "write_file":
+        return [args.get("Content") or ""]
+    if name == "edit_file":
+        edits = args.get("Edits") or []
+        return [e.get("Replacement") or "" for e in edits] if edits else [args.get("Replacement") or ""]
+    return None
+
+
+def write_codex(event: dict) -> dict | None:
+    if event.get("tool_name") != "apply_patch":
+        return None
+    patch = (event.get("tool_input") or {}).get("command") or ""
+    for path, lines in extract_patch_additions(patch).items():
+        if reason := check_write_texts(path, ["\n".join(lines)]):
+            return deny_pre_tool_use(reason)
+    return None
+
+
+def write_check(request: dict) -> dict:
+    reason = check_write_texts(request.get("path") or "", request.get("texts") or [])
+    return {"rewrite": reason is not None, "reason": reason or ""}
+
+
+ADAPTERS = {
+    "claude": claude,
+    "codex": codex,
+    "agy": agy,
+    "check": check,
+    "write-claude": write_claude,
+    "write-codex": write_codex,
+    "write-agy": write_agy,
+    "write-check": write_check,
+}
 
 
 def main(argv: list[str]) -> int:

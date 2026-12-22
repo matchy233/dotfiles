@@ -6,6 +6,8 @@
 {{- $languageHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" agy" $home) "timeout" 30 -}}
 {{- $publishHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/check-publish.py\" agy" $home) "timeout" 30 -}}
 {{- $publishGroup := dict "matcher" "run_command" "hooks" (list $publishHook) -}}
-{{- $managed := dict "reply-language" (dict "Stop" (list $languageHook)) "publish-check" (dict "PreToolUse" (list $publishGroup)) -}}
+{{- $dashHook := dict "type" "command" "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" write-agy" $home) "timeout" 30 -}}
+{{- $dashGroup := dict "matcher" "write_file|edit_file" "hooks" (list $dashHook) -}}
+{{- $managed := dict "reply-language" (dict "Stop" (list $languageHook)) "publish-check" (dict "PreToolUse" (list $publishGroup)) "prose-dash-check" (dict "PreToolUse" (list $dashGroup)) -}}
 {{- $merged := mergeOverwrite (deepCopy $current) $managed -}}
 {{- if eq (toJson $merged) (toJson $current) }}{{ .chezmoi.stdin }}{{ else }}{{ toPrettyJson $merged }}{{ end -}}
