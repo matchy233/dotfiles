@@ -35,7 +35,7 @@
 - When working on platform-specific areas on macOS, WSL, or Windows (LaunchAgents, Keychain, JXA, OpenSSH, UAC, junctions, symlinks, encoding, networking, `ssh.socket`, `systemd`, `.wslconfig`) or when a command fails unexpectedly, read the matching platform skill first if it is installed. Match the remote OS when working over SSH.
 - Before assuming POSIX/GNU defaults on another OS, inspect its actual toolchains (`<tool> --help`) and native app bundles (such as `/Applications/*.app/Contents/MacOS/` on macOS for App Store apps).
 - 1Password: see `~/.agents/ominibrain/notes/one-password-op.md` for `Agent` vault, service-account token path, and `op` / `op-run` usage.
-- Announce before any 1Password `op` call and wait for go-ahead; bundle all secret-using steps into one call and never print secrets.
+- Everything in the 1Password `Agent` vault is accessible by default via `op-agent` / `op-run` without asking (still never print secrets); announce and wait for go-ahead before any non-`Agent` vault or personal desktop `op` call, and bundle secret-using steps into one call.
 - Ask before recursive remote disk scans; kill only remote PIDs you started, never by broad name pattern.
 - When personal config is missing (e.g. SSH host keys), fix the `dotfiles` source instead of a temp workaround; on macOS use `zerobrew`, never propose Homebrew.
 
