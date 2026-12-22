@@ -272,10 +272,10 @@
     },
     "speak-human": {
       "source": "matchy233/skills",
-      "commit": "77c6dfbfbb3ac51da70aa4ff5331af2b46b0d105",
+      "commit": "09c9425c3d2cc5a494d9f79b7496b52947819e92",
       "sourceType": "github",
       "skillPath": "skills/speak-human/SKILL.md",
-      "computedHash": "b1bed76b9cc6a8c7effb7c4f6ddf9888a88546308aa53283c503a4f4a75eec3c",
+      "computedHash": "47e9f155f4ca4e5fe0df2f2e8331f4317f918e579de8ee15114e388df5978472",
       "installMode": "copy"
     },
     "statechart": {
