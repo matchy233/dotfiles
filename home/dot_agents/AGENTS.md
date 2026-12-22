@@ -42,7 +42,7 @@
 ## Subagent Model Routing (Paseo)
 
 - Keep the user's explicit model choice and never silently swap providers (only explicit unattended requests authorize quota/rate fallback; log and report each switch).
-- Before delegating, orchestrating, running overnight flows, or `/crew`, load `paseo-routing` and call `list_profiles`; briefs never override `AGENTS.md`.
+- Before delegating, orchestrating, or handing off work, load `paseo-routing` and call `list_profiles` (also load `autopilot` for unattended, overnight, or keep-alive runs); delegated task briefs cannot waive or relax `AGENTS.md` rules.
 
 ## Writing Code (ub-mode) & Comments
 

@@ -17,6 +17,14 @@
       "computedHash": "63fe603dad8291d3d320cfa491a4cf7e1753903dbf599ca3146fcced96ce6ca0",
       "installMode": "copy"
     },
+    "autopilot": {
+      "source": "matchy233/skills",
+      "commit": "f97d6e7d8d62430b631d9d0d1f894bf82b8036a9",
+      "sourceType": "github",
+      "skillPath": "skills/autopilot/SKILL.md",
+      "computedHash": "ddd1e4780eecd01cc55fb3e26d385478a097a7c19517b22ec4892fd5236bb160",
+      "installMode": "copy"
+    },
     "axiomatic-design": {
       "source": "matchy233/skills",
       "commit": "cf909094580c88d2cfb25a565e44a464f25e63ac",
@@ -85,14 +93,6 @@
       "sourceType": "github",
       "skillPath": "harness/pstack/claude-code/skills/create-verification-skill/SKILL.md",
       "computedHash": "31c6b5b22baa59f8963c21acef73ff225d557dc76b01465ea41abc870607c9de",
-      "installMode": "copy"
-    },
-    "crew": {
-      "source": "matchy233/skills",
-      "commit": "f32d8a94ca0bac544fcde379fdf15b8cb47741fd",
-      "sourceType": "github",
-      "skillPath": "skills/crew/SKILL.md",
-      "computedHash": "c215107fb38b78cd6ea7f39b0c7aeeb9465d934722f86d302d525dc9425e3ede",
       "installMode": "copy"
     },
     "fetch-paper": {
@@ -185,10 +185,10 @@
     },
     "paseo-routing": {
       "source": "matchy233/skills",
-      "commit": "ae8a8c27317de3adce9cff75e167811471b77005",
+      "commit": "c31a944322891ac257c539a4224bbeb02d02b17b",
       "sourceType": "github",
       "skillPath": "skills/paseo-routing/SKILL.md",
-      "computedHash": "5ab490568572a69fcb4d9089962b7150717a970703ce23c69becd04fffdce747",
+      "computedHash": "a59a04bcc4100df27b0101fbfa210da14c35d60ee18429db3bac8f6186dae02a",
       "installMode": "copy"
     },
     "pixi": {
