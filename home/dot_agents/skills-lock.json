@@ -217,10 +217,10 @@
     },
     "pr-workflow": {
       "source": "matchy233/skills",
-      "commit": "0036c77abd350f82b47cd88de6faa29b58791799",
+      "commit": "0a3c9eae08ab672e82c22cc176164be3f761b37b",
       "sourceType": "github",
       "skillPath": "skills/pr-workflow/SKILL.md",
-      "computedHash": "69cd005ce7371be6a2ba206480b56918601a138af5367e45dc1351fac7863f84",
+      "computedHash": "96614fb605a346e1b49cafa5b322092c5d2701806b2c6dc59782064ce3ca4ffe",
       "installMode": "copy"
     },
     "recall": {
