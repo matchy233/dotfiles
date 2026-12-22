@@ -20,7 +20,6 @@
 - On Windows, run commands in PowerShell, never Git Bash (`$VAR` expansion and `/mnt/c/...` rewriting break `wsl`); write WSL scripts to a file and run `wsl bash <path>`.
 - Single-repo toolchains stay pinned in that repo (`.python-version`, `rust-toolchain.toml`, `.node-version`, `go.mod`, or `pixi.toml` for conda-forge/bioconda), never chezmoi `packages.yaml`; ask before adding machine-wide installs.
 - Never use `npm -g`. Put global tools in the mise config (JS CLIs through its `npm:` backend; `pnpm add -g` only when mise cannot install one); inside a project, use the package manager it already uses.
-- Fetch web pages and x.com posts via `https://r.jina.ai/<url>` by default; use the Paseo browser only for login, interaction, or full X replies.
 - Keep tool output small: `rg -l` / `rg -m 5`, read targeted ranges (no full-file `cat`), pipe logs/tests through `tail -40` or `head -40` without re-reading quoted logs, read changed hunks or first 50 lines of diffs/generated files, and compact or hand off with a 2–3k brief past ~120k context.
 
 ## Environment & Boundaries
