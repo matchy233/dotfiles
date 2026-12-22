@@ -95,14 +95,6 @@
       "computedHash": "31c6b5b22baa59f8963c21acef73ff225d557dc76b01465ea41abc870607c9de",
       "installMode": "copy"
     },
-    "fetch-paper": {
-      "source": "matchy233/skills",
-      "commit": "77c6dfbfbb3ac51da70aa4ff5331af2b46b0d105",
-      "sourceType": "github",
-      "skillPath": "skills/fetch-paper/SKILL.md",
-      "computedHash": "33141e04dc70536d484d3cb1e8fcfbe700e5224837a85793034b2bb25d9b1c9b",
-      "installMode": "copy"
-    },
     "figure-it-out": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
@@ -348,6 +340,14 @@
       "sourceType": "github",
       "skillPath": "skills/uv/SKILL.md",
       "computedHash": "a1649fb72b3768d5740a539981fb2c1dec0055723f01acada1ec1ab5c2c499a3",
+      "installMode": "copy"
+    },
+    "web-fetch": {
+      "source": "matchy233/skills",
+      "commit": "da7a464812e3bf87038221ba014423d4889bc1d2",
+      "sourceType": "github",
+      "skillPath": "skills/web-fetch/SKILL.md",
+      "computedHash": "27561e91802af9b41444443395a835e9337610808c418370228a40594751fe6d",
       "installMode": "copy"
     },
     "why": {
