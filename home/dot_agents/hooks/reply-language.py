@@ -1,4 +1,4 @@
-"""Stop hook shared by every agent: send back a reply in the wrong language or with a banned word.
+"""Stop hook shared by every agent: send back a reply in the wrong language, with a banned word, or with an em dash.
 
 Usage: reply-language.py claude|codex|agy   (hook event JSON on stdin)
        reply-language.py check              ({"user": [oldest, ..., newest], "reply": "..."} on stdin)
@@ -25,6 +25,8 @@ REASON = (
 
 BANNED_WORDS = ("收口", "夹具", "根因", "防线", "杠杆", "一句话", "旧壳", "新壳", "继承壳", "薄壳", "空壳")
 BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
+EM_DASH = re.compile(r"[\u2014\u2015]")
+EM_DASH_REASON = "回复里用了破折号或 em dash（\u2014 / \u2014\u2014），改成逗号、冒号、括号或拆成两句后重写这条回复。"
 
 MACHINE_BLOCK = re.compile(
     r"<(system-reminder|paseo-system|paseo-message|task-notification|chat-history-summary|"
@@ -154,8 +156,13 @@ def decide(turns: tuple[list[str], str], reply: str | None) -> str | None:
     if must_rewrite(spoken, reply):
         return REASON
     prose = CODE.sub(" ", reply)
+    reasons = []
     used = [word for word in BANNED_WORDS if word in prose]
-    return BANNED_REASON.format(words="、".join(used)) if used else None
+    if used:
+        reasons.append(BANNED_REASON.format(words="、".join(used)))
+    if EM_DASH.search(prose):
+        reasons.append(EM_DASH_REASON)
+    return " ".join(reasons) if reasons else None
 
 
 def claude(event: dict) -> dict | None:

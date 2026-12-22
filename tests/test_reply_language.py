@@ -69,6 +69,29 @@ class ReplyLanguageHookTest(unittest.TestCase):
             self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这里不要在正文写 `收口`，直接说明合并到哪里。"),
         )
 
+    def test_blocks_em_dash_and_chinese_dash_in_prose_but_not_code_or_en_dash(self) -> None:
+        self.assertIn(
+            "em dash",
+            self.hook.decide((["Check this draft"], ""), "Keep it short — one thought per line."),
+        )
+        self.assertIn(
+            "em dash",
+            self.hook.decide((["帮我改下这段话"], ""), "这里有两个问题——配置路径不对。"),
+        )
+        self.assertIn(
+            "em dash",
+            self.hook.decide((["Check this draft"], ""), "Horizontal bar \u2015 should also be blocked."),
+        )
+        combined = self.hook.decide((["帮我检查"], ""), "这里把入口收口——这样更清楚。")
+        self.assertIn("收口", combined)
+        self.assertIn("em dash", combined)
+        self.assertIsNone(
+            self.hook.decide((["Check this draft"], ""), "Avoid writing `—` or `——` in prose; range 2020–2026 is fine."),
+        )
+        self.assertIsNone(
+            self.hook.decide((["Check this draft"], ""), "Example:\n```\na — b\nc —— d\n```\nDone."),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
