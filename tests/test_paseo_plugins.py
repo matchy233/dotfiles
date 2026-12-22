@@ -21,19 +21,38 @@ class PluginTest(unittest.TestCase):
         self.list_code = 0
         self.install_code = 0
         self.install_error = "registry unreachable"
+        self.remove_code = 0
+        self.remove_error = "remove failed"
+        self.update_code = 0
+        self.update_stdout = json.dumps([{"id": "zerosub", "outcome": "current"}])
+        self.update_error = ""
         self.role = "server"
         self.keeps_windows_awake = ""
         self.paseo = "/home/me/.local/bin/paseo"
+
+    def _listing_entry(self, item):
+        if isinstance(item, dict):
+            return item
+        entry = {"id": item, "enabled": True}
+        if item == "zerosub":
+            entry["remote"] = "https://github.com/matchy233/zerosub.git"
+        return entry
 
     def fake_run(self, args, **kwargs):
         self.commands.append(list(args))
         self.assertTrue(kwargs.get("capture_output") and kwargs.get("text"))
         if args[1:] == ["plugin", "ls", "--json"]:
-            listing = json.dumps([{"id": plugin, "enabled": True} for plugin in self.installed])
+            listing = json.dumps([self._listing_entry(item) for item in self.installed])
             return mock.Mock(returncode=self.list_code, stdout=listing, stderr="connect ECONNREFUSED")
         if args[1:3] == ["plugin", "install"]:
             self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL)
             return mock.Mock(returncode=self.install_code, stdout="{}", stderr=self.install_error)
+        if args[1:3] == ["plugin", "remove"]:
+            self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL)
+            return mock.Mock(returncode=self.remove_code, stdout="{}", stderr=self.remove_error)
+        if args[1:3] == ["plugin", "update"]:
+            self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL)
+            return mock.Mock(returncode=self.update_code, stdout=self.update_stdout, stderr=self.update_error)
         raise AssertionError(f"unexpected command: {args}")
 
     def run_main(self):
@@ -47,6 +66,9 @@ class PluginTest(unittest.TestCase):
 
     def installs(self):
         return [command[3] for command in self.commands if command[1:3] == ["plugin", "install"]]
+
+    def plugin_commands(self, subcommand):
+        return [command[3:] for command in self.commands if command[1:3] == ["plugin", subcommand]]
 
     def test_role_and_keep_awake_decide_which_missing_plugins_are_installed(self):
         script = self.script
@@ -62,7 +84,13 @@ class PluginTest(unittest.TestCase):
                 code, output = self.run_main()
 
                 self.assertEqual(code, 0)
-                self.assertEqual(self.installs(), [source for group in groups for source in group.values()])
+                expected_sources = [
+                    spec.source if hasattr(spec, "source") else spec
+                    for group in groups
+                    for spec in group.values()
+                ]
+                self.assertEqual(self.installs(), expected_sources)
+                self.assertIn(["git:matchy233/zerosub", "--ref", "matchy", "--json"], self.plugin_commands("install"))
                 self.assertIn("installed zerosub", output)
 
     def test_existing_installation_adds_only_the_local_pr_title_plugin(self):
@@ -73,12 +101,89 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.installs(), [str(Path.home() / ".paseo/local-plugins/pr-title")])
 
-    def test_an_installed_plugin_is_left_alone_so_its_updates_stick(self):
+    def test_non_fork_plugins_are_left_alone_and_current_fork_stays_quiet(self):
         self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
 
         code, output = self.run_main()
 
         self.assertEqual((code, output, self.installs()), (0, "", []))
+        self.assertEqual(self.plugin_commands("update"), [["zerosub", "--ref", "matchy", "--yes", "--json"]])
+
+    def test_outdated_fork_branch_is_updated_and_logged(self):
+        self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
+        self.update_stdout = json.dumps([{"id": "zerosub", "outcome": "updated"}])
+
+        code, output = self.run_main()
+
+        self.assertEqual(code, 0)
+        self.assertIn("updated zerosub to matchy", output)
+
+    def test_wrong_or_non_git_zerosub_source_is_replaced_with_fork(self):
+        for label, entry in (
+            ("upstream git", {"id": "zerosub", "enabled": True, "remote": "https://github.com/kapybara-org/zerosub.git"}),
+            ("npm without remote", {"id": "zerosub", "enabled": True, "installation": {"identity": {"kind": "npm"}}}),
+        ):
+            with self.subTest(label):
+                self.commands.clear()
+                self.installed = [entry, "token-tally", "pr-title", "turn-speed", "hostdeck"]
+
+                code, output = self.run_main()
+
+                self.assertEqual(code, 0)
+                self.assertEqual(self.plugin_commands("remove"), [["zerosub", "--json"]])
+                self.assertEqual(
+                    self.plugin_commands("install"),
+                    [["git:matchy233/zerosub", "--ref", "matchy", "--json"]],
+                )
+                self.assertEqual(self.plugin_commands("update"), [])
+                self.assertIn("switching zerosub to git:matchy233/zerosub", output)
+
+    def test_disabled_zerosub_is_left_alone(self):
+        self.installed = [
+            {"id": "zerosub", "enabled": False, "remote": "https://github.com/kapybara-org/zerosub.git"},
+            "token-tally",
+            "pr-title",
+            "turn-speed",
+            "hostdeck",
+        ]
+
+        code, output = self.run_main()
+
+        self.assertEqual((code, output), (0, ""))
+        self.assertEqual(self.plugin_commands("remove"), [])
+        self.assertEqual(self.plugin_commands("update"), [])
+
+    def test_failed_remove_stops_before_reinstalling(self):
+        self.installed = [
+            {"id": "zerosub", "enabled": True, "remote": "https://github.com/kapybara-org/zerosub.git"},
+            "token-tally",
+            "pr-title",
+            "turn-speed",
+            "hostdeck",
+        ]
+        self.remove_code = 1
+
+        code, output = self.run_main()
+
+        self.assertEqual(code, 1)
+        self.assertEqual(self.installs(), [])
+        self.assertIn("removing zerosub failed: remove failed", output)
+
+    def test_failed_update_reports_json_stdout_or_plain_error_and_fails(self):
+        for label, stdout, expected in (
+            ("json error", json.dumps([{"id": "zerosub", "outcome": "error", "error": "branch missing"}]), "branch missing"),
+            ("plain stdout", "network timeout", "network timeout"),
+        ):
+            with self.subTest(label):
+                self.commands.clear()
+                self.installed = ["zerosub", "token-tally", "pr-title", "turn-speed", "hostdeck"]
+                self.update_code = 1
+                self.update_stdout = stdout
+
+                code, output = self.run_main()
+
+                self.assertEqual(code, 1)
+                self.assertIn(f"updating zerosub failed: {expected}", output)
 
     def test_without_the_cli_or_a_reachable_daemon_nothing_is_installed(self):
         for paseo, list_code, message in ((None, 0, "paseo CLI not found"), (self.paseo, 1, "ECONNREFUSED")):
@@ -109,27 +214,18 @@ class PluginTest(unittest.TestCase):
         self.assertIn("registry unreachable", output)
 
     def test_unlisted_enabled_plugins_are_reported_while_disabled_ones_stay_quiet(self):
-        listing = json.dumps([
-            {"id": "zerosub", "enabled": True},
+        self.installed = [
+            {"id": "zerosub", "enabled": True, "installation": {"identity": {"remote": "https://github.com/matchy233/zerosub.git"}}},
             {"id": "token-tally", "enabled": True},
             {"id": "pr-title", "enabled": True},
             {"id": "turn-speed", "enabled": True},
             {"id": "hostdeck", "enabled": True},
             {"id": "t3-themes", "enabled": True},
             {"id": "retired-plugin", "enabled": False},
-        ])
-        with contextlib.redirect_stdout(io.StringIO()) as out, \
-             mock.patch.object(self.script, "ROLE", "server"), \
-             mock.patch.object(self.script, "KEEPS_WINDOWS_AWAKE", ""), \
-             mock.patch.object(self.script.shutil, "which", return_value=self.paseo), \
-             mock.patch.object(
-                 self.script.subprocess,
-                 "run",
-                 return_value=mock.Mock(returncode=0, stdout=listing, stderr=""),
-             ):
-            code = self.script.main()
+        ]
 
-        output = out.getvalue()
+        code, output = self.run_main()
+
         self.assertEqual(code, 0)
         self.assertIn("t3-themes", output)
         self.assertNotIn("retired-plugin", output)

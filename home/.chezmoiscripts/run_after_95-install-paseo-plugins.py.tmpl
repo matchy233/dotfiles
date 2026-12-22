@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Install the Paseo plugins every daemon should have, when they are missing.
+"""Install and sync the Paseo plugins every daemon should have.
 
-An installed plugin is left alone, so `paseo plugin update` and the app's
-updates are not undone. Paseo records each install in ~/.paseo/config.json,
-which chezmoi merges instead of overwriting.
+Registry and local plugins are installed once and left alone so `paseo plugin
+update` and the app's updates stick. Git plugins pin a remote (replacing a
+different source) and, when configured with a ref, fast-forward to that ref on
+every apply. Paseo records each install in ~/.paseo/config.json, which chezmoi
+merges instead of overwriting.
 """
 
 import json
@@ -12,28 +14,33 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from typing import NamedTuple
+
+
+class Plugin(NamedTuple):
+    source: str
+    ref: str = ""
+
 
 EVERYWHERE = {
-    "zerosub": "git:matchy233/zerosub",
-    "token-tally": "matchy233/token-tally",
-    "pr-title": str(Path.home() / ".paseo/local-plugins/pr-title"),
-    "turn-speed": "drenalol/turn-speed",
-    "hostdeck": "npm:paseo-hostdeck",
+    "zerosub": Plugin("git:matchy233/zerosub", ref="matchy"),
+    "token-tally": Plugin("matchy233/token-tally"),
+    "pr-title": Plugin(str(Path.home() / ".paseo/local-plugins/pr-title")),
+    "turn-speed": Plugin("drenalol/turn-speed"),
+    "hostdeck": Plugin("npm:paseo-hostdeck"),
 }
 ROLE = '{{ dig "role" "server" . }}'
 KEEPS_WINDOWS_AWAKE = '{{ includeTemplate "keeps-windows-awake" . }}'
 # Only where someone sits in front of the app.
 DESKTOP = {
-    "paseo-better-alerts": "matchy233/better-alerts",
+    "paseo-better-alerts": Plugin("matchy233/better-alerts"),
 }
+# Its settings run the linger script chezmoi writes for the same machines.
+KEEP_AWAKE = {"keep-awake": Plugin("hichamboushaba/keep-awake")}
 
 
 def run(args, **kwargs):
     return subprocess.run(args, capture_output=True, text=True, **kwargs)
-
-
-# Its settings run the linger script chezmoi writes for the same machines.
-KEEP_AWAKE = {"keep-awake": "hichamboushaba/keep-awake"}
 
 
 def wanted(role, keeps_windows_awake):
@@ -53,6 +60,88 @@ def find_paseo():
     return shutil.which("paseo", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
 
 
+def normalize_remote(url):
+    cleaned = url.strip().rstrip("/").lower()
+    return cleaned[:-4] if cleaned.endswith(".git") else cleaned
+
+
+def expected_git_remote(source):
+    if not source.startswith("git:"):
+        return None
+    target = source[4:]
+    return normalize_remote(target if "://" in target else f"https://github.com/{target}")
+
+
+def installed_remote(entry):
+    remote = entry.get("remote")
+    if not remote:
+        remote = entry.get("installation", {}).get("identity", {}).get("remote")
+    return normalize_remote(remote) if remote else None
+
+
+def failure_detail(done):
+    if done.stderr.strip():
+        return done.stderr.strip()
+    try:
+        items = json.loads(done.stdout)
+    except ValueError:
+        return done.stdout.strip()
+    errors = [item["error"] for item in items if item.get("error")]
+    return "; ".join(errors) if errors else done.stdout.strip()
+
+
+def install(paseo, plugin, spec):
+    target = f"{spec.source} ({spec.ref})" if spec.ref else spec.source
+    print(f"[paseo-plugins-sync]: installing {plugin} from {target}, this can take a minute", flush=True)
+    cmd = [paseo, "plugin", "install", spec.source]
+    if spec.ref:
+        cmd.extend(["--ref", spec.ref])
+    cmd.append("--json")
+    done = run(cmd, stdin=subprocess.DEVNULL)
+    if done.returncode == 0:
+        print(f"[paseo-plugins-sync]: installed {plugin} from {target}")
+        return True
+    # The daemon finishes an install whose client was interrupted, possibly after `ls` ran.
+    if "is already configured" in done.stderr:
+        print(f"[paseo-plugins-sync]: {plugin} is already installed")
+        return True
+    print(f"[paseo-plugins-sync]: installing {plugin} failed: {failure_detail(done)}")
+    return False
+
+
+def replace(paseo, plugin, spec):
+    print(f"[paseo-plugins-sync]: switching {plugin} to {spec.source}", flush=True)
+    removed = run([paseo, "plugin", "remove", plugin, "--json"], stdin=subprocess.DEVNULL)
+    if removed.returncode != 0:
+        print(f"[paseo-plugins-sync]: removing {plugin} failed: {failure_detail(removed)}")
+        return False
+    return install(paseo, plugin, spec)
+
+
+def update(paseo, plugin, ref):
+    done = run([paseo, "plugin", "update", plugin, "--ref", ref, "--yes", "--json"], stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        print(f"[paseo-plugins-sync]: updating {plugin} failed: {failure_detail(done)}")
+        return False
+    items = json.loads(done.stdout) if done.stdout.strip() else []
+    if any(item.get("outcome") == "updated" for item in items):
+        print(f"[paseo-plugins-sync]: updated {plugin} to {ref}")
+    return True
+
+
+def sync_plugin(paseo, plugin, spec, entry):
+    if entry is None:
+        return install(paseo, plugin, spec)
+    if not entry["enabled"]:
+        return True
+    expected = expected_git_remote(spec.source)
+    if expected is not None and installed_remote(entry) != expected:
+        return replace(paseo, plugin, spec)
+    if spec.ref:
+        return update(paseo, plugin, spec.ref)
+    return True
+
+
 def main():
     paseo = find_paseo()
     if paseo is None:
@@ -62,32 +151,18 @@ def main():
     if listing.returncode != 0:
         print(f"[paseo-plugins-sync]: daemon not reachable, skipping: {listing.stderr.strip()}")
         return 0
-    installed = {plugin["id"]: plugin["enabled"] for plugin in json.loads(listing.stdout)}
+    installed = {plugin["id"]: plugin for plugin in json.loads(listing.stdout)}
     plugins = wanted(ROLE, KEEPS_WINDOWS_AWAKE)
-    unlisted = sorted(plugin for plugin, enabled in installed.items() if enabled and plugin not in plugins)
+    unlisted = sorted(
+        plugin for plugin, entry in installed.items() if entry.get("enabled") and plugin not in plugins
+    )
     if unlisted:
         print(f"[paseo-plugins-sync]: only on this machine, not in the list: {', '.join(unlisted)}")
     code = 0
-    for plugin, source in plugins.items():
-        if plugin in installed:
-            continue
-        if not install(paseo, plugin, source):
+    for plugin, spec in plugins.items():
+        if not sync_plugin(paseo, plugin, spec, installed.get(plugin)):
             code = 1
     return code
-
-
-def install(paseo, plugin, source):
-    print(f"[paseo-plugins-sync]: installing {plugin} from {source}, this can take a minute", flush=True)
-    done = run([paseo, "plugin", "install", source, "--json"], stdin=subprocess.DEVNULL)
-    if done.returncode == 0:
-        print(f"[paseo-plugins-sync]: installed {plugin} from {source}")
-        return True
-    # The daemon finishes an install whose client was interrupted, possibly after `ls` ran.
-    if "is already configured" in done.stderr:
-        print(f"[paseo-plugins-sync]: {plugin} is already installed")
-        return True
-    print(f"[paseo-plugins-sync]: installing {plugin} failed: {done.stderr.strip()}")
-    return False
 
 
 if __name__ == "__main__":
