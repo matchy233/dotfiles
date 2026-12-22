@@ -64,7 +64,7 @@ class OminibrainSyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / ".agents/ominibrain"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
             plist = home / "Library/LaunchAgents/local.ominibrain.sync.plist"
 
             with (
@@ -92,7 +92,7 @@ class OminibrainSyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / ".agents/ominibrain"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
             real_is_dir = Path.is_dir
 
             def fake_is_dir(path: Path) -> bool:
@@ -126,7 +126,7 @@ class OminibrainSyncTest(unittest.TestCase):
             pwsh.parent.mkdir(parents=True)
             pwsh.write_text("", encoding="utf-8")
             repo = base / "repo"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
 
             with (
                 mock.patch.dict("os.environ", {"ProgramFiles": str(base)}),
@@ -159,7 +159,7 @@ class OminibrainSyncTest(unittest.TestCase):
             python_exe = Path(directory) / "python.exe"
             python_exe.write_text("", encoding="utf-8")
             with mock.patch.object(self.script, "run") as run, mock.patch("builtins.print") as printed:
-                self.script.install_windows(str(python_exe), Path(directory) / "sync.py", Path(directory))
+                self.script.install_windows(str(python_exe), Path(directory) / "scripts/sync.py", Path(directory))
             run.assert_not_called()
             self.assertIn("pythonw.exe", printed.call_args.args[0])
 
@@ -175,7 +175,7 @@ class OminibrainSyncTest(unittest.TestCase):
                 mock.patch.object(self.script, "run") as run,
                 mock.patch("builtins.print") as printed,
             ):
-                self.script.install_windows(str(python_exe), base / "sync.py", base)
+                self.script.install_windows(str(python_exe), base / "scripts/sync.py", base)
             run.assert_not_called()
             self.assertIn("PowerShell 7", printed.call_args.args[0])
 
@@ -192,7 +192,7 @@ class OminibrainSyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / ".agents/ominibrain"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
             plist = home / "Library/LaunchAgents/local.ominibrain.sync.plist"
             plist.parent.mkdir(parents=True)
             plist.write_bytes(b"stale")
@@ -208,7 +208,7 @@ class OminibrainSyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             repo = home / ".agents/ominibrain"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
             real_is_dir = Path.is_dir
             with (
                 mock.patch.object(Path, "is_dir", lambda path: False if str(path) == "/run/systemd/system" else real_is_dir(path)),
@@ -241,7 +241,8 @@ class OminibrainSyncTest(unittest.TestCase):
                 self.script.schedule_sync(home, "/usr/bin/python3", repo)
             mac.assert_not_called()
 
-            (repo / "sync.py").write_text("", encoding="utf-8")
+            (repo / "scripts").mkdir()
+            (repo / "scripts/sync.py").write_text("", encoding="utf-8")
             for plat, attr in (
                 ("darwin", "install_launchd"),
                 ("linux", "install_systemd"),
@@ -310,7 +311,7 @@ class OminibrainSyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             repo = base / ".agents/ominibrain"
-            sync_py = repo / "sync.py"
+            sync_py = repo / "scripts/sync.py"
             with (
                 mock.patch.object(self.script.os, "getuid", return_value=501),
                 mock.patch.object(self.script, "run", side_effect=[fail(), fail("denied")]),

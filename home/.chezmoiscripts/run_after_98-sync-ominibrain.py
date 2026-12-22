@@ -226,7 +226,7 @@ def install_windows(python_exe, sync_py, repo):
 
 
 def schedule_sync(home, python_exe, repo):
-    sync_py = repo / "sync.py"
+    sync_py = repo / "scripts/sync.py"
     if not sync_py.is_file():
         print(f"ominibrain: {sync_py} is missing, skipping timer setup")
         return
