@@ -360,10 +360,10 @@
     },
     "windows": {
       "source": "matchy233/skills",
-      "commit": "08d5a20d1db6162638f369e730d98e4d052b4f95",
+      "commit": "0be5f6350bcc37010b51cd83faaf1d7bb8f8b3d0",
       "sourceType": "github",
       "skillPath": "skills/windows/SKILL.md",
-      "computedHash": "351e95cfe13df7a986f955177510c0728cdaaa7e59b5f8b7ae0947619c7e25c4",
+      "computedHash": "708a5a1d89edd4ad1c3573d43201057bd11bdda14a8011aab7aac1b0dcd6203c",
       "installMode": "copy"
     },
     "wsl": {
