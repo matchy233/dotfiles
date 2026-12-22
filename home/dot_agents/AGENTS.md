@@ -36,6 +36,7 @@
 - 1Password: see `~/.agents/ominibrain/notes/one-password-op.md` for `Agent` vault, service-account token path, and `op` / `op-run` usage.
 - Everything in the 1Password `Agent` vault is accessible by default via `op-agent` / `op-run` without asking (still never print secrets); announce and wait for go-ahead before any non-`Agent` vault or personal desktop `op` call, and bundle secret-using steps into one call.
 - Ask before recursive remote disk scans; kill only remote PIDs you started, never by broad name pattern.
+- Before telling the user to run `sudo` on an SSH alias or account, verify `id` / `admin` or `sudo` group membership and whether the alias resolves to the local host.
 - When personal config is missing (e.g. SSH host keys), fix the `dotfiles` source instead of a temp workaround; on macOS use `zerobrew`, never propose Homebrew.
 
 ## Subagent Model Routing (Paseo)
