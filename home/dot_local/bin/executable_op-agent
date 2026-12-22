@@ -8,4 +8,5 @@ fi
 set -a
 . "$token_file"
 set +a
+export PATH="$HOME/.local/share/mise/shims${PATH:+:$PATH}"
 exec op "$@"
