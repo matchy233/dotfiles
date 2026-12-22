@@ -4,7 +4,7 @@
 prefix_rule(
     pattern=["git", "push", ["--force", "-f"]],
     decision="forbidden",
-    justification="Rewrites remote history. Use --force-with-lease (git.rules makes every push ask).",
+    justification="Rewrites remote history. Use --force-with-lease.",
     match=["git push --force", "git push -f origin main"],
     not_match=["git push --force-with-lease"],
 )
