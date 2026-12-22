@@ -11,7 +11,9 @@
 {{- /* Absolute path: Codex does not run hook commands through a shell that expands ~ on every OS. */ -}}
 {{- $home := .chezmoi.homeDir | replace "\\" "/" -}}
 {{- $languageHook := dict "type" "command" "timeout" 30 "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" codex" $home) -}}
+{{- $publishHook := dict "type" "command" "timeout" 30 "command" (printf "python3 -I \"%s/.agents/hooks/check-publish.py\" codex" $home) -}}
+{{- $publishGroup := dict "matcher" "Bash|PowerShell" "hooks" (list $publishHook) -}}
 {{- $dashHook := dict "type" "command" "timeout" 30 "command" (printf "python3 -I \"%s/.agents/hooks/reply-language.py\" write-codex" $home) -}}
 {{- $dashGroup := dict "matcher" "^apply_patch$" "hooks" (list $dashHook) -}}
-{{- $_ := set $shared "hooks" (dict "Stop" (list (dict "hooks" (list $languageHook))) "PreToolUse" (list $dashGroup)) -}}
+{{- $_ := set $shared "hooks" (dict "Stop" (list (dict "hooks" (list $languageHook))) "PreToolUse" (list $publishGroup $dashGroup)) -}}
 {{ mergeOverwrite $current $shared | toToml }}

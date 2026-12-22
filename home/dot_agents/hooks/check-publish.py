@@ -1,6 +1,6 @@
 """PreToolUse hook shared across agents: block secrets and private machine info in outbound commands.
 
-Usage: check-publish.py claude|codex|agy   (hook event JSON on stdin)
+Usage: check-publish.py claude|codex|agy|pi   (hook event JSON on stdin)
 
 Checks `gh pr|issue|release` writes, mutating `gh api` calls, and `git push`.
 All other shell commands exit 0 immediately without decrypting the host list.
@@ -112,7 +112,7 @@ def native_shell() -> Shell:
 
 
 def tool_shell(tool_name: str) -> Shell:
-    return "powershell" if tool_name == "PowerShell" else "posix"
+    return "powershell" if tool_name.lower() == "powershell" else "posix"
 
 
 def _tokens(command: str, shell: Shell) -> list[str]:
@@ -315,12 +315,16 @@ def agy(event: dict) -> dict | None:
     return None
 
 
-def claude(event: dict) -> dict | None:
+def _shell_reason(event: dict, tool_names: tuple[str, ...]) -> str | None:
     tool_name = event.get("tool_name")
-    if tool_name not in ("Bash", "PowerShell"):
+    if tool_name not in tool_names:
         return None
     command = (event.get("tool_input") or {}).get("command") or ""
-    if reason := inspect_command(command, event.get("cwd"), tool_shell(tool_name)):
+    return inspect_command(command, event.get("cwd"), tool_shell(tool_name))
+
+
+def claude(event: dict) -> dict | None:
+    if reason := _shell_reason(event, ("Bash", "PowerShell")):
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -331,17 +335,13 @@ def claude(event: dict) -> dict | None:
     return None
 
 
-def codex(event: dict) -> dict | None:
-    tool_name = event.get("tool_name")
-    if tool_name not in ("Bash", "PowerShell"):
-        return None
-    command = (event.get("tool_input") or {}).get("command") or ""
-    if reason := inspect_command(command, event.get("cwd"), tool_shell(tool_name)):
-        return {"decision": "block", "reason": reason}
+def pi(event: dict) -> dict | None:
+    if reason := _shell_reason(event, ("bash", "powershell")):
+        return {"block": True, "reason": reason}
     return None
 
 
-ADAPTERS = {"claude": claude, "codex": codex, "agy": agy}
+ADAPTERS = {"claude": claude, "codex": claude, "agy": agy, "pi": pi}
 
 
 def main(argv: list[str]) -> int:

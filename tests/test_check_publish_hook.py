@@ -155,7 +155,7 @@ class CheckPublishHookTest(unittest.TestCase):
                 self.hook.inspect_command(f"git -C {self.private_repo} push origin main", str(self.root)),
             )
 
-    def test_adapter_output_shapes_for_agy_claude_and_codex(self) -> None:
+    def test_adapter_output_shapes_for_agy_claude_codex_and_pi(self) -> None:
         with self.patched_env():
             agy_out = self.hook.ADAPTERS["agy"](
                 {"toolCall": {"name": "run_command", "args": {"CommandLine": f'gh pr create --body "{TEST_IP}"'}}, "cwd": str(self.repo)}
@@ -163,33 +163,40 @@ class CheckPublishHookTest(unittest.TestCase):
             self.assertEqual(agy_out["decision"], "deny")
             self.assertIn(TEST_IP, agy_out["reason"])
 
-            claude_out = self.hook.ADAPTERS["claude"](
-                {"tool_name": "Bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
-            )
-            self.assertEqual(claude_out["hookSpecificOutput"]["hookEventName"], "PreToolUse")
-            self.assertEqual(claude_out["hookSpecificOutput"]["permissionDecision"], "deny")
-            self.assertIn(TEST_IP, claude_out["hookSpecificOutput"]["permissionDecisionReason"])
+            for adapter in ("claude", "codex"):
+                with self.subTest(adapter=adapter):
+                    out = self.hook.ADAPTERS[adapter](
+                        {"tool_name": "Bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
+                    )
+                    self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "PreToolUse")
+                    self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn(TEST_IP, out["hookSpecificOutput"]["permissionDecisionReason"])
 
-            codex_out = self.hook.ADAPTERS["codex"](
-                {"tool_name": "Bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
+            pi_out = self.hook.ADAPTERS["pi"](
+                {"tool_name": "bash", "tool_input": {"command": f'gh pr create --body "{TEST_IP}"'}, "cwd": str(self.repo)}
             )
-            self.assertEqual(codex_out["decision"], "block")
-            self.assertIn(TEST_IP, codex_out["reason"])
+            self.assertTrue(pi_out["block"])
+            self.assertIn(TEST_IP, pi_out["reason"])
 
             self.assertIsNone(
                 self.hook.ADAPTERS["agy"](
                     {"toolCall": {"name": "run_command", "args": {"CommandLine": "echo hi"}}, "cwd": str(self.repo)}
                 )
             )
+            self.assertIsNone(
+                self.hook.ADAPTERS["pi"](
+                    {"tool_name": "bash", "tool_input": {"command": "echo hi"}, "cwd": str(self.repo)}
+                )
+            )
 
     def test_powershell_push_keeps_backslashes_in_repo_path(self) -> None:
         self.commit(self.repo, "add note", {"note.txt": f"connect {TEST_IP}\n"})
         with self.patched_env():
-            for adapter in ("claude", "codex"):
+            for adapter, tool_name in (("claude", "PowerShell"), ("codex", "PowerShell"), ("pi", "powershell")):
                 with self.subTest(adapter=adapter):
                     out = self.hook.ADAPTERS[adapter](
                         {
-                            "tool_name": "PowerShell",
+                            "tool_name": tool_name,
                             "tool_input": {"command": f"git -C {self.repo} push origin main"},
                             "cwd": str(self.root),
                         }
