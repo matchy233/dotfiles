@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+token_file="$HOME/.config/op/agent-sa-token"
+if [ ! -r "$token_file" ]; then
+    echo "op-agent: missing $token_file" >&2
+    exit 1
+fi
+set -a
+. "$token_file"
+set +a
+exec op "$@"
