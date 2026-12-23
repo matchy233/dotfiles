@@ -96,6 +96,10 @@ class KeepPaseoDaemonTest(unittest.TestCase):
             '<?xml version="1.0" encoding="UTF-16"?>'
             '<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
             "<Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>"
+            "<Settings>"
+            "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+            "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
+            "</Settings>"
             "<Actions><Exec>"
             "<Command>{pwsh}</Command>"
             '<Arguments>-NoProfile -WindowStyle Hidden -File "{script}"</Arguments>'
@@ -118,6 +122,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         self.assertEqual(len(self.commands), 2)
         self.assertEqual(self.commands[0][0], "schtasks")
         self.assertEqual(Path(self.commands[1][0]).name, "pwsh.exe")
+        self.assertIn("-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries", self.commands[1][3])
 
     def test_paseo_starts_at_logon_and_its_settings_are_left_to_the_app(self):
         code, _, saved = self.run_main()

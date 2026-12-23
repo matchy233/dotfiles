@@ -56,7 +56,8 @@ Set-Content -Path "$env:TEMP\chezmoi-sync-hosts.done" -Value $LASTEXITCODE
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c pwsh.exe -NoProfile -File `"$inner`" > `"$log`" 2>&1"
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
-Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Force | Out-Null
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -Force | Out-Null
 try {
     Start-ScheduledTask -TaskName $name
     for ($i = 0; $i -lt @WAIT@ -and -not (Test-Path $done); $i++) { Start-Sleep 1 }

@@ -212,7 +212,7 @@ class SyncHostsTest(unittest.TestCase):
         windows = self.command_for("ssh://Me@desk-alias")
         self.assertIn("-n", windows)
         script = self.decoded(windows[-1])
-        for part in ("$ProgressPreference = 'SilentlyContinue'", "$env:CHEZMOI_SYNC_REMOTE = '1'", self.script.SYNC_PWSH, "-LogonType Interactive", "Unregister-ScheduledTask", "exit"):
+        for part in ("$ProgressPreference = 'SilentlyContinue'", "$env:CHEZMOI_SYNC_REMOTE = '1'", self.script.SYNC_PWSH, "-LogonType Interactive", "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries", "Unregister-ScheduledTask", "exit"):
             self.assertIn(part, script)
         wait = int(script.split("$i -lt ")[1].split()[0])
         self.assertLess(wait, self.script.TIMEOUT_SECONDS)

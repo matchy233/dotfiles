@@ -37,10 +37,20 @@ def task_xml_matches(xml_text, pwsh, script):
     expected_cmd = str(pwsh).lower()
     expected_args = f'-NoProfile -WindowStyle Hidden -File "{script}"'.lower()
     logon_type = next((el.text.strip() for el in root.iter() if el.tag.endswith("LogonType") and el.text), "")
+    disallow_battery = next(
+        (el.text.strip().lower() for el in root.iter() if el.tag.endswith("DisallowStartIfOnBatteries") and el.text),
+        "",
+    )
+    stop_battery = next(
+        (el.text.strip().lower() for el in root.iter() if el.tag.endswith("StopIfGoingOnBatteries") and el.text),
+        "",
+    )
     command = next((el.text.strip() for el in root.iter() if el.tag.endswith("Command") and el.text), "")
     arguments = next((el.text.strip() for el in root.iter() if el.tag.endswith("Arguments") and el.text), "")
     return (
         logon_type == "InteractiveToken"
+        and disallow_battery == "false"
+        and stop_battery == "false"
         and command.lower() == expected_cmd
         and arguments.lower() == expected_args
     )
@@ -71,7 +81,8 @@ def register_restart_task(script):
         f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "
         f"-Argument '-NoProfile -WindowStyle Hidden -File \"{script}\"'; "
         "$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive; "
-        f"Register-ScheduledTask -TaskName {RESTART_TASK} -Action $action -Principal $principal -Force | Out-Null"
+        "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
+        f"Register-ScheduledTask -TaskName {RESTART_TASK} -Action $action -Principal $principal -Settings $settings -Force | Out-Null"
     )
     result = subprocess.run([pwsh, "-NoProfile", "-Command", register], capture_output=True, text=True, check=False)
     if result.returncode != 0:
