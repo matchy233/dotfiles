@@ -20,6 +20,8 @@
 {{- if contains $id.signingkey (output $gpg "--batch" "--with-colons" "--list-secret-keys") }}
 [commit]
 	gpgsign = true
+[tag]
+	gpgsign = true
 {{- end }}
 {{- end }}
 {{- end }}

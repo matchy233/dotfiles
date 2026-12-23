@@ -77,11 +77,15 @@ class GitIdentityTest(unittest.TestCase):
             {"user.name": "Test Person", "user.email": "test@example.com", "user.signingkey": FINGERPRINT},
         )
 
-    def test_signs_commits_only_with_the_matching_secret_key(self) -> None:
+    def test_signs_commits_and_tags_only_with_the_matching_secret_key(self) -> None:
         self.fake_gpg(self.bin / "gpg", "F" * 40)
-        self.assertNotIn("commit.gpgsign", self.git_config())
+        missing = self.git_config()
+        self.assertNotIn("commit.gpgsign", missing)
+        self.assertNotIn("tag.gpgsign", missing)
         self.fake_gpg(self.bin / "gpg", FINGERPRINT)
-        self.assertEqual(self.git_config()["commit.gpgsign"], "true")
+        present = self.git_config()
+        self.assertEqual(present["commit.gpgsign"], "true")
+        self.assertEqual(present["tag.gpgsign"], "true")
 
     @unittest.skipUnless(sys.platform == "win32", "needs a Windows executable")
     def test_windows_signs_with_scoop_gpg_rather_than_the_one_on_path(self) -> None:
