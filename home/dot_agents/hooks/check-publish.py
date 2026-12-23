@@ -47,7 +47,8 @@ CD_PREFIX = re.compile(r"\bcd\s+(['\"]?[^;&|\n]+?['\"]?)\s*(?:&&|;)")
 REMOTE_URL_REPO = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$")
 BODY_FILE_FLAGS = {"--body-file", "-F"}
 PUBLIC_USERS = {"git"}
-FALLBACK_BIN_DIRS = (".local/share/mise/shims", ".local/bin")
+MISE_SHIMS = "AppData/Local/mise/shims" if os.name == "nt" else ".local/share/mise/shims"
+FALLBACK_BIN_DIRS = (MISE_SHIMS, ".local/bin")
 DARWIN_BIN_DIRS = ("/opt/zerobrew/bin", "/usr/local/bin")
 
 
@@ -186,6 +187,7 @@ def _chdir(path: Path) -> Iterator[None]:
 
 def scan_commits_secrets(repo: Path, commits: list[str]) -> list[str]:
     mod = _load_publish_module(_chezmoi_repo_root())
+    mod.GITLEAKS = _find_tool("gitleaks")
     with _chdir(repo):
         return mod.secret_findings(commits)
 

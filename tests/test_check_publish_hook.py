@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -261,6 +262,27 @@ class CheckPublishHookTest(unittest.TestCase):
         with mock.patch.object(self.hook, "load_terms", side_effect=RuntimeError("no age key")):
             reason = self.hook.inspect_command('gh pr create --body "clean"', str(self.repo))
             self.assertIn("no age key", reason)
+
+    def test_git_push_runs_gitleaks_from_mise_shims_missing_from_path(self) -> None:
+        windows = os.name == "nt"
+        shims = self.fake_home / ("AppData/Local/mise/shims" if windows else ".local/share/mise/shims")
+        shims.mkdir(parents=True)
+        shim = shims / ("gitleaks.cmd" if windows else "gitleaks")
+        shim.write_text(
+            "@echo leak from shim\n@exit /b 42\n" if windows else "#!/bin/sh\necho leak from shim\nexit 42\n",
+            encoding="utf-8",
+        )
+        shim.chmod(0o755)
+        self.commit(self.repo, "add token", {"token.txt": f"token = {fake_secret()}\n"})
+        git_dir = str(Path(shutil.which("git")).parent)
+        with (
+            mock.patch.object(self.hook, "load_terms", return_value=self.terms),
+            mock.patch.object(self.hook, "_chezmoi_repo_root", return_value=ROOT),
+            mock.patch.object(self.hook.Path, "home", return_value=self.fake_home),
+            mock.patch.dict(os.environ, {"PATH": git_dir}),
+        ):
+            reason = self.hook.inspect_command("git push origin main", str(self.repo))
+        self.assertIn("publish check blocked", reason or "")
 
     def test_real_gitleaks_stdin_detects_constructed_token(self) -> None:
         if os.environ.get("SKIP_GITLEAKS_SMOKE"):
