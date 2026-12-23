@@ -9,7 +9,13 @@ $pnpmBin = Join-Path $env:PNPM_HOME 'bin'
 if (($env:Path -split ';') -notcontains $pnpmBin) {
     $env:Path += ";$pnpmBin"
 }
-Remove-Variable localAppData, pnpmBin
+$miseShims = Join-Path $localAppData 'mise\shims'
+if (Test-Path -LiteralPath $miseShims) {
+    $pathEntries = @($env:Path -split ';' | Where-Object { $_ -and ($_.TrimEnd('\', '/') -ine $miseShims) })
+    $env:Path = (@($miseShims) + $pathEntries) -join ';'
+    Remove-Variable pathEntries
+}
+Remove-Variable localAppData, pnpmBin, miseShims
 if (($env:Path -split ';') -notcontains "$HOME\.local\bin") {
     $env:Path += ";$HOME\.local\bin"
 }
