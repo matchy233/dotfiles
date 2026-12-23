@@ -65,7 +65,6 @@ class TargetLayoutTest(unittest.TestCase):
                 ".agents/install-skills.py",
                 ".claude/CLAUDE.md",
                 ".codex/AGENTS.md",
-                ".codex/rules/git.rules",
                 ".codex/themes/chezmoi.tmTheme",
                 ".gemini/AGENTS.md",
                 ".gemini/GEMINI.md",
@@ -81,6 +80,7 @@ class TargetLayoutTest(unittest.TestCase):
                 self.assertTrue((home / relative).is_file(), relative)
             # conda is not used; pixi manages scientific packages per project.
             self.assertFalse((home / ".condarc").exists())
+            self.assertFalse((home / ".codex/rules/git.rules").exists())
 
             shared_agents = (home / ".agents/AGENTS.md").read_text(encoding="utf-8")
             for copy_name in [
