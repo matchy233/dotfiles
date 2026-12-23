@@ -29,12 +29,17 @@ def _path_parts(value: str) -> Tuple[str, ...]:
     return tuple(part.lower() for part in re.split(r"[\\/]+", value.strip()) if part)
 
 
-def is_scoop_pnpm_path(value: str) -> bool:
+def is_scoop_app_path(value: str, app: str) -> bool:
     parts = _path_parts(value)
+    target = ("scoop", "apps", app.lower())
     for index in range(len(parts) - 2):
-        if parts[index : index + 3] == ("scoop", "apps", "pnpm"):
+        if parts[index : index + 3] == target:
             return True
     return False
+
+
+def is_scoop_pnpm_path(value: str) -> bool:
+    return is_scoop_app_path(value, "pnpm")
 
 
 def desired_pnpm_home(current: Optional[str], default_home: str) -> str:
@@ -43,13 +48,16 @@ def desired_pnpm_home(current: Optional[str], default_home: str) -> str:
     return current.strip()
 
 
-def desired_user_path(current_path: str, pnpm_bin: str) -> str:
+def desired_user_path(current_path: str, pnpm_bin: str, mise_shims: Optional[str] = None) -> str:
     target_parts = _path_parts(pnpm_bin)
+    mise_parts = _path_parts(mise_shims) if mise_shims else None
     kept = [
         entry
         for entry in (part.strip() for part in current_path.split(";"))
-        if entry and not is_scoop_pnpm_path(entry)
+        if entry and not is_scoop_pnpm_path(entry) and (mise_parts is None or _path_parts(entry) != mise_parts)
     ]
+    if mise_shims:
+        kept.insert(0, mise_shims)
     if not any(_path_parts(entry) == target_parts for entry in kept):
         kept.append(pnpm_bin)
     return ";".join(kept)
@@ -122,8 +130,10 @@ def apply_windows_pnpm_env(local_appdata: Path) -> bool:
             changed = True
 
         pnpm_bin = str(Path(target_home) / "bin")
+        mise_shims_dir = local_appdata / "mise" / "shims"
+        mise_shims = str(mise_shims_dir) if mise_shims_dir.is_dir() else None
         current_path, path_type = _read_reg_value(key, "Path")
-        target_path = desired_user_path(current_path or "", pnpm_bin)
+        target_path = desired_user_path(current_path or "", pnpm_bin, mise_shims=mise_shims)
         if (current_path or "") != target_path:
             winreg.SetValueEx(
                 key,
@@ -132,6 +142,11 @@ def apply_windows_pnpm_env(local_appdata: Path) -> bool:
                 path_type or winreg.REG_EXPAND_SZ,
                 target_path,
             )
+            changed = True
+
+        bat_config_dir, _ = _read_reg_value(key, "BAT_CONFIG_DIR")
+        if bat_config_dir and is_scoop_app_path(bat_config_dir, "bat"):
+            winreg.DeleteValue(key, "BAT_CONFIG_DIR")
             changed = True
 
     Path(pnpm_bin).mkdir(parents=True, exist_ok=True)

@@ -34,6 +34,11 @@ class FakeWinreg(types.ModuleType):
     def SetValueEx(self, key: "FakeKey", name: str, _reserved: int, reg_type: int, value: str) -> None:
         key.values[name] = (value, reg_type)
 
+    def DeleteValue(self, key: "FakeKey", name: str) -> None:
+        if name not in key.values:
+            raise FileNotFoundError(name)
+        del key.values[name]
+
 
 class FakeKey:
     def __init__(self, values: dict[str, tuple[str, int]]) -> None:
@@ -91,6 +96,17 @@ class WindowsPnpmEnvTest(unittest.TestCase):
         already = r"C:\Users\Alex\AppData\Local\PNPM\bin/;C:\Users\Alex\scoop\shims"
         self.assertEqual(self.script.desired_user_path(already, pnpm_bin), already)
 
+        mise_shims = r"C:\Users\Alex\AppData\Local\mise\shims"
+        with_mise = self.script.desired_user_path(
+            rf"C:\Users\Alex\scoop\shims;{mise_shims.upper()}\;C:\Users\Alex\AppData\Local\pnpm\bin",
+            pnpm_bin,
+            mise_shims=mise_shims,
+        )
+        self.assertEqual(
+            with_mise,
+            rf"{mise_shims};C:\Users\Alex\scoop\shims;{pnpm_bin}",
+        )
+
     def test_reconcile_config_removes_only_scoop_dir_overrides(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "config.yaml"
@@ -118,6 +134,7 @@ class WindowsPnpmEnvTest(unittest.TestCase):
     def test_apply_updates_registry_creates_bin_cleans_config_and_is_idempotent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             local_appdata = Path(directory)
+            (local_appdata / "mise" / "shims").mkdir(parents=True)
             config = local_appdata / "pnpm" / "config" / "config.yaml"
             config.parent.mkdir(parents=True)
             config.write_text(
@@ -126,6 +143,7 @@ class WindowsPnpmEnvTest(unittest.TestCase):
             )
             fake_winreg = FakeWinreg({
                 "PNPM_HOME": (r"C:\Users\Alex\scoop\apps\pnpm\12.27.0", FakeWinreg.REG_SZ),
+                "BAT_CONFIG_DIR": (r"C:\Users\Alex\scoop\apps\bat\current", FakeWinreg.REG_SZ),
                 "Path": (
                     r"C:\Users\Alex\scoop\apps\pnpm\12.27.0\bin;C:\Users\Alex\scoop\shims",
                     FakeWinreg.REG_EXPAND_SZ,
@@ -138,13 +156,15 @@ class WindowsPnpmEnvTest(unittest.TestCase):
 
             expected_home = str(local_appdata / "pnpm")
             expected_bin = str(local_appdata / "pnpm" / "bin")
+            expected_mise = str(local_appdata / "mise" / "shims")
             self.assertTrue(changed_first)
             self.assertFalse(changed_second)
             self.assertEqual(broadcast.call_count, 1)
             self.assertEqual(fake_winreg.values["PNPM_HOME"], (expected_home, FakeWinreg.REG_SZ))
+            self.assertNotIn("BAT_CONFIG_DIR", fake_winreg.values)
             self.assertEqual(
                 fake_winreg.values["Path"],
-                (f"C:\\Users\\Alex\\scoop\\shims;{expected_bin}", FakeWinreg.REG_EXPAND_SZ),
+                (f"{expected_mise};C:\\Users\\Alex\\scoop\\shims;{expected_bin}", FakeWinreg.REG_EXPAND_SZ),
             )
             self.assertTrue(Path(expected_bin).is_dir())
             self.assertFalse(config.exists())
