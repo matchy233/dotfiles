@@ -9,7 +9,9 @@ All other shell commands exit 0 immediately without decrypting the host list.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 import importlib.util
+from itertools import takewhile
 import json
 import os
 from pathlib import Path
@@ -42,6 +44,12 @@ GIT_PUSH = re.compile(
     rf"|\s+--?[\w-]+(?:={_GIT_ARG})?)*"
     rf"\s+push\b"
 )
+PUSH_ARGS = re.compile(r"""(?:[ \t]+(?:"[^"]*"|'[^']*'|[^\s;&|()`]+))*""")
+PUSH_VALUE_FLAGS = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
+PUSH_REF_GROUPS = {"--all": "--branches", "--branches": "--branches", "--tags": "--tags", "--mirror": "--all"}
+REMOTE_URL = re.compile(r"[:/\\]")
+REDIRECT = re.compile(r"[\d*]*[<>]")
+LINE_CONTINUATION = re.compile(r"[\\`]\r?\n")
 REPO_FLAG = re.compile(r"(?:^|\s)(?:-R|--repo)(?:=|\s+)['\"]?([^'\"\s]+)")
 CD_PREFIX = re.compile(r"\bcd\s+(['\"]?[^;&|\n]+?['\"]?)\s*(?:&&|;)")
 REMOTE_URL_REPO = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$")
@@ -226,6 +234,8 @@ def _git_author(repo: Path) -> str:
 
 
 def _filter_own_commits(repo: Path, commits: list[str]) -> list[str]:
+    if not commits:
+        return []
     email = _git_config(repo, "user.email").lower()
     name = _git_config(repo, "user.name").lower()
     if not email and not name:
@@ -253,35 +263,82 @@ def _filter_own_commits(repo: Path, commits: list[str]) -> list[str]:
     return own
 
 
-def _resolve_repo_and_remote(command: str, cwd: Path, shell: Shell) -> tuple[Path, str]:
-    repo = cwd
-    cd_match = CD_PREFIX.search(command)
-    if cd_match:
-        candidate = Path(cd_match.group(1).strip("'\"")).expanduser()
-        repo = candidate if candidate.is_absolute() else (cwd / candidate).resolve()
-    tokens = _tokens(command, shell)
-    remote = "origin"
-    try:
-        git_idx = next(i for i, t in enumerate(tokens) if Path(t).name == "git")
-    except StopIteration:
-        return repo, remote
-    i = git_idx + 1
-    while i < len(tokens) and tokens[i] != "push":
-        if tokens[i] == "-C" and i + 1 < len(tokens):
-            candidate = Path(tokens[i + 1]).expanduser()
-            repo = candidate if candidate.is_absolute() else (repo / candidate).resolve()
-            i += 2
-            continue
-        i += 1
-    rest = [t for t in tokens[i + 1 :] if not t.startswith("-")]
-    if rest:
-        remote = rest[0]
-    return repo, remote
+@dataclass(frozen=True)
+class Push:
+    repo: Path
+    remote: str
+    refspecs: list[str]
+    ref_groups: list[str]
+    deletes: bool
 
 
-def _outgoing_commits(repo: Path, remote: str) -> list[str]:
+def _push_folder(before: str, git_args: list[str], cwd: Path) -> Path:
+    folders = [cd.group(1).strip("'\"") for cd in CD_PREFIX.finditer(before)]
+    folders += [value for flag, value in zip(git_args, git_args[1:]) if flag == "-C"]
+    return cwd.joinpath(*(Path(folder).expanduser() for folder in folders))
+
+
+def _parse_push(repo: Path, push_args: list[str]) -> Push:
+    positional: list[str] = []
+    ref_groups: list[str] = []
+    deletes = False
+    args = (arg.strip("'\"") for arg in push_args)
+    for arg in takewhile(lambda arg: not REDIRECT.match(arg), args):
+        if arg in PUSH_VALUE_FLAGS:
+            next(args, None)
+        elif arg in PUSH_REF_GROUPS:
+            ref_groups.append(PUSH_REF_GROUPS[arg])
+        elif arg in ("-d", "--delete"):
+            deletes = True
+        elif not arg.startswith("-"):
+            positional.append(arg)
+    if any("$" in value for value in (str(repo), *positional)):
+        raise ValueError("cannot resolve a shell variable in this push; write out the folder, remote and branch")
+    remote, *refspecs = positional or ["origin"]
+    # git rejects a name that is neither a remote nor a URL, so this is prose such as a commit message.
+    if not REMOTE_URL.search(remote) and not _git_config(repo, f"remote.{remote}.url"):
+        remote = "origin"
+    return Push(repo, remote, refspecs, ref_groups, deletes)
+
+
+def _parse_pushes(command: str, cwd: Path, shell: Shell) -> Iterator[Push]:
+    command = LINE_CONTINUATION.sub(" ", command)
+    for match in GIT_PUSH.finditer(command):
+        repo = _push_folder(command[: match.start()], _tokens(match.group(), shell), cwd)
+        yield _parse_push(repo, _tokens(PUSH_ARGS.match(command, match.end()).group(), shell))
+
+
+def _source_revs(push: Push) -> list[str]:
+    if push.deletes:
+        return []
+    revs = list(push.ref_groups)
+    for refspec in push.refspecs:
+        source = refspec.removeprefix("+").partition(":")[0]
+        if "*" in source:
+            revs.append(f"--glob={source}")
+        elif source:
+            # A ref this command has yet to create starts from what is checked out now.
+            revs.append(_commit_id(push.repo, source) or "HEAD")
+        elif refspec.endswith(":"):
+            revs.append("--branches")
+    return revs if push.refspecs or revs else ["HEAD"]
+
+
+def _commit_id(repo: Path, rev: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    ).stdout.strip()
+
+
+def _outgoing_commits(push: Push) -> list[str]:
+    revs = _source_revs(push)
+    if not revs:
+        return []
     done = subprocess.run(
-        ["git", "-C", str(repo), "rev-list", "HEAD", "--not", f"--remotes={remote}"],
+        ["git", "-C", str(push.repo), "rev-list", *revs, "--not", f"--remotes={push.remote}"],
         capture_output=True,
         text=True,
         timeout=15,
@@ -307,13 +364,13 @@ def _inspect_gh(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell
     return problems
 
 
-def _inspect_git_push(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell: Shell) -> list[str]:
-    repo, remote = _resolve_repo_and_remote(command, cwd, shell)
-    commits = _filter_own_commits(repo, _outgoing_commits(repo, remote))
+def _inspect_git_push(push: Push, terms: tuple[set[str], set[str]]) -> list[str]:
+    repo = push.repo
+    commits = _filter_own_commits(repo, _outgoing_commits(push))
     if not commits:
         return []
     problems = list(scan_commits_secrets(repo, commits))
-    if not is_private_slug(_remote_slug(repo, remote)):
+    if not is_private_slug(_remote_slug(repo, push.remote)):
         mod = _load_publish_module(_chezmoi_repo_root())
         wanted = [*mod.patterns(terms, _git_author(repo)), *_local_path_patterns(terms)]
         with _chdir(repo):
@@ -332,8 +389,8 @@ def inspect_command(command: str, cwd: str | None, shell: Shell | None = None) -
         problems: list[str] = []
         if _is_gh_publish(command):
             problems.extend(_inspect_gh(command, work_dir, terms, shell))
-        if GIT_PUSH.search(command):
-            problems.extend(_inspect_git_push(command, work_dir, terms, shell))
+        for push in _parse_pushes(command, work_dir, shell):
+            problems.extend(_inspect_git_push(push, terms))
     except Exception as error:
         return f"publish check failed closed: {error}"
     return _format_problems(problems) if problems else None

@@ -184,6 +184,83 @@ class CheckPublishHookTest(unittest.TestCase):
             self.assertIsNotNone(reason)
             self.assertIn(TEST_IP, reason)
 
+    def branch_with_private_note(self) -> None:
+        self.git(self.repo, "update-ref", "refs/remotes/origin/main", "main")
+        self.git(self.repo, "switch", "-q", "-c", "leaky")
+        self.commit(self.repo, "add note", {"note.txt": f"connect {TEST_IP}\n"})
+        self.git(self.repo, "tag", "--no-sign", "v1")
+        self.git(self.repo, "switch", "-q", "main")
+
+    def test_git_push_checks_the_pushed_refs_instead_of_head(self) -> None:
+        self.branch_with_private_note()
+        with self.patched_env():
+            for cmd in (
+                "git push origin leaky",
+                "git push -u origin leaky",
+                "git push -o ci.skip origin leaky",
+                "git push origin main leaky",
+                "git push --force-with-lease origin +leaky:refs/heads/main 2>&1 | tail -3",
+                'git push origin "refs/heads/*:refs/heads/*"',
+                "git push --all origin",
+                "git push origin v1",
+                "git push --tags",
+                "git push origin main && git push origin leaky",
+                "git status; git push origin leaky; echo done",
+                "git push \\\n  origin leaky",
+                "git push origin leaky\necho done",
+                'bash -c "git push origin leaky"',
+                "(git push origin leaky)",
+            ):
+                with self.subTest(cmd=cmd):
+                    self.assertIn(TEST_IP, self.hook.inspect_command(cmd, str(self.repo), "posix") or "")
+            self.assertIn(
+                TEST_IP, self.hook.inspect_command("git push `\n  origin leaky", str(self.repo), "powershell") or ""
+            )
+
+    def test_git_push_ignores_a_checked_out_branch_that_is_not_pushed(self) -> None:
+        self.branch_with_private_note()
+        self.git(self.repo, "switch", "-q", "leaky")
+        with self.patched_env():
+            for cmd in (
+                "git push origin main",
+                "git push origin main 2>$null",
+                "git push origin main > $log",
+                "git push origin --delete leaky",
+                "git push origin :leaky",
+            ):
+                with self.subTest(cmd=cmd):
+                    self.assertIsNone(self.hook.inspect_command(cmd, str(self.repo), "powershell"))
+            for cmd in ("git push", "git push origin", "git push origin HEAD:main", "git push origin not-created-yet"):
+                with self.subTest(cmd=cmd):
+                    self.assertIn(TEST_IP, self.hook.inspect_command(cmd, str(self.repo), "powershell") or "")
+
+    def test_git_push_named_in_a_message_does_not_rescan_published_history(self) -> None:
+        self.branch_with_private_note()
+        self.git(self.repo, "switch", "-q", "leaky")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/leaky", "leaky")
+        message = 'git commit -m "explain git push checks here"'
+        with self.patched_env():
+            self.assertIsNone(self.hook.inspect_command(message, str(self.repo), "posix"))
+            self.assertIn(
+                TEST_IP,
+                self.hook.inspect_command("git push https://example.org/other.git leaky", str(self.repo), "posix") or "",
+            )
+
+    def test_git_push_refuses_shell_variables_it_cannot_resolve(self) -> None:
+        self.branch_with_private_note()
+        with self.patched_env():
+            for cmd in (
+                "git push origin $branch",
+                'git push origin "${new}:refs/heads/main"',
+                'git push origin "$(git branch --show-current)"',
+                "git push origin $(git branch --show-current)",
+                "git push $remote main",
+                "git -C $repo push origin main",
+                'cd "$repo" && git push origin main',
+            ):
+                with self.subTest(cmd=cmd):
+                    self.assertIn("shell variable", self.hook.inspect_command(cmd, str(self.repo), "posix") or "")
+
     def test_git_push_checks_all_commits_when_git_identity_unset(self) -> None:
         self.git(self.repo, "config", "--unset", "user.email")
         self.git(self.repo, "config", "--unset", "user.name")
