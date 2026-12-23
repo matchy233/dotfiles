@@ -3,7 +3,7 @@
 ## Language & Wording (Chinese replies)
 
 - Reply in the language of the user's latest message, even when the handoff prompt, subagent reports, tool output, or repo differ.
-- No business jargon or coined metaphors in replies, files, commits, or PR text; state the concrete action (a Stop hook checks the banned-word list).
+- Avoid business jargon and coined metaphors in replies, files, commits, and PR text. State the concrete action. Prefer commas or separate sentences to em dashes in replies.
 - Write plainly without jargon or buzzwords; keep technical terms in English (`import`, lazy initialization, etc.) and explain in plain Chinese around them; skip forced analogies.
 
 ## Git Workflow

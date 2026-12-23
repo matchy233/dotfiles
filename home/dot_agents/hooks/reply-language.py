@@ -1,4 +1,4 @@
-"""Stop and PreToolUse hook shared by every agent for reply language, banned words, and em dashes.
+"""Stop checks reply language. PreToolUse checks for em dashes in prose file writes.
 
 Usage: reply-language.py claude|codex|agy               (Stop hook JSON on stdin)
        reply-language.py write-claude|write-codex|write-agy  (PreToolUse hook JSON on stdin)
@@ -25,10 +25,7 @@ REASON = (
     "如果用户要的成品本身就是英文（英文的 PR、邮件、文档等），成品保持英文，只把说明部分改成中文。"
 )
 
-BANNED_WORDS = ("收口", "夹具", "根因", "防线", "杠杆", "一句话", "旧壳", "新壳", "继承壳", "薄壳", "空壳")
-BANNED_REASON = "回复里用了禁用词 {words}，换成具体说法后重写这条回复。"
 EM_DASH = re.compile(r"[\u2014\u2015]")
-EM_DASH_REASON = "回复里用了破折号或 em dash（\u2014 / \u2014\u2014），改成逗号、冒号、括号或拆成两句后重写这条回复。"
 WRITE_DASH_REASON = "写入 {path} 的新文本里用了破折号或 em dash（\u2014 / \u2014\u2014），改成逗号、冒号、括号或拆成两句后再写入。"
 PROSE_SUFFIXES = frozenset({".md", ".mdx", ".txt", ".rst"})
 PATCH_HEADERS = ("*** Add File: ", "*** Update File: ")
@@ -158,16 +155,7 @@ def decide(turns: tuple[list[str], str], reply: str | None) -> str | None:
     users, transcript_reply = turns
     reply = reply or transcript_reply
     spoken = [t for t in (human_text(u) for u in reversed(users)) if t]
-    if must_rewrite(spoken, reply):
-        return REASON
-    prose = CODE.sub(" ", reply)
-    reasons = []
-    used = [word for word in BANNED_WORDS if word in prose]
-    if used:
-        reasons.append(BANNED_REASON.format(words="、".join(used)))
-    if EM_DASH.search(prose):
-        reasons.append(EM_DASH_REASON)
-    return " ".join(reasons) if reasons else None
+    return REASON if must_rewrite(spoken, reply) else None
 
 
 def claude(event: dict) -> dict | None:

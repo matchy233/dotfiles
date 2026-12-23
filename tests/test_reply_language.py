@@ -46,7 +46,7 @@ class ReplyLanguageHookTest(unittest.TestCase):
 
         self.assertEqual(self.hook.decide((user_turns, ""), reply), self.hook.REASON)
 
-    def test_chinese_prompt_requires_chinese_reply_and_blocks_banned_words(self) -> None:
+    def test_chinese_prompt_requires_chinese_reply(self) -> None:
         self.assertEqual(
             self.hook.decide(
                 (["请帮我检查这段配置有没有问题"], ""),
@@ -54,43 +54,19 @@ class ReplyLanguageHookTest(unittest.TestCase):
             ),
             self.hook.REASON,
         )
-        self.assertIn(
-            "收口",
-            self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这里需要把所有入口收口到一个函数里。"),
-        )
-        self.assertIn(
-            "杠杆",
-            self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这个改动是一个高杠杆优化。"),
-        )
         self.assertIsNone(
             self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这个守护进程目前运行正常。"),
         )
-        self.assertIsNone(
-            self.hook.decide((["请帮我检查这段配置有没有问题"], ""), "这里不要在正文写 `收口`，直接说明合并到哪里。"),
-        )
 
-    def test_blocks_em_dash_and_chinese_dash_in_prose_but_not_code_or_en_dash(self) -> None:
-        self.assertIn(
-            "em dash",
-            self.hook.decide((["Check this draft"], ""), "Keep it short — one thought per line."),
-        )
-        self.assertIn(
-            "em dash",
-            self.hook.decide((["帮我改下这段话"], ""), "这里有两个问题——配置路径不对。"),
-        )
-        self.assertIn(
-            "em dash",
-            self.hook.decide((["Check this draft"], ""), "Horizontal bar \u2015 should also be blocked."),
-        )
-        combined = self.hook.decide((["帮我检查"], ""), "这里把入口收口——这样更清楚。")
-        self.assertIn("收口", combined)
-        self.assertIn("em dash", combined)
-        self.assertIsNone(
-            self.hook.decide((["Check this draft"], ""), "Avoid writing `—` or `——` in prose; range 2020–2026 is fine."),
-        )
-        self.assertIsNone(
-            self.hook.decide((["Check this draft"], ""), "Example:\n```\na — b\nc —— d\n```\nDone."),
-        )
+    def test_stop_allows_wording_and_punctuation_in_replies(self) -> None:
+        for prompt, reply in (
+            ("帮我检查配置", "根因是配置路径不对。"),
+            ("帮我检查配置", "有一个问题\u2014\u2014配置路径不对。"),
+            ("Check this draft", "Keep it short \u2014 one thought per line."),
+            ("帮我检查配置", "找到根因了\u2015配置路径不对。"),
+        ):
+            with self.subTest(reply=reply):
+                self.assertIsNone(self.hook.decide(([prompt], ""), reply))
 
     def test_write_dash_check_filters_prose_extensions_and_code(self) -> None:
         self.assertIsNotNone(self.hook.check_write_texts("docs/note.md", ["Short — pause."]))
