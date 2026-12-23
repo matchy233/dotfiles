@@ -350,6 +350,26 @@ class SecretFindingsContractTest(unittest.TestCase):
                     with self.assertRaises(subprocess.CalledProcessError):
                         self.script.secret_findings(["abc1234"])
 
+    def test_secret_findings_chunks_large_commit_lists(self) -> None:
+        commits = [f"{i:040x}" for i in range(250)]
+        calls: list[list[str]] = []
+
+        def fake_run(args, *pargs, **kwargs):
+            calls.append(list(args))
+            if len(calls) == 2:
+                return self._completed(self.script.LEAKS_FOUND, stdout="Finding: batch-2\n")
+            return self._completed(0)
+
+        with mock.patch.object(self.script.subprocess, "run", side_effect=fake_run):
+            found = self.script.secret_findings(commits)
+
+        self.assertEqual(found, ["Finding: batch-2"])
+        self.assertEqual(len(calls), 3)
+        for call in calls:
+            log_opts = call[call.index("--log-opts") + 1]
+            self.assertLess(len(log_opts), 8_192)
+        self.assertEqual(self.script.secret_findings([]), [])
+
     def test_push_refuses_when_gitleaks_exits_42_with_empty_stdout(self) -> None:
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)

@@ -164,12 +164,13 @@ def findings(commit: str, wanted: list[re.Pattern[str]]) -> list[str]:
 GITLEAKS = "gitleaks"
 # gitleaks exits 1 on its own errors too, so leaks get a code of their own.
 LEAKS_FOUND = 42
+# Keep each `--log-opts` argument well under Windows' 32,767-char CreateProcess limit.
+GITLEAKS_BATCH_SIZE = 100
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 GITLEAKS_ERROR = re.compile(r"^\S+ (ERR|FTL) ", re.MULTILINE)
 
 
-def secret_findings(commits: list[str]) -> list[str]:
-    """Return gitleaks' redacted report lines for secrets added by these commits."""
+def _secret_findings_batch(commits: list[str]) -> list[str]:
     # `detect --log-opts` is the form both Ubuntu's gitleaks 8.16 and current releases accept.
     done = subprocess.run(
         [
@@ -198,6 +199,14 @@ def secret_findings(commits: list[str]) -> list[str]:
             done.returncode, done.args, done.stdout, done.stderr
         )
     return []
+
+
+def secret_findings(commits: list[str]) -> list[str]:
+    """Return gitleaks' redacted report lines for secrets added by these commits."""
+    found: list[str] = []
+    for i in range(0, len(commits), GITLEAKS_BATCH_SIZE):
+        found.extend(_secret_findings_batch(commits[i : i + GITLEAKS_BATCH_SIZE]))
+    return found
 
 
 def pushed_tips(updates: TextIO) -> list[str]:
