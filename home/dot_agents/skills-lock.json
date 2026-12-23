@@ -19,10 +19,10 @@
     },
     "autopilot": {
       "source": "matchy233/skills",
-      "commit": "f97d6e7d8d62430b631d9d0d1f894bf82b8036a9",
+      "commit": "cbd596c9fea6baa30e39323b68d9a1db72a845e9",
       "sourceType": "github",
       "skillPath": "skills/autopilot/SKILL.md",
-      "computedHash": "ddd1e4780eecd01cc55fb3e26d385478a097a7c19517b22ec4892fd5236bb160",
+      "computedHash": "6f560e0d4d30a8c5172c4ee6233317be73ce2fc44ef36a9f02d1d3494f5021b0",
       "installMode": "copy"
     },
     "axiomatic-design": {
@@ -193,10 +193,10 @@
     },
     "pr-workflow": {
       "source": "matchy233/skills",
-      "commit": "0a3c9eae08ab672e82c22cc176164be3f761b37b",
+      "commit": "c7ea98df967335eade16ae6757ca2b293af686ae",
       "sourceType": "github",
       "skillPath": "skills/pr-workflow/SKILL.md",
-      "computedHash": "96614fb605a346e1b49cafa5b322092c5d2701806b2c6dc59782064ce3ca4ffe",
+      "computedHash": "5729c33e84c6d15a886c4d79e774f149833e33f59e60b15f36cd3a5535fa7b14",
       "installMode": "copy"
     },
     "recall": {
@@ -223,6 +223,14 @@
       "computedHash": "ef00142f108c1788e8406e04f4fd38caecf9e3ae799da79075a7785ef9c08205",
       "installMode": "copy"
     },
+    "repo-security": {
+      "source": "matchy233/skills",
+      "commit": "a257d6e330763b620175732a2ee9c676dd8842f2",
+      "sourceType": "github",
+      "skillPath": "skills/repo-security/SKILL.md",
+      "computedHash": "8d506a244039a8cc697ba71d9663ac4c5a899d527aa2965fc145acadaa291792",
+      "installMode": "copy"
+    },
     "sharpen": {
       "source": "matchy233/skills",
       "commit": "5b55fbd63903b140cbf0a895fe44870aeade5014",
@@ -237,6 +245,14 @@
       "sourceType": "github",
       "skillPath": "harness/pstack/claude-code/skills/show-me-your-work/SKILL.md",
       "computedHash": "8f57b3c96b6d2f9cc3bfcc576ff48956a44163541e845f5917678d59f5c7544d",
+      "installMode": "copy"
+    },
+    "simplify-diff": {
+      "source": "matchy233/skills",
+      "commit": "52140036fbe74d1c274be8417cbd629646f5174e",
+      "sourceType": "github",
+      "skillPath": "skills/simplify-diff/SKILL.md",
+      "computedHash": "6e3241d87faf5965a6589a3ea8775ca0b694ff5d5320f1238cbc641d61a96a1d",
       "installMode": "copy"
     },
     "skill-creator": {
@@ -312,10 +328,10 @@
     },
     "ub-mode": {
       "source": "matchy233/skills",
-      "commit": "0a3c9eae08ab672e82c22cc176164be3f761b37b",
+      "commit": "52140036fbe74d1c274be8417cbd629646f5174e",
       "sourceType": "github",
       "skillPath": "skills/ub-mode/SKILL.md",
-      "computedHash": "0db6ddde4615bf59f07b81e29cf0b1d8f5c865d7d04174ebce5776f2eacb5f46",
+      "computedHash": "9c327cdf78d093e3839fe5bd68776391d6bdb704b74afbf37b86b4fff31fecb2",
       "installMode": "copy"
     },
     "ui-ux-pro-max": {
