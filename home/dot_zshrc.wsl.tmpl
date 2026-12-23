@@ -4,6 +4,11 @@
 # Shared WSL-specific settings
 export WIN_FONT_DIR="/mnt/c/Windows/Fonts"
 
+# Prefer Windows mise's real op.exe binary: calling mise\shims\op.exe from a WSL cwd
+# fails with an untrusted-config error for \\wsl.localhost\...\config.toml.
+_win_mise_op=(/mnt/c/Users/*/AppData/Local/mise/installs/op/latest/op.exe(N))
+_win_mise_op=${_win_mise_op[1]}
+
 # Scoop under whichever Windows profile has it. Found by glob, so it needs neither a fixed
 # user name nor WSL interop (cmd.exe is missing in an ssh session).
 _win_scoop=(/mnt/c/Users/*/scoop/shims(N/:h))
@@ -12,12 +17,14 @@ if [[ -n $_win_scoop && ":$PATH:" != *":$_win_scoop/shims:"* ]]; then
     export PATH="$PATH:$_win_scoop/shims"
 fi
 
-if command -v op.exe >/dev/null 2>&1; then
+if [[ -n $_win_mise_op && -x $_win_mise_op ]]; then
+    alias op="$_win_mise_op"
+elif command -v op.exe >/dev/null 2>&1; then
     alias op='op.exe'
 elif [[ -n $_win_scoop && -x "$_win_scoop/apps/1password-cli/current/op.exe" ]]; then
     alias op="$_win_scoop/apps/1password-cli/current/op.exe"
 fi
-unset _win_scoop
+unset _win_mise_op _win_scoop
 
 {{- end }}
 {{- end }}

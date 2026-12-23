@@ -9,4 +9,16 @@ set -a
 . "$token_file"
 set +a
 export PATH="$HOME/.local/share/mise/shims${PATH:+:$PATH}"
-exec op "$@"
+if command -v op >/dev/null 2>&1; then
+    exec op "$@"
+fi
+if [ -d /mnt/c/Users ]; then
+    for candidate in /mnt/c/Users/*/AppData/Local/mise/installs/op/latest/op.exe /mnt/c/Users/*/scoop/apps/1password-cli/current/op.exe; do
+        if [ -x "$candidate" ]; then
+            export WSLENV="OP_SERVICE_ACCOUNT_TOKEN${WSLENV:+:$WSLENV}"
+            exec "$candidate" "$@"
+        fi
+    done
+fi
+echo "op-agent: op executable not found" >&2
+exit 1
