@@ -155,6 +155,45 @@ class CheckPublishHookTest(unittest.TestCase):
                 self.hook.inspect_command(f"git -C {self.private_repo} push origin main", str(self.root)),
             )
 
+    def test_git_push_skips_commits_by_other_authors(self) -> None:
+        (self.repo / "foreign.txt").write_text(f"upstream {TEST_IP}\n", encoding="utf-8")
+        self.git(self.repo, "add", "foreign.txt")
+        self.git(self.repo, "commit", "-q", "--author=Upstream Dev <upstream@example.net>", "-m", "upstream commit")
+
+        scanned: list[list[str]] = []
+        with (
+            self.patched_env(),
+            mock.patch.object(
+                self.hook,
+                "scan_commits_secrets",
+                side_effect=lambda _r, commits: scanned.append(commits) or [],
+            ),
+        ):
+            self.leaks = ["would fail if scanned"]
+            self.assertIsNone(
+                self.hook.inspect_command(f"git -C {self.repo} push origin main", str(self.root))
+            )
+            # Only the repo's initial commit authored by sam@example.org should be scanned.
+            self.assertEqual(len(scanned), 1)
+            self.assertEqual(len(scanned[0]), 1)
+            self.assertEqual(scanned[0][0], self.git(self.repo, "rev-parse", "HEAD~1"))
+
+            self.commit(self.repo, "own leak", {"own.txt": f"connect {TEST_IP}\n"})
+            reason = self.hook.inspect_command(f"git -C {self.repo} push origin main", str(self.root))
+            self.assertIsNotNone(reason)
+            self.assertIn(TEST_IP, reason)
+
+    def test_git_push_checks_all_commits_when_git_identity_unset(self) -> None:
+        self.git(self.repo, "config", "--unset", "user.email")
+        self.git(self.repo, "config", "--unset", "user.name")
+        (self.repo / "foreign.txt").write_text(f"connect {TEST_IP}\n", encoding="utf-8")
+        self.git(self.repo, "add", "foreign.txt")
+        self.git(self.repo, "commit", "-q", "--author=Other <other@example.net>", "-m", "other")
+        with self.patched_env(), mock.patch.object(self.hook, "_git_config", return_value=""):
+            reason = self.hook.inspect_command(f"git -C {self.repo} push origin main", str(self.root))
+            self.assertIsNotNone(reason)
+            self.assertIn(TEST_IP, reason)
+
     def test_adapter_output_shapes_for_agy_claude_codex_and_pi(self) -> None:
         with self.patched_env():
             agy_out = self.hook.ADAPTERS["agy"](

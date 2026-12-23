@@ -209,14 +209,46 @@ def _extract_body_files(command: str, cwd: Path, shell: Shell) -> list[tuple[str
     return loaded
 
 
-def _git_author(repo: Path) -> str:
+def _git_config(repo: Path, key: str) -> str:
     done = subprocess.run(
-        ["git", "-C", str(repo), "config", "user.name"],
+        ["git", "-C", str(repo), "config", key],
         capture_output=True,
         text=True,
         timeout=15,
     )
     return done.stdout.strip()
+
+
+def _git_author(repo: Path) -> str:
+    return _git_config(repo, "user.name")
+
+
+def _filter_own_commits(repo: Path, commits: list[str]) -> list[str]:
+    email = _git_config(repo, "user.email").lower()
+    name = _git_config(repo, "user.name").lower()
+    if not email and not name:
+        return commits
+    done = subprocess.run(
+        ["git", "-C", str(repo), "log", "--no-walk", "--stdin", "--format=%H%x00%ae%x00%an"],
+        input="\n".join(commits) + "\n",
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        timeout=30,
+    )
+    own: list[str] = []
+    for line in done.stdout.splitlines():
+        parts = line.split("\x00", 2)
+        if len(parts) != 3:
+            continue
+        sha, author_email, author_name = parts
+        if email:
+            if author_email.lower() == email:
+                own.append(sha)
+        elif author_name.lower() == name:
+            own.append(sha)
+    return own
 
 
 def _resolve_repo_and_remote(command: str, cwd: Path, shell: Shell) -> tuple[Path, str]:
@@ -275,7 +307,7 @@ def _inspect_gh(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell
 
 def _inspect_git_push(command: str, cwd: Path, terms: tuple[set[str], set[str]], shell: Shell) -> list[str]:
     repo, remote = _resolve_repo_and_remote(command, cwd, shell)
-    commits = _outgoing_commits(repo, remote)
+    commits = _filter_own_commits(repo, _outgoing_commits(repo, remote))
     if not commits:
         return []
     problems = list(scan_commits_secrets(repo, commits))
