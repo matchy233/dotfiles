@@ -37,27 +37,32 @@ COMPLETION_TOOLS: tuple[tuple[str, str, tuple[str, ...] | None, tuple[str, ...] 
 
 def _search_path(home: Path, platform_name: str) -> str:
     sep = ";" if platform_name == "win32" else ":"
-    entries = [
-        str(home / ".local/bin"),
-        str(home / ".cargo/bin"),
-        str(home / ".pixi/bin"),
-        str(home / ".local/share/mise/shims"),
-    ]
+    entries = []
     if platform_name == "win32":
         local_appdata = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData/Local"))
         program_files = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
         entries.extend([
             str(local_appdata / "mise/shims"),
+            str(home / ".local/bin"),
+            str(home / ".cargo/bin"),
+            str(home / ".pixi/bin"),
             str(local_appdata / "Microsoft/WinGet/Links"),
             str(home / "scoop/shims"),
             str(program_files / "Tailscale"),
         ])
-    elif platform_name == "darwin":
+    else:
         entries.extend([
-            "/opt/zerobrew/bin",
-            "/usr/local/bin",
-            "/Applications/Tailscale.app/Contents/MacOS",
+            str(home / ".local/share/mise/shims"),
+            str(home / ".local/bin"),
+            str(home / ".cargo/bin"),
+            str(home / ".pixi/bin"),
         ])
+        if platform_name == "darwin":
+            entries.extend([
+                "/opt/zerobrew/bin",
+                "/usr/local/bin",
+                "/Applications/Tailscale.app/Contents/MacOS",
+            ])
 
     for part in os.environ.get("PATH", "").split(sep):
         if part and not (platform_name.startswith("linux") and part.startswith("/mnt/")):

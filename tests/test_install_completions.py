@@ -193,15 +193,19 @@ class InstallCompletionsTest(unittest.TestCase):
                 linux_dirs = module._search_path(home, "linux").split(":")
                 self.assertNotIn("/mnt/c/Windows/System32", linux_dirs)
                 self.assertIn("/usr/local/bin", linux_dirs)
+                self.assertLess(linux_dirs.index(str(home / ".local/share/mise/shims")), linux_dirs.index(str(home / ".local/bin")))
 
                 darwin_dirs = module._search_path(home, "darwin").split(":")
                 self.assertIn("/opt/zerobrew/bin", darwin_dirs)
                 self.assertIn("/Applications/Tailscale.app/Contents/MacOS", darwin_dirs)
+                self.assertLess(darwin_dirs.index(str(home / ".local/share/mise/shims")), darwin_dirs.index(str(home / ".local/bin")))
 
             with mock.patch.dict(module.os.environ, {"PATH": r"C:\Windows\System32", "LOCALAPPDATA": r"C:\Users\u\AppData\Local", "ProgramFiles": r"C:\Program Files"}, clear=True):
                 win_dirs = module._search_path(home, "win32").split(";")
                 self.assertIn(str(home / "scoop/shims"), win_dirs)
                 self.assertIn(str(Path(r"C:\Users\u\AppData\Local") / "mise/shims"), win_dirs)
+                self.assertLess(win_dirs.index(str(Path(r"C:\Users\u\AppData\Local") / "mise/shims")), win_dirs.index(str(home / ".local/bin")))
+                self.assertLess(win_dirs.index(str(Path(r"C:\Users\u\AppData\Local") / "mise/shims")), win_dirs.index(str(home / "scoop/shims")))
                 self.assertIn(str(Path(r"C:\Program Files") / "Tailscale"), win_dirs)
 
     @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
