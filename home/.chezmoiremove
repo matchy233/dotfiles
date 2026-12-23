@@ -7,3 +7,8 @@
 .agents/skills/ketchup-video
 .agents/skills/crew
 .agents/skills/fetch-paper
+.agents/skills/no-comments
+.agents/skills/poteto-mode
+.agents/skills/poteto-help
+.pi/agent/instructions/deepseek.md
+.condarc
