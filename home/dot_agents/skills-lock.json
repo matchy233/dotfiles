@@ -145,10 +145,10 @@
     },
     "macos": {
       "source": "matchy233/skills",
-      "commit": "08d5a20d1db6162638f369e730d98e4d052b4f95",
+      "commit": "1e876640d0e658e9ed0046a2b8ef8a2da7585745",
       "sourceType": "github",
       "skillPath": "skills/macos/SKILL.md",
-      "computedHash": "618f4d11ac9bfd1c8aa0889d8d33406edcf0d6c5f775bf755e2aceff6ef63d56",
+      "computedHash": "11cabd4d98a63336e34b7ea3f558fe696a6e0b393e9311f6eeebae6c01cc79e1",
       "installMode": "copy"
     },
     "maintain-formal-verification-skill": {
