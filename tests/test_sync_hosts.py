@@ -83,8 +83,12 @@ class SyncHostsTest(unittest.TestCase):
             if part in " ".join(command):
                 if isinstance(result, BaseException):
                     raise result
-                code, stdout = result if isinstance(result, tuple) else (result, "")
-                return subprocess.CompletedProcess(command, code, stdout, "went wrong")
+                if isinstance(result, tuple):
+                    code, stdout, *rest = result
+                    stderr = rest[0] if rest else "went wrong"
+                else:
+                    code, stdout, stderr = result, "", "went wrong"
+                return subprocess.CompletedProcess(command, code, stdout, stderr)
         return subprocess.CompletedProcess(command, 0, "", "")
 
     def sync(self, hostname="desk", platform="win32") -> tuple[int, str]:
@@ -105,7 +109,7 @@ class SyncHostsTest(unittest.TestCase):
 
     @staticmethod
     def decoded(remote_command: str) -> str:
-        prefix = "pwsh -NoProfile -EncodedCommand "
+        prefix = "pwsh -NoProfile -OutputFormat Text -EncodedCommand "
         assert remote_command.startswith(prefix), remote_command
         return base64.b64decode(remote_command[len(prefix):]).decode("utf-16-le")
 
@@ -208,7 +212,7 @@ class SyncHostsTest(unittest.TestCase):
         windows = self.command_for("ssh://Me@desk-alias")
         self.assertIn("-n", windows)
         script = self.decoded(windows[-1])
-        for part in ("$env:CHEZMOI_SYNC_REMOTE = '1'", self.script.SYNC_PWSH, "-LogonType Interactive", "Unregister-ScheduledTask", "exit"):
+        for part in ("$ProgressPreference = 'SilentlyContinue'", "$env:CHEZMOI_SYNC_REMOTE = '1'", self.script.SYNC_PWSH, "-LogonType Interactive", "Unregister-ScheduledTask", "exit"):
             self.assertIn(part, script)
         wait = int(script.split("$i -lt ")[1].split()[0])
         self.assertLess(wait, self.script.TIMEOUT_SECONDS)
@@ -229,7 +233,7 @@ class SyncHostsTest(unittest.TestCase):
             + prompt.format("AppData/Roaming/Paseo/desktop-settings.json")
             + "chezmoi: AppData/Roaming/Paseo/desktop-settings.json: EOF\n"
         )
-        self.results = {"desk-wsl-alias": (1, stdout)}
+        self.results = {"desk-wsl-alias": (1, stdout, "")}
 
         code, output = self.sync()
 
@@ -239,6 +243,72 @@ class SyncHostsTest(unittest.TestCase):
             "AppData/Roaming/Paseo/desktop-settings.json",
             output,
         )
+
+    def test_local_edits_do_not_hide_other_failures(self) -> None:
+        stdout = (
+            ".agents/claude/settings.json has changed since chezmoi last wrote it (diff/overwrite/skip/quit)? "
+            "chezmoi: .agents/claude/settings.json: EOF\n"
+            "chezmoi: .chezmoiscripts/run_onchange_95.ps1: exit status 1\n"
+        )
+        self.results = {"desk-wsl-alias": (1, stdout, "")}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        self.assertIn("local edits kept, not applied: .agents/claude/settings.json", output)
+        self.assertIn("exit status 1", output)
+
+    def test_clixml_progress_does_not_hide_stdout_errors_and_clixml_errors_are_kept(self) -> None:
+        clixml_progress = (
+            "#< CLIXML\r\n"
+            '<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+            '<Obj S="progress" RefId="0"><MS><I64 N="SourceId">1</I64></MS></Obj></Objs>'
+        )
+        stdout = (
+            "EPERM: operation not permitted, rename config.json\n"
+            + ("post-step detail line\n" * 30)
+        )
+        self.results = {"desk-wsl-alias": (1, stdout, clixml_progress)}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        self.assertIn("EPERM: operation not permitted, rename config.json", output)
+        self.assertNotIn("CLIXML", output)
+        self.assertNotIn("<Objs", output)
+
+        clixml_error = (
+            "#< CLIXML\r\n"
+            '<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+            '<S S="Error">Access is denied_x000D__x000A_</S></Objs>'
+        )
+        self.results = {"desk-wsl-alias": (1, "", clixml_error)}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        self.assertIn("Access is denied", output)
+        self.assertNotIn("<Objs", output)
+
+        plain_long = ("head-detail-" * 40) + "tail-detail"
+        self.results = {"desk-wsl-alias": (1, plain_long, "")}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        summary = output.split("exit 1: ", 1)[1].strip()
+        self.assertEqual(len(summary), 300)
+        self.assertTrue(summary.endswith("tail-detail"))
+        self.assertLess(len(summary), len(plain_long))
+
+        exact_limit = "error: start\n" + ("x" * (300 - len("error: start\n")))
+        self.assertEqual(len(exact_limit), 300)
+        self.results = {"desk-wsl-alias": (1, exact_limit, "")}
+
+        code, output = self.sync()
+
+        self.assertEqual(code, 1)
+        self.assertEqual(output.split("exit 1: ", 1)[1].strip(), exact_limit)
 
     def test_each_kind_of_failure_is_named_and_fails_the_run(self) -> None:
         for result, expected in (

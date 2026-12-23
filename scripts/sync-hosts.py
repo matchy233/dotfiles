@@ -10,6 +10,7 @@ Paseo to update it; the device running this never gets it.
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import html
 import json
 from pathlib import Path
 import re
@@ -28,10 +29,20 @@ APPLY = "chezmoi apply --no-tty --keep-going"
 SYNC_POSIX = f"chezmoi update --apply=false && {APPLY} < /dev/null"
 SYNC_PWSH = f"chezmoi update --apply=false && ($null | {APPLY})"
 LOCAL_EDIT = re.compile(r"(\S+) has changed since chezmoi last wrote it")
+CLIXML_BLOCK = re.compile(r"(?:#< CLIXML\r?\n)?<Objs\b[^>]*>.*?</Objs>", re.DOTALL)
+CLIXML_ERROR = re.compile(r'<S S="Error">(.*?)</S>', re.DOTALL)
+ERROR_LINE = re.compile(
+    r"exit status|error|failed|exception|eperm|ebusy|eacces|denied|traceback|fatal|cannot|not found|timed out",
+    re.IGNORECASE,
+)
+SUMMARY_LIMIT = 300
 
 # Over ssh, Windows cannot run the scripts (scoop and uv junctions do not resolve),
 # so the apply runs as a one-off task in the logged-in session.
+# Suppress progress records here as well as passing -OutputFormat Text to pwsh;
+# PowerShell 7 still emits CLIXML when only one of the two is set.
 WINDOWS_TASK = r"""
+$ProgressPreference = 'SilentlyContinue'
 $name = 'chezmoi-sync-hosts'
 $log = "$env:TEMP\$name.log"
 $done = "$env:TEMP\$name.done"
@@ -66,7 +77,7 @@ def remote_command(posix: bool) -> str:
         # A login zsh has the PATH (Node for the skills script, npm for Paseo) that scripts need.
         return f"CHEZMOI_SYNC_REMOTE=1 zsh -ilc '{SYNC_POSIX}'"
     task = WINDOWS_TASK.replace("@SYNC@", SYNC_PWSH).replace("@WAIT@", str(TIMEOUT_SECONDS - 60))
-    return "pwsh -NoProfile -EncodedCommand " + base64.b64encode(task.encode("utf-16-le")).decode()
+    return "pwsh -NoProfile -OutputFormat Text -EncodedCommand " + base64.b64encode(task.encode("utf-16-le")).decode()
 
 
 def command(entry: dict, device: tuple[str, str]) -> list[str]:
@@ -104,6 +115,46 @@ def run(argv: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
+def clean_clixml(text: str) -> str:
+    def keep_errors(match: re.Match[str]) -> str:
+        errors = [
+            html.unescape(item.replace("_x000D__x000A_", "\n").replace("_x000A_", "\n")).strip()
+            for item in CLIXML_ERROR.findall(match.group(0))
+        ]
+        return "\n".join(error for error in errors if error)
+
+    return CLIXML_BLOCK.sub(keep_errors, text)
+
+
+def remaining_output(text: str, edited: list[str]) -> str:
+    cleaned = text
+    for path in edited:
+        escaped = re.escape(path)
+        cleaned = re.sub(
+            rf"{escaped} has changed since chezmoi last wrote it[^\n?]*\?\s*|chezmoi: {escaped}: EOF",
+            "",
+            cleaned,
+        )
+    return "\n".join(
+        line for line in cleaned.splitlines() if not line.lstrip().startswith("Updating ")
+    )
+
+
+def summarize_output(stdout: str, stderr: str) -> str:
+    out, err = stdout.strip(), stderr.strip()
+    combined = "\n".join(part for part in (out, err) if part)
+    if len(combined) <= SUMMARY_LIMIT:
+        return combined
+    matched = list(
+        dict.fromkeys(
+            line.strip() for line in combined.splitlines() if ERROR_LINE.search(line)
+        )
+    )
+    if matched:
+        return " | ".join(matched)[:SUMMARY_LIMIT]
+    return (err or out)[-SUMMARY_LIMIT:]
+
+
 def sync(host: Host) -> tuple[str, str]:
     name, argv = host
     try:
@@ -114,12 +165,20 @@ def sync(host: Host) -> tuple[str, str]:
         return name, f"cannot start: {error}"
     if done.returncode == 0:
         return name, "ok"
-    edited = list(dict.fromkeys(LOCAL_EDIT.findall(done.stdout + done.stderr)))
-    if edited:
-        return name, f"local edits kept, not applied: {', '.join(edited)}"
+    stdout = clean_clixml(done.stdout)
+    stderr = clean_clixml(done.stderr)
+    combined = "\n".join(part for part in (stdout.strip(), stderr.strip()) if part)
+    edited = list(dict.fromkeys(LOCAL_EDIT.findall(combined)))
     unreachable = done.returncode == SSH_UNREACHABLE
     reason = "unreachable" if unreachable else f"exit {done.returncode}"
-    return name, f"{reason}: {(done.stdout + done.stderr).strip()[-300:]}"
+    if edited:
+        extra = summarize_output(
+            remaining_output(stdout, edited),
+            remaining_output(stderr, edited),
+        )
+        summary = f"local edits kept, not applied: {', '.join(edited)}"
+        return name, f"{summary}; {reason}: {extra}" if extra else summary
+    return name, f"{reason}: {summarize_output(stdout, stderr)}"
 
 
 def main(argv: list[str]) -> int:
