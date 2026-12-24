@@ -1035,15 +1035,12 @@ def _replace_directory(source: Path, target: Path) -> None:
     token = secrets.token_hex(8)
     incoming = target.parent / f".{target.name}.{token}.new"
     backup = target.parent / f".{target.name}.{token}.old"
-    try:
-        source.rename(incoming)
-    except OSError:
-        shutil.copytree(source, incoming, symlinks=False)
-
     had_target = target.exists()
-    if had_target:
-        target.rename(backup)
     try:
+        # Never rename out of the stage: on Windows a rename keeps the ACL of the stage folder.
+        shutil.copytree(source, incoming, symlinks=False)
+        if had_target:
+            target.rename(backup)
         incoming.rename(target)
     except Exception:
         if had_target and backup.exists():

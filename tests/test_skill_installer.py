@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -1701,6 +1702,81 @@ class SkillInstallerTest(unittest.TestCase):
                 (src2 / "SKILL.md").write_text("new2", encoding="utf-8")
                 with self.assertRaisesRegex(RuntimeError, "refusing symlink"):
                     installer._replace_directory(src2, skills_dir / "alpha")
+
+    def access_entries(self, path: Path) -> List[str]:
+        output = subprocess.run(
+            ["icacls", str(path)],
+            check=True,
+            capture_output=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        ).stdout.decode("oem")
+        # A blank line separates the entries from the localized summary.
+        entries = output.replace("\r\n", "\n").split("\n\n")[0]
+        return [line.strip() for line in entries.removeprefix(str(path)).splitlines()]
+
+    @unittest.skipUnless(os.name == "nt", "checks Windows access entries")
+    def test_installed_skill_inherits_the_permissions_of_the_skills_folder(self) -> None:
+        installer = load_installer()
+        skill_md = b"---\nname: alpha\ndescription: d\n---\nbody\n"
+        archive = build_tar_gz({"skills/alpha/SKILL.md": skill_md})
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(
+                home, ["alpha"], hashes={"alpha": expected_skill_hash({"SKILL.md": skill_md})}
+            )
+            skills_dir = home / ".agents/skills"
+            skills_dir.mkdir()
+            # Entries inherited from the stage folder also show (I) after a rename, so
+            # only an entry the stage folder lacks tells the two origins apart.
+            builtin_users = "*S-1-5-32-545"
+            subprocess.run(
+                ["icacls", str(skills_dir), "/grant", f"{builtin_users}:(OI)(CI)(RX)"],
+                check=True,
+                capture_output=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+
+            installer.install_skills(home, fetch_archive=lambda s, c: archive)
+
+            created_in_place = skills_dir / "created-in-place"
+            created_in_place.mkdir()
+            (created_in_place / "SKILL.md").write_bytes(skill_md)
+            for relative in ("", "SKILL.md"):
+                with self.subTest(path=relative or "skill folder"):
+                    entries = self.access_entries(skills_dir / "alpha" / relative)
+                    self.assertTrue(entries)
+                    for entry in entries:
+                        self.assertIn("(I)", entry)
+                    self.assertEqual(
+                        entries, self.access_entries(created_in_place / relative)
+                    )
+
+    def test_failure_to_move_the_old_skill_away_keeps_it_and_leaves_no_new_folder(self) -> None:
+        installer = load_installer()
+        skill_md = b"---\nname: alpha\ndescription: d\n---\nnew\n"
+        archive = build_tar_gz({"skills/alpha/SKILL.md": skill_md})
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.write_lock(
+                home, ["alpha"], hashes={"alpha": expected_skill_hash({"SKILL.md": skill_md})}
+            )
+            skills_dir = home / ".agents/skills"
+            old_skill = skills_dir / "alpha"
+            old_skill.mkdir(parents=True)
+            (old_skill / "SKILL.md").write_text("old", encoding="utf-8")
+            real_rename = Path.rename
+
+            def deny_moving_old_skill(path: Path, destination: Path) -> Path:
+                if path == old_skill:
+                    raise PermissionError(13, "Access is denied", str(path))
+                return real_rename(path, destination)
+
+            with mock.patch.object(Path, "rename", deny_moving_old_skill):
+                with self.assertRaisesRegex(PermissionError, "Access is denied"):
+                    installer.install_skills(home, fetch_archive=lambda s, c: archive)
+
+            self.assertEqual([path.name for path in skills_dir.iterdir()], ["alpha"])
+            self.assertEqual((old_skill / "SKILL.md").read_text(encoding="utf-8"), "old")
 
     def test_path_metadata_depth_length_and_budget_limits_are_enforced(self) -> None:
         installer = load_installer()
