@@ -59,7 +59,7 @@
 - Stop and report before a fix that patches a vendored library, adds a new flag or mode, or fixes a cross-platform bug with a platform-specific setting; first list the in-repo alternatives and the evidence ruling each out.
 - Fix the code, not the check: never skip a test, loosen a threshold, add a lint or type ignore, or edit an expected value just to make a failing check pass; if the check itself is wrong, say why and ask first.
 - **Acting on review findings** (reviewer subagents, `interrogate`, bot or pasted reviews): a finding may be wrong, so act only on one you can trace in the code or reproduce, and never reshape the design on an unverified one. Treat each user ruling (e.g. "assume `clone` never panics") as a fixed constraint: put it in every later reviewer brief and `interrogate` intent, and drop findings that re-raise it.
-- Default UI palette: for any UI you build or deploy (custom UI, `app` blocks, HTML previews, mockups, dashboards, and self-hosted web apps/admin UIs), apply `matchy/brand` (`palette.md`, linked from `~/.agents/ominibrain/notes/brand-palette.md`), including light/dark tokens and logo/favicon recoloring or replacement. Never ship an upstream default theme silently; if an app genuinely cannot be themed, record `no custom branding` in `~/.agents/ominibrain/notes/services.md`. Run `python3 ~/.agents/ominibrain/scripts/check_brand.py <url>` after deploying.
+- Default UI palette: for any UI you build or deploy (custom UI, `app` blocks, HTML previews, mockups, dashboards, and self-hosted web apps/admin UIs), apply `matchy/brand` (`palette.md`, linked from `~/.agents/ominibrain/notes/brand-palette.md`), including light/dark tokens and logo/favicon recoloring or replacement (SVG favicons need explicit `width`/`height`, and transparent ones need `@media (prefers-color-scheme: dark)`). Never ship an upstream default theme silently; if an app genuinely cannot be themed, record `no custom branding` in `~/.agents/ominibrain/notes/services.md`. Run `python3 ~/.agents/ominibrain/scripts/check_brand.py --browser <url>` after deploying.
 - Write final-state self-contained deliverables; fold feedback cleanly without mentioning drafts, versions, review rounds, or superseded decisions unless requested.
 
 ## Brain (Code Repos)
@@ -78,5 +78,5 @@ Shared local repo memory at repo root `brain/` (in a worktree: parent of `git re
 | --- | --- |
 | Keep private info and secrets out of public repos/PRs | PreToolUse hook `home/dot_agents/hooks/check-publish.py` |
 | Reply language and style (no em dashes, plain wording) | Stop hook `home/dot_agents/hooks/reply-language.py` |
-| Brand colors on deployed Matchy web UIs | `ominibrain/scripts/check_brand.py` (run post-deploy and in `ominibrain/skills/audit/SKILL.md`) |
+| Brand colors, favicons, and dark-mode SVG icons on deployed Matchy web UIs | `ominibrain/scripts/check_brand.py` (`--browser` uses `600x400` Chrome) + `ominibrain/tests/test_check_brand.py` + `ominibrain/skills/audit/SKILL.md` |
 | `AGENTS.md` size and skill manifest sync | `chezmoi` `tests/test_source_config.py` and `tests/test_docs_and_invariants.py` |
