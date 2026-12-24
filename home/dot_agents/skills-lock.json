@@ -175,6 +175,14 @@
       "computedHash": "43dcfbde51ea1f9a77ba9bc5ff3ab80bd7326fcc3a2551e0a06b8e99643f0fbd",
       "installMode": "copy"
     },
+    "og-image": {
+      "source": "paralect/saas-skills",
+      "commit": "33aea9c781ed0fb58276d6d03c1ca017dac58ec5",
+      "sourceType": "github",
+      "skillPath": "skills/og-image/SKILL.md",
+      "computedHash": "e898d4688a1554cf8589cc80d7e3028241d6045c1d35a05335ebaaf5a56f6d16",
+      "installMode": "copy"
+    },
     "paseo-routing": {
       "source": "matchy233/skills",
       "commit": "ed950d722b0b76e6f6ab978feb81dc70401241d4",
@@ -229,6 +237,22 @@
       "sourceType": "github",
       "skillPath": "skills/repo-security/SKILL.md",
       "computedHash": "8d506a244039a8cc697ba71d9663ac4c5a899d527aa2965fc145acadaa291792",
+      "installMode": "copy"
+    },
+    "satori": {
+      "source": "vercel/satori",
+      "commit": "6735e0532728d5ff2c4bbff2fda08039f175f0b7",
+      "sourceType": "github",
+      "skillPath": "skills/satori/SKILL.md",
+      "computedHash": "0a4b4d1f472782837d8b9fb030e9bc63b7015037e9dbf5222ebbf674a7913b29",
+      "installMode": "copy"
+    },
+    "satori-creative-graphic-design": {
+      "source": "matchy233/skills",
+      "commit": "eabba524eb934f637aa567824f30fa9639daff37",
+      "sourceType": "github",
+      "skillPath": "skills/satori-creative-graphic-design/SKILL.md",
+      "computedHash": "fb86c2800173c715f892f8ea5c7d81ad509e4d5b3070b952087aaea9169571fc",
       "installMode": "copy"
     },
     "sharpen": {
