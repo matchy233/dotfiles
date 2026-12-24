@@ -22,6 +22,12 @@ except ImportError:
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RESTART_TASK = "PaseoRestart"
+# pwsh -WindowStyle Hidden still opens a window when Windows Terminal is the default terminal.
+HIDDEN_CONSOLE = "conhost.exe"
+
+
+def restart_arguments(pwsh, script):
+    return f'--headless "{pwsh}" -NoProfile -File "{script}"'
 
 
 def start_at_logon(app):
@@ -34,8 +40,8 @@ def task_xml_matches(xml_text, pwsh, script):
         root = ET.fromstring(xml_text.strip())
     except ET.ParseError:
         return False
-    expected_cmd = str(pwsh).lower()
-    expected_args = f'-NoProfile -WindowStyle Hidden -File "{script}"'.lower()
+    expected_cmd = HIDDEN_CONSOLE.lower()
+    expected_args = restart_arguments(pwsh, script).lower()
     logon_type = next((el.text.strip() for el in root.iter() if el.tag.endswith("LogonType") and el.text), "")
     disallow_battery = next(
         (el.text.strip().lower() for el in root.iter() if el.tag.endswith("DisallowStartIfOnBatteries") and el.text),
@@ -78,8 +84,8 @@ def register_restart_task(script):
     if restart_task_matches(pwsh, script):
         return
     register = (
-        f"$action = New-ScheduledTaskAction -Execute '{pwsh}' "
-        f"-Argument '-NoProfile -WindowStyle Hidden -File \"{script}\"'; "
+        f"$action = New-ScheduledTaskAction -Execute '{HIDDEN_CONSOLE}' "
+        f"-Argument '{restart_arguments(pwsh, script)}'; "
         "$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive; "
         "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
         f"Register-ScheduledTask -TaskName {RESTART_TASK} -Action $action -Principal $principal -Settings $settings -Force | Out-Null"

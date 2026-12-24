@@ -16,6 +16,26 @@ SCRIPT = ROOT / "home/.chezmoiscripts/run_after_90-keep-paseo-daemon.py"
 MODIFY_SETTINGS = ROOT / "home/AppData/Roaming/Paseo/modify_desktop-settings.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
+TASK_XML = (
+    '<?xml version="1.0" encoding="UTF-16"?>'
+    '<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+    "<Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>"
+    "<Settings>"
+    "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+    "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
+    "</Settings>"
+    "<Actions><Exec>"
+    "<Command>COMMAND</Command><Arguments>ARGUMENTS</Arguments>"
+    "</Exec></Actions>"
+    "</Task>"
+)
+HIDDEN_TASK = TASK_XML.replace("COMMAND", "conhost.exe").replace(
+    "ARGUMENTS", '--headless "{pwsh}" -NoProfile -File "{script}"'
+)
+VISIBLE_TASK = TASK_XML.replace("COMMAND", "{pwsh}").replace(
+    "ARGUMENTS", '-NoProfile -WindowStyle Hidden -File "{script}"'
+)
+
 
 def desktop_settings(keep_running):
     return {
@@ -92,20 +112,7 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         return mock.Mock(returncode=0, stdout="", stderr="")
 
     def test_existing_matching_restart_task_skips_powershell_registration(self):
-        self.task_xml = (
-            '<?xml version="1.0" encoding="UTF-16"?>'
-            '<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
-            "<Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>"
-            "<Settings>"
-            "<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
-            "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
-            "</Settings>"
-            "<Actions><Exec>"
-            "<Command>{pwsh}</Command>"
-            '<Arguments>-NoProfile -WindowStyle Hidden -File "{script}"</Arguments>'
-            "</Exec></Actions>"
-            "</Task>"
-        )
+        self.task_xml = HIDDEN_TASK
 
         code, _, _ = self.run_main(desktop_settings(True))
 
@@ -114,15 +121,19 @@ class KeepPaseoDaemonTest(unittest.TestCase):
         self.assertEqual(self.commands[0][0], "schtasks")
 
     def test_missing_or_mismatched_restart_task_registers_via_powershell(self):
-        self.task_xml = ""
+        for name, task_xml in (("missing", ""), ("opens a window", VISIBLE_TASK)):
+            with self.subTest(name):
+                self.task_xml = task_xml
+                self.commands.clear()
 
-        code, _, _ = self.run_main(desktop_settings(True))
+                code, _, _ = self.run_main(desktop_settings(True))
 
-        self.assertEqual(code, 0)
-        self.assertEqual(len(self.commands), 2)
-        self.assertEqual(self.commands[0][0], "schtasks")
-        self.assertEqual(Path(self.commands[1][0]).name, "pwsh.exe")
-        self.assertIn("-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries", self.commands[1][3])
+                self.assertEqual(code, 0)
+                self.assertEqual(len(self.commands), 2)
+                self.assertEqual(self.commands[0][0], "schtasks")
+                self.assertEqual(Path(self.commands[1][0]).name, "pwsh.exe")
+                self.assertIn("-Execute 'conhost.exe' -Argument '--headless ", self.commands[1][3])
+                self.assertIn("-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries", self.commands[1][3])
 
     def test_paseo_starts_at_logon_and_its_settings_are_left_to_the_app(self):
         code, _, saved = self.run_main()
