@@ -55,7 +55,7 @@
 ## Tests & Deliverables
 
 - Reproduce bugs and verify fixes through the real user entry point (app, CLI, or daemon), never solely via internal-function scripts or unit tests.
-- On Windows, tests and background programs must not open a window on the user's desktop. Start console programs with `CREATE_NO_WINDOW` or `windowsHide: true`, including every child started by a detached process. Tests that start a Paseo daemon need `@getpaseo/cli` 0.22.1 or later. Tests that need a real window or mouse run in the child session.
+- On Windows, tests and background programs must not open a window on the user's desktop. Start console programs with `CREATE_NO_WINDOW` or `windowsHide: true`, including every child started by a detached process. Tests that start a Paseo daemon need `@getpaseo/cli` 0.22.1 or later. Tests that need a real window or mouse run in the child session (command: `~/.agents/ominibrain/notes/workspace.md`).
 - Before fixing a bug, write the cause chain from the user action to the symptom with `file:line`, ending in code we own, and compare it with a working case of the same feature; for non-trivial bugs, have a reviewer check the chain before implementing.
 - Stop and report before a fix that patches a vendored library, adds a new flag or mode, or fixes a cross-platform bug with a platform-specific setting; first list the in-repo alternatives and the evidence ruling each out.
 - Fix the code, not the check: never skip a test, loosen a threshold, add a lint or type ignore, or edit an expected value just to make a failing check pass; if the check itself is wrong, say why and ask first.
