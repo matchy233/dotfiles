@@ -99,5 +99,12 @@ Library/Application Support
 .profile
 {{- end }}
 {{- end }}
+{{- if eq .chezmoi.os "linux" }}
+.terminfo/78
+{{- else if eq .chezmoi.os "darwin" }}
+.terminfo/x
+{{- else }}
+.terminfo
+{{- end }}
 **/__pycache__
 **/__pycache__/**
