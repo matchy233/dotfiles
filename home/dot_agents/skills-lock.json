@@ -119,6 +119,14 @@
       "computedHash": "eaacabc9a2c7a1a674334a4e01e5900a6f7a764d405237ce17d4e4200cf528be",
       "installMode": "copy"
     },
+    "inline-genui": {
+      "source": "matchy233/skills",
+      "commit": "a15a050e8a7aeb0c60ac2e4c4818d51a88bdfa07",
+      "sourceType": "github",
+      "skillPath": "skills/inline-genui/SKILL.md",
+      "computedHash": "07165c5b10550a59f345a610548a9fa0aefaa5d0dcf794f2621227d0c03bcff5",
+      "installMode": "copy"
+    },
     "interrogate": {
       "source": "cursor/plugins",
       "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
