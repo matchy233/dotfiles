@@ -2,7 +2,9 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -232,6 +234,39 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("t3-themes", output)
         self.assertNotIn("retired-plugin", output)
+
+
+@unittest.skipUnless(shutil.which("chezmoi"), "applies with the real chezmoi")
+class GenuiPreferencesTest(unittest.TestCase):
+    def apply(self, home, role):
+        subprocess.run(
+            ["chezmoi", "--source", str(ROOT), "--destination", str(home),
+             "--cache", str(home / ".cache/chezmoi"),
+             "--persistent-state", str(home / ".local/state/chezmoi.boltdb"),
+             "--override-data", json.dumps({"role": role}),
+             "apply", "--no-tty", "--exclude=scripts", str(home / ".paseo")],
+            stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True,
+        )
+
+    def test_instructions_start_off_and_a_later_choice_survives_apply(self):
+        for role in ("dev", "desktop"):
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                preferences = home / ".paseo/plugin-settings/genui/preferences.json"
+
+                self.apply(home, role)
+                self.assertEqual(
+                    json.loads(preferences.read_text(encoding="utf-8")),
+                    {"version": 1, "values": {"autoInstructions": False}},
+                )
+
+                # Paseo replaces the file with a new one that only the user can read.
+                chosen = '{"version":1,"values":{"autoInstructions":true}}'
+                preferences.unlink()
+                preferences.write_text(chosen, encoding="utf-8")
+                preferences.chmod(0o600)
+                self.apply(home, role)
+                self.assertEqual(preferences.read_text(encoding="utf-8"), chosen)
 
 
 if __name__ == "__main__":
