@@ -54,11 +54,13 @@ class SourceConfigTest(unittest.TestCase):
             check=True,
             capture_output=True,
         ).stdout.split(b"\0")
-        entries = [
-            (relative.decode(), (ROOT / relative.decode()).read_text(encoding="utf-8"))
-            for relative in tracked_files
-            if relative and not relative.endswith(b".age")
-        ]
+        entries = []
+        for relative in tracked_files:
+            if not relative or relative.endswith(b".age"):
+                continue
+            content = (ROOT / relative.decode()).read_bytes()
+            if b"\0" not in content:
+                entries.append((relative.decode(), content.decode("utf-8")))
         self.assertEqual(check_personal_home_paths(entries), [])
 
     def test_local_only_source_paths_are_gitignored(self) -> None:
