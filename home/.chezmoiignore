@@ -4,6 +4,8 @@ AppData
 Documents
 .config/*
 !.config/starship.toml
+!.config/campus-vpn
+!.config/campus-vpn/**
 !.config/fsh
 !.config/fsh/**
 !.config/fontconfig

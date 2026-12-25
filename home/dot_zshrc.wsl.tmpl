@@ -26,5 +26,16 @@ elif [[ -n $_win_scoop && -x "$_win_scoop/apps/1password-cli/current/op.exe" ]];
 fi
 unset _win_mise_op _win_scoop
 
+# Inherit Windows Clash Verge Rev proxy over mirrored loopback in SSH-into-WSL sessions
+# where WSL autoProxy env injection does not run; skip silently if port 7897 is closed.
+if [[ -z "${http_proxy:-}${HTTP_PROXY:-}" ]] && command -v nc >/dev/null 2>&1 && nc -z -w 1 127.0.0.1 7897 2>/dev/null; then
+    export http_proxy="http://127.0.0.1:7897"
+    export https_proxy="http://127.0.0.1:7897"
+    export HTTP_PROXY="$http_proxy"
+    export HTTPS_PROXY="$https_proxy"
+    export no_proxy="localhost,127.0.0.1,::1,100.64.0.0/10,.ts.net,vpn.cmu.edu,sslvpn.ethz.ch"
+    export NO_PROXY="$no_proxy"
+fi
+
 {{- end }}
 {{- end }}
