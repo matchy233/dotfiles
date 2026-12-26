@@ -1,7 +1,7 @@
 # System package manager inventory, by tier.
 #
 # Ownership rule:
-#   - System managers (winget / scoop / zb / apt): bootstrap chain (git, chezmoi,
+#   - System managers (winget / scoop / brew / apt): bootstrap chain (git, chezmoi,
 #     mise, age, Windows pwsh 7), OS-library/system-integrated CLIs (gpg,
 #     pinentry-mac, vim, tmux, btop, ffmpeg, 7zip, vs-build-tools, build-essential),
 #     and GUI desktop apps.
@@ -14,7 +14,7 @@
 # A missing installer field means the package is not installed that way:
 #   scoop / winget: Windows
 #   apt: Ubuntu package
-#   brew: macOS formula, installed with zerobrew
+#   brew: macOS formula, installed with Homebrew
 #   installer: official user-level Unix installer
 #
 # Tiers by machine role (.chezmoi.toml.tmpl):
@@ -23,7 +23,7 @@
 #   desktop -> desktop role, Windows   (GUI apps; run `python ~/.local/bin/install-packages.py --desktop`
 #                                       yourself because many open and ask you to log in.
 #                                       macOS desktops also install Winc via its official download,
-#                                       never scoop or zb.)
+#                                       never scoop or brew.)
 #
 # Not listed here on purpose:
 #   age     run_before_00-install-age.py (needed before chezmoi decrypts anything)

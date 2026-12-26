@@ -57,7 +57,7 @@ BODY_FILE_FLAGS = {"--body-file", "-F"}
 PUBLIC_USERS = {"git"}
 MISE_SHIMS = "AppData/Local/mise/shims" if os.name == "nt" else ".local/share/mise/shims"
 FALLBACK_BIN_DIRS = (MISE_SHIMS, ".local/bin")
-DARWIN_BIN_DIRS = ("/opt/zerobrew/bin", "/usr/local/bin")
+DARWIN_BIN_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
 
 
 def _find_tool(name: str) -> str:

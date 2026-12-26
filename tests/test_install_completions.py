@@ -196,7 +196,7 @@ class InstallCompletionsTest(unittest.TestCase):
                 self.assertLess(linux_dirs.index(str(home / ".local/share/mise/shims")), linux_dirs.index(str(home / ".local/bin")))
 
                 darwin_dirs = module._search_path(home, "darwin").split(":")
-                self.assertIn("/opt/zerobrew/bin", darwin_dirs)
+                self.assertIn("/opt/homebrew/bin", darwin_dirs)
                 self.assertIn("/Applications/Tailscale.app/Contents/MacOS", darwin_dirs)
                 self.assertLess(darwin_dirs.index(str(home / ".local/share/mise/shims")), darwin_dirs.index(str(home / ".local/bin")))
 

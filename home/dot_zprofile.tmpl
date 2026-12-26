@@ -1,1 +1,5 @@
+if [[ -x /opt/homebrew/bin/brew ]]; then
+    export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+fi
 {{ includeTemplate "darwin-user-bin-first" . -}}
+typeset -U path PATH

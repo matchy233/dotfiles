@@ -80,7 +80,7 @@ def build_launchd_plist(home, python_exe, sync_py, repo):
     path_env = ":".join([
         f"{home}/.local/bin",
         f"{home}/.local/share/mise/shims",
-        "/opt/zerobrew/bin",
+        "/opt/homebrew/bin",
         "/usr/local/bin",
         "/usr/bin",
         "/bin",

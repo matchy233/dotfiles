@@ -43,11 +43,11 @@ def install_windows():
 
 
 def install_darwin():
-    fallbacks = [str(Path.home() / ".local/bin"), "/opt/zerobrew/bin"]
+    fallbacks = [str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]
     search_path = os.pathsep.join([os.environ.get("PATH", ""), *fallbacks])
-    zb = shutil.which("zb", path=search_path)
-    if zb:
-        subprocess.run([zb, "install", "age"], check=False)
+    brew = shutil.which("brew", path=search_path)
+    if brew:
+        subprocess.run([brew, "install", "age"], check=False)
 
 
 def install_linux():

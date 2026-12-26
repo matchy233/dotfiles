@@ -12,7 +12,7 @@ import sys
 from typing import Callable
 
 VERSION = {{ .python.version | quote }}
-DARWIN_UV_DIRS = ("/opt/zerobrew/bin",)
+DARWIN_UV_DIRS = ("/opt/homebrew/bin",)
 
 
 def find_uv(home: Path) -> str | None:

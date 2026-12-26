@@ -1,16 +1,14 @@
 export PYTHONUTF8=1
 {{ if eq .chezmoi.os "darwin" -}}
-export ZEROBREW_DIR="${ZEROBREW_DIR:-$HOME/.zerobrew}"
-export ZEROBREW_BIN="${ZEROBREW_BIN:-$HOME/.zerobrew/bin}"
-export ZEROBREW_ROOT="${ZEROBREW_ROOT:-/opt/zerobrew}"
-export ZEROBREW_PREFIX="${ZEROBREW_PREFIX:-/opt/zerobrew}"
-export PKG_CONFIG_PATH="$ZEROBREW_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-if [ -z "${SSL_CERT_FILE:-}" ] && [ -f "$ZEROBREW_PREFIX/opt/ca-certificates/share/ca-certificates/cacert.pem" ]; then
-    export SSL_CERT_FILE="$ZEROBREW_PREFIX/opt/ca-certificates/share/ca-certificates/cacert.pem"
-    export CURL_CA_BUNDLE="${CURL_CA_BUNDLE:-$SSL_CERT_FILE}"
-fi
+export HOMEBREW_PREFIX="/opt/homebrew"
+export HOMEBREW_CELLAR="/opt/homebrew/Cellar"
+export HOMEBREW_REPOSITORY="/opt/homebrew"
+export HOMEBREW_NO_ANALYTICS=1
+export HOMEBREW_NO_ENV_HINTS=1
+export HOMEBREW_NO_GITHUB_API=1
+export HOMEBREW_CLEANUP_MAX_AGE_DAYS=30
 export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"
-for _dir in "$PNPM_HOME/bin" "$ZEROBREW_BIN" /opt/zerobrew/bin "$HOME/.local/share/mise/shims"; do
+for _dir in "$PNPM_HOME/bin" /opt/homebrew/sbin /opt/homebrew/bin "$HOME/.local/share/mise/shims"; do
 {{- else -}}
 export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
 for _dir in "$PNPM_HOME/bin" "$HOME/.local/share/mise/shims"; do

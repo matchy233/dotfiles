@@ -852,7 +852,7 @@ class SkillInstallerTest(unittest.TestCase):
                 "darwin",
                 PurePosixPath("/Users/me"),
                 {"PATH": "/tmp/evil:/usr/bin:/bin"},
-                "/opt/zerobrew/bin",
+                "/opt/homebrew/bin",
                 ":",
                 "/tmp/evil",
             ),

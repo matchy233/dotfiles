@@ -20,9 +20,9 @@ Chezmoi repository (`home/` is the source root via `.chezmoiroot`).
 
 ## New Machine
 
-1. Install `git`, `chezmoi`, and `python3` (plus `scoop` on Windows or [zerobrew](https://zerobrew.rs) on macOS for CLI packages).
+1. Install `git`, `chezmoi`, and `python3` (plus `scoop` on Windows or [Homebrew](https://brew.sh) on macOS for CLI packages).
    - `mise` installs `uv`, not `python`; after apply, `home/.chezmoiscripts/run_onchange_after_96-install-default-python.py.tmpl` runs `uv python install <version> --default` into `~/.local/bin`. System `python3` is needed up front because the `run_*` scripts use it.
-2. Place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1...`), which chezmoi's built-in age cannot read; `home/.chezmoiscripts/run_before_00-install-age.py` installs `age` 1.3 or newer (scoop on Windows, zerobrew on macOS, or the official release into `~/.local/bin` on Linux, which must be on `PATH`). Without the key, apply still runs, while encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, initial ominibrain clone via `home/.chezmoiscripts/run_after_98-sync-ominibrain.py`, bell sound, Windows cursors) are skipped or unavailable.
+2. Place your age private key at `~/age-key.txt`. The key is post-quantum (`AGE-SECRET-KEY-PQ-1...`), which chezmoi's built-in age cannot read; `home/.chezmoiscripts/run_before_00-install-age.py` installs `age` 1.3 or newer (scoop on Windows, Homebrew on macOS, or the official release into `~/.local/bin` on Linux, which must be on `PATH`). Without the key, apply still runs, while encrypted targets (Git identity/signing, SSH config and fleet host keys, Paseo host registration, initial ominibrain clone via `home/.chezmoiscripts/run_after_98-sync-ominibrain.py`, bell sound, Windows cursors) are skipped or unavailable.
 3. Initialize without applying:
 
    ```sh

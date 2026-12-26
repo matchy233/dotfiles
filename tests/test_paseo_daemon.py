@@ -430,7 +430,7 @@ class LaunchAgentTest(unittest.TestCase):
                 "/Users/someone/.local/share/paseo/npm/bin", "/Users/someone/.local/share/mise/shims",
                 "/Users/someone/.local/bin", "/Users/someone/.pi/agent/bin",
                 "/Users/someone/.cargo/bin", "/Users/someone/.pixi/bin",
-                "/opt/zerobrew/bin", "/Users/someone/Library/pnpm/bin",
+                "/opt/homebrew/bin", "/Users/someone/Library/pnpm/bin",
                 "/usr/local/bin", "/usr/bin", "/bin",
             ],
         )

@@ -27,7 +27,6 @@ COMPLETION_TOOLS: tuple[tuple[str, str, tuple[str, ...] | None, tuple[str, ...] 
     ("op", "op", ("completion", "zsh"), ("completion", "powershell")),
     ("typst", "typst", ("completions", "zsh"), ("completions", "powershell")),
     ("docker", "docker", ("completion", "zsh"), ("completion", "powershell")),
-    ("zb", "zb", ("completion", "zsh"), ("completion", "powershell")),
     ("lazygit", "lazygit", ("completion", "zsh"), ("completion", "powershell")),
     ("tailscale", "tailscale", ("completion", "zsh"), ("completion", "powershell")),
     ("colima", "colima", ("completion", "zsh"), ("completion", "powershell")),
@@ -59,7 +58,7 @@ def _search_path(home: Path, platform_name: str) -> str:
         ])
         if platform_name == "darwin":
             entries.extend([
-                "/opt/zerobrew/bin",
+                "/opt/homebrew/bin",
                 "/usr/local/bin",
                 "/Applications/Tailscale.app/Contents/MacOS",
             ])

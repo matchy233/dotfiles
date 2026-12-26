@@ -8,7 +8,8 @@ from pathlib import Path
 
 
 DARWIN_BIN_DIRS = (
-    "/opt/zerobrew/bin",
+    "/opt/homebrew/bin",
+    "/opt/homebrew/sbin",
     "/usr/local/bin",
 )
 
@@ -36,27 +37,27 @@ def _installed_packages(command: list[str]) -> set[str]:
     }
 
 
-def _bootstrap_zerobrew() -> str | None:
-    zb = shutil.which("zb")
-    if zb:
-        return zb
+def _bootstrap_homebrew() -> str | None:
+    brew = shutil.which("brew")
+    if brew:
+        return brew
     if sys.stdin.isatty():
         subprocess.run(
-            ["bash", "-c", "curl -fsSL https://zerobrew.rs/install | bash"],
+            ["bash", "-c", "curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh | bash"],
             check=False,
         )
-        return shutil.which("zb")
-    print("Install zerobrew first:")
-    print("  curl -fsSL https://zerobrew.rs/install | bash")
+        return shutil.which("brew")
+    print("Install Homebrew first:")
+    print('  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"')
     return None
 
 
-def _install_formulas(formulas: list[str], zb: str) -> list[str]:
-    installed = _installed_packages([zb, "list"])
+def _install_formulas(formulas: list[str], brew: str) -> list[str]:
+    installed = _installed_packages([brew, "list", "--formula", "-1"])
     return [
         formula
         for formula in formulas
-        if formula not in installed and subprocess.run([zb, "install", formula], check=False).returncode != 0
+        if formula not in installed and subprocess.run([brew, "install", formula], check=False).returncode != 0
     ]
 
 
@@ -85,8 +86,8 @@ def install_darwin_packages(home: Path, role: str, packages: list[dict]) -> None
     use_darwin_path(home)
     (home / ".local/bin").mkdir(parents=True, exist_ok=True)
     formulas = [e["brew"] for e in packages if e.get("brew")]
-    zb = _bootstrap_zerobrew()
-    missing = _install_formulas(formulas, zb) if zb else formulas
+    brew = _bootstrap_homebrew()
+    missing = _install_formulas(formulas, brew) if brew else formulas
     _install_standalone_tools(home, packages)
     if missing:
-        raise SystemExit(f"zb packages still missing, apply again to retry: {shlex.join(missing)}")
+        raise SystemExit(f"brew packages still missing, apply again to retry: {shlex.join(missing)}")

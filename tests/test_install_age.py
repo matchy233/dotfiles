@@ -100,10 +100,10 @@ class InstallAgeTest(unittest.TestCase):
         self.assertEqual(self.apply(machine, "win32"), "")
         self.assertEqual(machine.commands, [["scoop", "bucket", "add", "extras"], ["scoop", "install", "age"]])
 
-    def test_new_mac_installs_with_zerobrew(self) -> None:
-        machine = Machine(self.home, {"zb": ""})
+    def test_new_mac_installs_with_homebrew(self) -> None:
+        machine = Machine(self.home, {"brew": ""})
         self.assertEqual(self.apply(machine, "darwin"), "")
-        self.assertEqual(machine.commands, [["zb", "install", "age"]])
+        self.assertEqual(machine.commands, [["brew", "install", "age"]])
 
     def test_linux_replaces_the_old_apt_age_with_the_verified_release(self) -> None:
         machine = Machine(self.home, {"age": "1.2.1"})

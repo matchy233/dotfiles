@@ -1816,7 +1816,7 @@ def _trusted_tool_dirs(root: PurePath, platform: str) -> List[str]:
             ]
         )
         if platform == "darwin":
-            candidates.append("/opt/zerobrew/bin")
+            candidates.append("/opt/homebrew/bin")
         else:
             candidates.append(str(root_posix / ".nvs/default/bin"))
         candidates.extend(["/usr/local/bin", "/usr/bin", "/bin"])
