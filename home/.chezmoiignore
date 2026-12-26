@@ -74,6 +74,7 @@ Documents
 {{- end }}
 {{- if or (eq .chezmoi.os "linux") (ne $role "desktop") }}
 .local/bin/install-fonts.py
+.chezmoiscripts/mozilla-user-js.py
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
 {{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
