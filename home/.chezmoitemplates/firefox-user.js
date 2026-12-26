@@ -101,7 +101,7 @@ user_pref("services.sync.prefs.sync.sidebar.visibility", true);
 user_pref("services.sync.prefs.sync.sidebar.expandOnHover", true);
 user_pref("services.sync.prefs.sync.sidebar.revamp", true);
 
-// 9. Use Sarasa UI / Mono for sans-serif, monospace, and CJK fallbacks; enable userContent.css
+// 9. Use Sarasa UI/Mono for sans/mono and Charter/Source Han Serif SC for serif; enable userContent.css
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("font.name.sans-serif.x-western", "Sarasa UI SC");
 user_pref("font.name.sans-serif.x-unicode", "Sarasa UI SC");
@@ -131,3 +131,9 @@ user_pref("font.name-list.monospace.zh-TW", "Sarasa Mono TC, Sarasa Mono HC, Sar
 user_pref("font.name-list.monospace.zh-HK", "Sarasa Mono HC, Sarasa Mono TC, Sarasa Mono SC, Sarasa Mono J, Sarasa Mono K");
 user_pref("font.name-list.monospace.ja", "Sarasa Mono J, Sarasa Mono SC, Sarasa Mono TC, Sarasa Mono K");
 user_pref("font.name-list.monospace.ko", "Sarasa Mono K, Sarasa Mono SC, Sarasa Mono TC, Sarasa Mono J");
+user_pref("font.name.serif.x-western", "Charter");
+user_pref("font.name.serif.x-unicode", "Charter");
+user_pref("font.name.serif.zh-CN", "Source Han Serif SC");
+user_pref("font.name-list.serif.x-western", "Charter, Source Han Serif SC");
+user_pref("font.name-list.serif.x-unicode", "Charter, Source Han Serif SC");
+user_pref("font.name-list.serif.zh-CN", "Source Han Serif SC, Charter");
