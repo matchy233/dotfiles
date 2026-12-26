@@ -64,6 +64,7 @@ packages:
   desktop:
     - {name: VS Code, winget: Microsoft.VisualStudioCode}
     - {name: Firefox, winget: Mozilla.Firefox, login: true}
+    - {name: Helium, winget: ImputNet.Helium}
     - {name: Thunderbird, winget: Mozilla.Thunderbird, login: true}
     # Never install Winc via scoop (breaks auto-update); every desktop uses Winc.
     - {name: Winc, winget: DEEIX-AI.Winc, login: true}
