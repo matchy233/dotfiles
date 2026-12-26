@@ -92,3 +92,11 @@ user_pref("browser.ipProtection.blockIPProtectionCallouts", true);
 user_pref("browser.vpn_promo.enabled", false);
 user_pref("browser.contentblocking.report.hide_vpn_banner", true);
 user_pref("identity.fxaccounts.toolbar.pxiToolbarEnabled.vpnEnabled", false);
+
+// 8. Sync sidebar layout and enabled tools/extensions via Firefox Sync
+user_pref("services.sync.prefs.sync.sidebar.main.tools", true);
+user_pref("services.sync.prefs.sync.sidebar.verticalTabs", true);
+user_pref("services.sync.prefs.sync.sidebar.position_start", true);
+user_pref("services.sync.prefs.sync.sidebar.visibility", true);
+user_pref("services.sync.prefs.sync.sidebar.expandOnHover", true);
+user_pref("services.sync.prefs.sync.sidebar.revamp", true);
