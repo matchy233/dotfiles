@@ -30,7 +30,7 @@ def mise_tools(os_name: str, role: str, release: str = "generic") -> dict:
 
 WSL = "microsoft-standard-WSL2"
 COMMON_BASE = {
-    "node", "pnpm", "uv", "starship", "delta", "gitleaks", "lazygit",
+    "node", "pnpm", "uv", "starship", "delta", "gitleaks",
     "gh", "fzf", "ripgrep", "fd", "bat", "jq", "zoxide",
 }
 DEV_TOOLS = {"pixi", "typst", "claude", "codex", "pi", "agy"}

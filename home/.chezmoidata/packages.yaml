@@ -6,7 +6,7 @@
 #     pinentry-mac, vim, tmux, btop, ffmpeg, 7zip, vs-build-tools, build-essential),
 #     and GUI desktop apps.
 #   - mise (dot_config/mise/config.toml.tmpl): cross-platform runtimes, standalone
-#     single-binary CLIs (pnpm, uv, starship, delta, gitleaks, lazygit, gh, fzf,
+#     single-binary CLIs (pnpm, uv, starship, delta, gitleaks, gh, fzf,
 #     ripgrep, fd, bat, jq, zoxide, op outside WSL, pixi, typst), and coding agent
 #     CLIs (claude, codex, pi, agy).
 #   - Specialised managers: rustup (official installer), default python (uv).

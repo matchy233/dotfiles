@@ -27,7 +27,6 @@ COMPLETION_TOOLS: tuple[tuple[str, str, tuple[str, ...] | None, tuple[str, ...] 
     ("op", "op", ("completion", "zsh"), ("completion", "powershell")),
     ("typst", "typst", ("completions", "zsh"), ("completions", "powershell")),
     ("docker", "docker", ("completion", "zsh"), ("completion", "powershell")),
-    ("lazygit", "lazygit", ("completion", "zsh"), ("completion", "powershell")),
     ("tailscale", "tailscale", ("completion", "zsh"), ("completion", "powershell")),
     ("colima", "colima", ("completion", "zsh"), ("completion", "powershell")),
     ("limactl", "limactl", ("completion", "zsh"), ("completion", "powershell")),

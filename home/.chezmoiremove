@@ -12,3 +12,7 @@
 .agents/skills/poteto-help
 .pi/agent/instructions/deepseek.md
 .condarc
+.config/lazygit/config.yml
+AppData/Local/lazygit/config.yml
+.local/share/zsh/site-functions/_lazygit
+.local/share/zsh/site-functions/_zb

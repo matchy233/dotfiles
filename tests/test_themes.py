@@ -22,7 +22,6 @@ THEMED = {
     "dot_config/fsh/overlay.ini.tmpl": None,
     "dot_config/zsh/theme.zsh.tmpl": None,
     "dot_config/tmux/tmux.conf.tmpl": None,
-    "dot_config/lazygit/config.yml.tmpl": None,
     "dot_config/powershell/theme.ps1.tmpl": None,
     "dot_codex/themes/chezmoi.tmTheme.tmpl": ET.fromstring,
     "dot_agents/claude/themes/chezmoi.json.tmpl": json.loads,
