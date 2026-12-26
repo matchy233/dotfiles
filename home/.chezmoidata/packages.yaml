@@ -63,6 +63,8 @@ packages:
     - {name: 7zip, scoop: 7zip, apt: 7zip-standalone, brew: sevenzip}
   desktop:
     - {name: VS Code, winget: Microsoft.VisualStudioCode}
+    - {name: Firefox, winget: Mozilla.Firefox, login: true}
+    - {name: Thunderbird, winget: Mozilla.Thunderbird, login: true}
     # Never install Winc via scoop (breaks auto-update); every desktop uses Winc.
     - {name: Winc, winget: DEEIX-AI.Winc, login: true}
     - {name: Windows Terminal, winget: Microsoft.WindowsTerminal}
