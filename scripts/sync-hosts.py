@@ -53,7 +53,8 @@ $env:CHEZMOI_SYNC_REMOTE = '1'
 @SYNC@
 Set-Content -Path "$env:TEMP\chezmoi-sync-hosts.done" -Value $LASTEXITCODE
 '@
-$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c pwsh.exe -NoProfile -File `"$inner`" > `"$log`" 2>&1"
+# Running cmd.exe/pwsh directly in an interactive task opens Windows Terminal.
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless cmd.exe /c pwsh.exe -NoProfile -File `"$inner`" > `"$log`" 2>&1"
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
