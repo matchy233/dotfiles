@@ -1,0 +1,32 @@
+/* Override hard-coded Latin-only monospace stacks so mixed CJK stays aligned. */
+code,
+pre,
+kbd,
+samp {
+  font-family: "Sarasa Mono SC", "Sarasa Mono TC", "Sarasa Mono HC", "Sarasa Mono J", "Sarasa Mono K", monospace !important;
+}
+
+code:lang(zh-TW), code:lang(zh-Hant),
+pre:lang(zh-TW), pre:lang(zh-Hant),
+kbd:lang(zh-TW), kbd:lang(zh-Hant),
+samp:lang(zh-TW), samp:lang(zh-Hant) {
+  font-family: "Sarasa Mono TC", "Sarasa Mono HC", "Sarasa Mono SC", "Sarasa Mono J", "Sarasa Mono K", monospace !important;
+}
+
+code:lang(zh-HK), pre:lang(zh-HK), kbd:lang(zh-HK), samp:lang(zh-HK) {
+  font-family: "Sarasa Mono HC", "Sarasa Mono TC", "Sarasa Mono SC", "Sarasa Mono J", "Sarasa Mono K", monospace !important;
+}
+
+code:lang(ja), pre:lang(ja), kbd:lang(ja), samp:lang(ja) {
+  font-family: "Sarasa Mono J", "Sarasa Mono SC", "Sarasa Mono TC", "Sarasa Mono K", monospace !important;
+}
+
+code:lang(ko), pre:lang(ko), kbd:lang(ko), samp:lang(ko) {
+  font-family: "Sarasa Mono K", "Sarasa Mono SC", "Sarasa Mono TC", "Sarasa Mono J", monospace !important;
+}
+
+@-moz-document domain("github.com") {
+  :root {
+    --fontStack-monospace: "Sarasa Mono SC", "Sarasa Mono TC", "Sarasa Mono HC", "Sarasa Mono J", "Sarasa Mono K", monospace !important;
+  }
+}

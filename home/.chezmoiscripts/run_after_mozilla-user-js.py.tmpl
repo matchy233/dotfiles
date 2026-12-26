@@ -2,6 +2,7 @@
 {{ include ".chezmoitemplates/sync-mozilla-profiles.py" }}
 
 FIREFOX_USER_JS = {{ include ".chezmoitemplates/firefox-user.js" | quote }}
+FIREFOX_USER_CONTENT_CSS = {{ include ".chezmoitemplates/firefox-userContent.css" | quote }}
 THUNDERBIRD_USER_JS = {{ include ".chezmoitemplates/thunderbird-user.js" | quote }}
 
 if __name__ == "__main__":
@@ -9,7 +10,10 @@ if __name__ == "__main__":
     sys.exit(
         run_cli(
             {
-                "firefox": {"user.js": FIREFOX_USER_JS},
+                "firefox": {
+                    "user.js": FIREFOX_USER_JS,
+                    "chrome/userContent.css": FIREFOX_USER_CONTENT_CSS,
+                },
                 "thunderbird": {"user.js": THUNDERBIRD_USER_JS},
             },
             home=Path({{ .chezmoi.homeDir | quote }}),

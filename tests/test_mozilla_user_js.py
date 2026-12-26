@@ -16,6 +16,7 @@ ROOT = Path(__file__).absolute().parents[1]
 SCRIPT = ROOT / "home/.chezmoitemplates/sync-mozilla-profiles.py"
 TEMPLATE = ROOT / "home/.chezmoiscripts/run_after_mozilla-user-js.py.tmpl"
 FIREFOX_USER_JS = ROOT / "home/.chezmoitemplates/firefox-user.js"
+FIREFOX_USER_CONTENT_CSS = ROOT / "home/.chezmoitemplates/firefox-userContent.css"
 THUNDERBIRD_USER_JS = ROOT / "home/.chezmoitemplates/thunderbird-user.js"
 USER_PREF = re.compile(r'^user_pref\("([^"]+)",\s*(?:true|false|-?\d+|"(?:[^"\\]|\\.)*")\);$')
 
@@ -193,6 +194,10 @@ class SyncMozillaProfilesTest(unittest.TestCase):
             self.assertEqual(
                 (ff_profile / "user.js").read_text(encoding="utf-8"),
                 FIREFOX_USER_JS.read_text(encoding="utf-8"),
+            )
+            self.assertEqual(
+                (ff_profile / "chrome/userContent.css").read_text(encoding="utf-8"),
+                FIREFOX_USER_CONTENT_CSS.read_text(encoding="utf-8"),
             )
             self.assertEqual(
                 (tb_profile / "user.js").read_text(encoding="utf-8"),
