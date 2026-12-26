@@ -41,15 +41,26 @@ class SyncMozillaProfilesTest(unittest.TestCase):
             tb_active = _make_profile(tb_root, "ddd.default-release")
             (ff_root / "not-a-dir").write_text("x", encoding="utf-8")
 
-            configs = {"firefox": "// ff\n", "thunderbird": "// tb\n"}
+            configs = {
+                "firefox": {"user.js": "// ff\n", "chrome/userContent.css": "/* css */\n"},
+                "thunderbird": {"user.js": "// tb\n"},
+            }
             changed = mod.sync_mozilla_profiles(configs, home=home, platform="darwin")
 
             self.assertEqual(
                 changed,
-                [ff_active / "user.js", ff_second / "user.js", tb_active / "user.js"],
+                [
+                    ff_active / "user.js",
+                    ff_active / "chrome/userContent.css",
+                    ff_second / "user.js",
+                    ff_second / "chrome/userContent.css",
+                    tb_active / "user.js",
+                ],
             )
             self.assertEqual((ff_active / "user.js").read_text(encoding="utf-8"), "// ff\n")
+            self.assertEqual((ff_active / "chrome/userContent.css").read_text(encoding="utf-8"), "/* css */\n")
             self.assertEqual((ff_second / "user.js").read_text(encoding="utf-8"), "// ff\n")
+            self.assertEqual((ff_second / "chrome/userContent.css").read_text(encoding="utf-8"), "/* css */\n")
             self.assertEqual((tb_active / "user.js").read_text(encoding="utf-8"), "// tb\n")
             self.assertFalse((ff_unused / "user.js").exists())
 
@@ -63,7 +74,7 @@ class SyncMozillaProfilesTest(unittest.TestCase):
             ff_custom = _make_profile(custom_appdata / "Mozilla/Firefox/Profiles", "p1.default-release")
             tb_default = _make_profile(home / "AppData/Roaming/Thunderbird/Profiles", "p2.default-release")
 
-            configs = {"firefox": "// ff\n", "thunderbird": "// tb\n"}
+            configs = {"firefox": {"user.js": "// ff\n"}, "thunderbird": {"user.js": "// tb\n"}}
             changed_custom = mod.sync_mozilla_profiles(
                 configs, home=home, platform="win32", appdata=custom_appdata
             )
@@ -81,11 +92,15 @@ class SyncMozillaProfilesTest(unittest.TestCase):
             ff_active = _make_profile(
                 home / "Library/Application Support/Firefox/Profiles", "aaa.default-release"
             )
-            configs = {"firefox": "// ff\n", "thunderbird": "// tb\n"}
+            configs = {
+                "firefox": {"user.js": "// ff\n", "chrome/userContent.css": "/* css */\n"},
+                "thunderbird": {"user.js": "// tb\n"},
+            }
 
             planned = mod.sync_mozilla_profiles(configs, home=home, platform="darwin", dry_run=True)
-            self.assertEqual(planned, [ff_active / "user.js"])
+            self.assertEqual(planned, [ff_active / "user.js", ff_active / "chrome/userContent.css"])
             self.assertFalse((ff_active / "user.js").exists())
+            self.assertFalse((ff_active / "chrome").exists())
             self.assertEqual(mod.sync_mozilla_profiles(configs, home=home, platform="linux"), [])
 
     def test_updates_drifted_user_js_and_cli_diff_reports_status(self) -> None:
@@ -96,19 +111,24 @@ class SyncMozillaProfilesTest(unittest.TestCase):
                 home / "Library/Application Support/Firefox/Profiles", "aaa.default-release"
             )
             (ff_active / "user.js").write_text("// old\n", encoding="utf-8")
-            configs = {"firefox": "// new\n"}
+            configs = {"firefox": {"user.js": "// new\n", "chrome/userContent.css": "/* css */\n"}}
 
             buf = io.StringIO()
             with redirect_stdout(buf):
                 self.assertEqual(mod.run_cli(configs, home=home, argv=["--diff"], platform="darwin"), 0)
-            self.assertEqual(buf.getvalue().strip(), str(ff_active / "user.js"))
+            self.assertEqual(
+                buf.getvalue().splitlines(),
+                [str(ff_active / "user.js"), str(ff_active / "chrome/userContent.css")],
+            )
             self.assertEqual((ff_active / "user.js").read_text(encoding="utf-8"), "// old\n")
+            self.assertFalse((ff_active / "chrome").exists())
 
             buf = io.StringIO()
             with redirect_stdout(buf):
                 self.assertEqual(mod.run_cli(configs, home=home, argv=[], platform="darwin"), 0)
             self.assertIn("updated", buf.getvalue())
             self.assertEqual((ff_active / "user.js").read_text(encoding="utf-8"), "// new\n")
+            self.assertEqual((ff_active / "chrome/userContent.css").read_text(encoding="utf-8"), "/* css */\n")
 
             buf = io.StringIO()
             with redirect_stdout(buf):

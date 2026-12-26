@@ -8,7 +8,10 @@ if __name__ == "__main__":
     appdata_env = os.environ.get("APPDATA")
     sys.exit(
         run_cli(
-            {"firefox": FIREFOX_USER_JS, "thunderbird": THUNDERBIRD_USER_JS},
+            {
+                "firefox": {"user.js": FIREFOX_USER_JS},
+                "thunderbird": {"user.js": THUNDERBIRD_USER_JS},
+            },
             home=Path({{ .chezmoi.homeDir | quote }}),
             appdata=Path(appdata_env) if appdata_env else None,
         )
