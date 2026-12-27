@@ -17,7 +17,7 @@ DEFAULT_RULES = """{{ include ".encrypted/clash-verge-defaults.yaml.age" | decry
 
 PROFILE_UID = "campus_vpn_local"
 PROTON_PROVIDER_FILENAME = "proton_wg_provider.yaml"
-QUICK_PROTON_COUNTRIES = ("US", "CH", "JP", "SG", "UK", "DE", "HK", "TW", "CA", "NL")
+QUICK_PROTON_COUNTRIES = ("US", "CH", "JP", "SG", "UK", "DE", "HK", "TW", "CA", "NL", "CN")
 
 
 @dataclass(frozen=True)
@@ -245,7 +245,6 @@ def render_profile(
     proton_rules: list[str] | None = None,
     proton_countries: set[str] | None = None,
 ) -> str:
-    has_proton = bool(proton_countries)
     lines = [
         "proxies:",
         "  - name: CMU-VPN",
@@ -265,8 +264,8 @@ def render_profile(
         "",
     ]
     proton_groups: list[str] = []
-    if has_proton:
-        provider_lines, proton_groups = render_proton_sections(proton_countries or set())
+    if proton_countries:
+        provider_lines, proton_groups = render_proton_sections(proton_countries)
         lines.extend(provider_lines)
 
     lines.extend(
@@ -292,7 +291,7 @@ def render_profile(
             "  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
         ]
     )
-    if has_proton:
+    if proton_countries:
         lines.extend(
             [
                 "  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
@@ -304,9 +303,11 @@ def render_profile(
         lines.append(format_rule(r, "CMU"))
     for r in eth_rules:
         lines.append(format_rule(r, "ETH"))
-    if has_proton:
+    if proton_countries:
         for r in proton_rules or ():
             lines.append(format_rule(r, "Proton"))
+        if "CN" in proton_countries:
+            lines.extend(["  - GEOSITE,cn,CN", "  - GEOIP,CN,CN"])
         lines.append("  - MATCH,Default")
     else:
         lines.append("  - MATCH,DIRECT")
