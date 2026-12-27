@@ -41,6 +41,12 @@ Documents
 .config/systemd
 .config/tmux
 {{- end }}
+{{- if and (eq $role "desktop") (or (eq .chezmoi.os "darwin") (eq .chezmoi.os "windows")) (stat (joinPath .chezmoi.homeDir "age-key.txt")) }}
+!.config/proxy
+!.config/proxy/**
+{{- else }}
+.config/proxy
+{{- end }}
 {{- if ne .chezmoi.os "darwin" }}
 .gnupg
 .zprofile

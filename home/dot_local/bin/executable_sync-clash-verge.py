@@ -3,21 +3,34 @@ from __future__ import annotations
 
 import argparse
 import collections
-from dataclasses import dataclass
 import json
 import os
 import pathlib
 import platform
+import re
 import subprocess
 import sys
+import tempfile
 import time
+from dataclasses import dataclass
 from typing import Any
 
-DEFAULT_RULES = """{{ include ".encrypted/clash-verge-defaults.yaml.age" | decrypt }}"""
-
-PROFILE_UID = "campus_vpn_local"
+DEFAULT_RULES = "cmu: []\neth: []\nproton: []\n"
+PROFILE_UID = "personal_proxy"
 PROTON_PROVIDER_FILENAME = "proton_wg_provider.yaml"
-QUICK_PROTON_COUNTRIES = ("US", "CH", "JP", "SG", "UK", "DE", "HK", "TW", "CA", "NL", "CN")
+QUICK_PROTON_COUNTRIES = (
+    "US",
+    "CH",
+    "JP",
+    "SG",
+    "UK",
+    "DE",
+    "HK",
+    "TW",
+    "CA",
+    "NL",
+    "CN",
+)
 
 
 @dataclass(frozen=True)
@@ -36,53 +49,75 @@ class ProtonNode:
     public_key: str
 
 
-def clash_verge_dir() -> pathlib.Path:
-    if platform.system() == "Darwin":
-        return (
-            pathlib.Path.home()
-            / "Library"
-            / "Application Support"
-            / "io.github.clash-verge-rev.clash-verge-rev"
-        )
-    if platform.system() == "Windows":
-        appdata = os.environ.get("APPDATA")
+def clash_verge_dir(
+    home: pathlib.Path, system: str, appdata: str | None
+) -> pathlib.Path:
+    if system == "Windows":
         if not appdata:
             raise RuntimeError("APPDATA environment variable is not set")
-        return pathlib.Path(appdata) / "io.github.clash-verge-rev.clash-verge-rev"
-    return pathlib.Path.home() / ".local" / "share" / "io.github.clash-verge-rev.clash-verge-rev"
+        root = pathlib.Path(appdata)
+    elif system == "Darwin":
+        root = home / "Library/Application Support"
+    else:
+        root = home / ".local/share"
+    return root / "io.github.clash-verge-rev.clash-verge-rev"
 
 
-def load_token(campus_vpn_bin: pathlib.Path | None) -> str:
-    token_path = pathlib.Path.home() / ".campus-vpn" / "proxy-token"
+def load_token(home: pathlib.Path, campus_vpn_bin: pathlib.Path | None) -> str:
+    token_path = home / ".campus-vpn" / "proxy-token"
     if token_path.exists():
         tok = token_path.read_text(encoding="utf-8").strip()
         if len(tok) >= 16:
             return tok
     if campus_vpn_bin and campus_vpn_bin.exists():
-        return subprocess.check_output([str(campus_vpn_bin), "token"], text=True).strip()
-    raise RuntimeError(f"proxy-token not found at {token_path}; start campus-vpn proxy first")
+        return subprocess.check_output(
+            [str(campus_vpn_bin), "token"],
+            text=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        ).strip()
+    raise RuntimeError(
+        f"proxy-token not found at {token_path}; start campus-vpn proxy first"
+    )
 
 
-def parse_rules(rules_path: pathlib.Path) -> tuple[list[str], list[str], list[str]]:
-    buckets: dict[str, list[str]] = {"cmu": [], "eth": [], "proton": []}
-    section: str | None = None
-    for raw in rules_path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
+@dataclass
+class Rules:
+    ports: dict[str, int]
+    targets: dict[str, list[str]]
+    gateways: list[str]
+
+
+def parse_rules(path: pathlib.Path) -> Rules:
+    ports: dict[str, int] = {}
+    groups: dict[str, list[str]] = {
+        name: [] for name in ("cmu", "eth", "proton", "gateways")
+    }
+    section = ""
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
+        line = raw.partition("#")[0].strip()
+        if not line:
             continue
-        key = line.split(":", 1)[0]
-        if key in buckets and (line == f"{key}:" or line == f"{key}: []"):
-            section = key if line.endswith(":") else None
-        elif line.startswith("- ") and section is not None:
-            buckets[section].append(line[2:].strip())
-    return buckets["cmu"], buckets["eth"], buckets["proton"]
+        if line.startswith("- "):
+            groups[section].append(line[2:].strip())
+            continue
+        key, _, value = line.partition(":")
+        section = key
+        if key in ("cmu-port", "eth-port"):
+            ports[key.removesuffix("-port")] = int(value)
+        elif key not in groups or value.strip() not in ("", "[]"):
+            raise ValueError(f"Invalid rule section: {key}")
+    for school in ("cmu", "eth"):
+        if groups[school] and school not in ports:
+            raise ValueError(f"Missing {school}-port in {path}")
+    gateways = groups.pop("gateways")
+    return Rules(ports, groups, gateways)
 
 
 def parse_wireguard_conf(conf_path: pathlib.Path) -> WireGuardClient:
     fields: dict[str, str] = {}
     for raw in conf_path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
-        if not line or line.startswith("#") or line.startswith("[") or "=" not in line:
+        if "=" not in line or line.startswith(("#", "[")):
             continue
         k, v = line.split("=", 1)
         fields[k.strip()] = v.strip()
@@ -109,11 +144,15 @@ def country_flag(code: str) -> str:
 
 def format_proton_node_name(country: str, server_name: str, city: str) -> str:
     flag = country_flag(country)
-    label = server_name if server_name.startswith(country) else f"{country} {server_name}"
+    label = (
+        server_name if server_name.startswith(country) else f"{country} {server_name}"
+    )
     return f"{flag} {label} ({city})" if city else f"{flag} {label}"
 
 
-def parse_proton_server(srv: dict[str, Any]) -> tuple[float, int, str, ProtonNode] | None:
+def parse_proton_server(
+    srv: dict[str, Any],
+) -> tuple[float, int, str, ProtonNode] | None:
     if "SecureCore" in (srv.get("features") or ()):
         return None
     ep = next(
@@ -126,7 +165,7 @@ def parse_proton_server(srv: dict[str, Any]) -> tuple[float, int, str, ProtonNod
     )
     country = str(srv.get("country", "")).upper()
     name = str(srv.get("name", ""))
-    if ep is None or not country or not name:
+    if not all((ep, country, name)):
         return None
     node = ProtonNode(
         country=country,
@@ -134,11 +173,20 @@ def parse_proton_server(srv: dict[str, Any]) -> tuple[float, int, str, ProtonNod
         server=str(ep["entry_ip"]),
         public_key=str(ep["public_key"]),
     )
-    return round(float(srv.get("score", 999.0)), 1), int(srv.get("load", 100)), name, node
+    return (
+        round(float(srv.get("score", 999.0)), 1),
+        int(srv.get("load", 100)),
+        name,
+        node,
+    )
 
 
-def select_proton_nodes(servers: list[dict[str, Any]], top_n: int = 5) -> list[ProtonNode]:
-    by_country: dict[str, list[tuple[float, int, str, ProtonNode]]] = collections.defaultdict(list)
+def select_proton_nodes(
+    servers: list[dict[str, Any]], top_n: int = 5
+) -> list[ProtonNode]:
+    by_country: dict[str, list[tuple[float, int, str, ProtonNode]]] = (
+        collections.defaultdict(list)
+    )
     for srv in servers:
         parsed = parse_proton_server(srv)
         if parsed is not None:
@@ -146,7 +194,9 @@ def select_proton_nodes(servers: list[dict[str, Any]], top_n: int = 5) -> list[P
 
     selected: list[ProtonNode] = []
     for country in sorted(by_country):
-        ranked = sorted(by_country[country], key=lambda item: (item[0], item[1], item[2]))
+        ranked = sorted(
+            by_country[country], key=lambda item: (item[0], item[1], item[2])
+        )
         seen_ips: set[str] = set()
         for _, _, _, node in ranked:
             if node.server in seen_ips:
@@ -183,7 +233,7 @@ def render_proton_provider(wg: WireGuardClient, nodes: list[ProtonNode]) -> str:
 
 def format_rule(rule: str, target: str) -> str:
     parts = [p.strip() for p in rule.split(",")]
-    if len(parts) >= 2 and parts[-1] == "no-resolve":
+    if parts[-1] == "no-resolve":
         return f"  - {','.join(parts[:-1])},{target},no-resolve"
     return f"  - {','.join(parts)},{target}"
 
@@ -238,60 +288,49 @@ def render_proton_sections(proton_countries: set[str]) -> tuple[list[str], list[
     return provider_lines, group_lines
 
 
-def render_profile(
-    token: str,
-    cmu_rules: list[str],
-    eth_rules: list[str],
-    proton_rules: list[str] | None = None,
-    proton_countries: set[str] | None = None,
-) -> str:
-    lines = [
-        "proxies:",
-        "  - name: CMU-VPN",
-        "    type: socks5",
-        "    server: 127.0.0.1",
-        "    port: 17891",
-        "    username: campus",
-        f"    password: {token}",
-        "    udp: false",
-        "  - name: ETH-VPN",
-        "    type: socks5",
-        "    server: 127.0.0.1",
-        "    port: 17892",
-        "    username: campus",
-        f"    password: {token}",
-        "    udp: false",
-        "",
-    ]
-    proton_groups: list[str] = []
-    if proton_countries:
-        provider_lines, proton_groups = render_proton_sections(proton_countries)
-        lines.extend(provider_lines)
-
+def render_profile(token: str, rules: Rules, countries: set[str]) -> str:
+    lines: list[str] = []
+    groups: list[str] = []
+    for school, port in rules.ports.items():
+        name = school.upper()
+        lines.extend(
+            [
+                f"  - name: {name}-VPN",
+                "    type: socks5",
+                "    server: 127.0.0.1",
+                f"    port: {port}",
+                "    username: campus",
+                f"    password: {token}",
+                "    udp: false",
+            ]
+        )
+        groups.extend(
+            [
+                f"  - name: {name}",
+                "    type: select",
+                "    proxies:",
+                f"      - {name}-VPN",
+                "      - DIRECT",
+            ]
+        )
+    if lines:
+        lines = ["proxies:", *lines, ""]
+    if countries:
+        provider, proton_groups = render_proton_sections(countries)
+        lines.extend(provider)
+        groups.extend(proton_groups)
+    if groups:
+        lines.extend(["proxy-groups:", *groups, ""])
     lines.extend(
         [
-            "proxy-groups:",
-            "  - name: CMU",
-            "    type: select",
-            "    proxies:",
-            "      - CMU-VPN",
-            "      - DIRECT",
-            "  - name: ETH",
-            "    type: select",
-            "    proxies:",
-            "      - ETH-VPN",
-            "      - DIRECT",
-            *proton_groups,
-            "",
             "rules:",
-            "  - DOMAIN-SUFFIX,vpn.cmu.edu,DIRECT",
-            "  - DOMAIN-SUFFIX,sslvpn.ethz.ch,DIRECT",
+            *(f"  - DOMAIN-SUFFIX,{domain},DIRECT" for domain in rules.gateways),
             "  - DOMAIN-SUFFIX,ts.net,DIRECT",
             "  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
             "  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
         ]
     )
-    if proton_countries:
+    if countries:
         lines.extend(
             [
                 "  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
@@ -299,14 +338,13 @@ def render_profile(
                 "  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
             ]
         )
-    for r in cmu_rules:
-        lines.append(format_rule(r, "CMU"))
-    for r in eth_rules:
-        lines.append(format_rule(r, "ETH"))
-    if proton_countries:
-        for r in proton_rules or ():
-            lines.append(format_rule(r, "Proton"))
-        if "CN" in proton_countries:
+    for school in rules.ports:
+        lines.extend(
+            format_rule(rule, school.upper()) for rule in rules.targets[school]
+        )
+    if countries:
+        lines.extend(format_rule(rule, "Proton") for rule in rules.targets["proton"])
+        if "CN" in countries:
             lines.extend(["  - GEOSITE,cn,CN", "  - GEOIP,CN,CN"])
         lines.append("  - MATCH,Default")
     else:
@@ -314,7 +352,7 @@ def render_profile(
     return "\n".join(lines) + "\n"
 
 
-def update_verge_yaml(verge_path: pathlib.Path) -> None:
+def update_verge_yaml(verge_path: pathlib.Path, gateways: list[str]) -> None:
     if not verge_path.exists():
         return
     text = verge_path.read_text(encoding="utf-8")
@@ -326,8 +364,7 @@ def update_verge_yaml(verge_path: pathlib.Path) -> None:
                 "10.*",
                 "192.168.*",
                 "*.ts.net",
-                "vpn.cmu.edu",
-                "sslvpn.ethz.ch",
+                *gateways,
                 "<local>",
             ]
         )
@@ -336,42 +373,29 @@ def update_verge_yaml(verge_path: pathlib.Path) -> None:
             [
                 "100.64.0.0/10",
                 "*.ts.net",
-                "vpn.cmu.edu",
-                "sslvpn.ethz.ch",
+                *gateways,
                 "localhost",
                 "127.0.0.1",
                 "::1",
             ]
         )
-    desired = {
-        "enable_auto_launch:": "enable_auto_launch: true",
-        "enable_silent_start:": "enable_silent_start: true",
-        "enable_system_proxy:": "enable_system_proxy: true",
-        "enable_auto_light_weight_mode:": "enable_auto_light_weight_mode: true",
-        "system_proxy_bypass:": f"system_proxy_bypass: '{bypass}'",
-    }
-    out_lines: list[str] = []
-    seen: set[str] = set()
-    for line in text.splitlines():
-        replaced = False
-        for key, new_line in desired.items():
-            if line.startswith(key):
-                out_lines.append(new_line)
-                seen.add(key)
-                replaced = True
-                break
-        if not replaced:
-            out_lines.append(line)
-    for key, new_line in desired.items():
-        if key not in seen:
-            out_lines.append(new_line)
-    verge_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
+    setting = f"system_proxy_bypass: '{bypass}'"
+    updated, count = re.subn(r"(?m)^system_proxy_bypass:.*$", lambda _: setting, text)
+    if not count:
+        updated = f"{text.rstrip()}\n{setting}\n"
+    if updated != text:
+        write_secure_file(verge_path, updated)
 
 
 def write_secure_file(path: pathlib.Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8", newline="\n")
-    if platform.system() != "Windows":
-        os.chmod(path, 0o600)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    temp = pathlib.Path(name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content.encode("utf-8"))
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def sync_proton_provider(
@@ -392,6 +416,66 @@ def sync_proton_provider(
     return len(nodes), {n.country for n in nodes}
 
 
+def register_profile(registry: pathlib.Path, count: int) -> None:
+    desc = "Editable rules from ~/.config/proxy/rules.yaml"
+    if count:
+        desc += f" + {count} Proton WireGuard nodes"
+    item = (
+        f"- uid: {PROFILE_UID}\n"
+        "  type: local\n"
+        "  name: Personal Proxy\n"
+        f"  desc: {desc}\n"
+        f"  file: {PROFILE_UID}.yaml\n"
+        f"  updated: {int(time.time())}\n"
+    )
+    others = ""
+    if registry.exists():
+        text = registry.read_text(encoding="utf-8-sig")
+        header, sep, items = text.partition("items:\n")
+        if not sep or not re.fullmatch(r"(?:#.*\n|\s|current: [^\n]+\n)*", header):
+            raise ValueError(f"Unrecognized profile registry: {registry}")
+        others = "".join(
+            block
+            for block in re.split(r"(?m)(?=^- uid: )", items)
+            if not block.startswith(
+                (f"- uid: {PROFILE_UID}\n", "- uid: campus_vpn_local\n")
+            )
+        )
+    write_secure_file(
+        registry, f"# Clash Verge\n\ncurrent: {PROFILE_UID}\nitems:\n{item}{others}"
+    )
+
+
+def sync_profile(
+    home: pathlib.Path,
+    cv_dir: pathlib.Path,
+    top_n: int = 5,
+    campus_vpn_bin: pathlib.Path | None = None,
+    proton_conf: pathlib.Path | None = None,
+    proton_servers: pathlib.Path | None = None,
+) -> None:
+    cfg_dir = home / ".config" / "proxy"
+    cfg_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    rules_path = cfg_dir / "rules.yaml"
+    if not rules_path.exists():
+        write_secure_file(rules_path, DEFAULT_RULES)
+    rules = parse_rules(rules_path)
+    token = load_token(home, campus_vpn_bin) if rules.ports else ""
+    profiles_dir = cv_dir / "profiles"
+    profiles_dir.mkdir(parents=True, exist_ok=True)
+    count, countries = sync_proton_provider(
+        proton_conf or cfg_dir / "proton.conf",
+        proton_servers or cfg_dir / "proton-servers.json",
+        profiles_dir,
+        top_n,
+    )
+    profile = profiles_dir / f"{PROFILE_UID}.yaml"
+    write_secure_file(profile, render_profile(token, rules, countries))
+    register_profile(cv_dir / "profiles.yaml", count)
+    update_verge_yaml(cv_dir / "verge.yaml", rules.gateways)
+    print(f"Synced Personal Proxy ({count} Proton nodes, {len(countries)} countries)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--campus-vpn-bin", type=pathlib.Path, default=None)
@@ -400,52 +484,14 @@ def main() -> int:
     parser.add_argument("--proton-top-n", type=int, default=5)
     args = parser.parse_args()
 
-    cfg_dir = pathlib.Path.home() / ".config" / "campus-vpn"
-    cfg_dir.mkdir(parents=True, exist_ok=True)
-    rules_path = cfg_dir / "rules.yaml"
-    if not rules_path.exists():
-        rules_path.write_text(DEFAULT_RULES, encoding="utf-8", newline="\n")
-
-    token = load_token(args.campus_vpn_bin)
-    cmu_rules, eth_rules, proton_rules = parse_rules(rules_path)
-
-    cv_dir = clash_verge_dir()
-    profiles_dir = cv_dir / "profiles"
-    profiles_dir.mkdir(parents=True, exist_ok=True)
-
-    proton_conf = args.proton_conf or (cfg_dir / "proton.conf")
-    proton_servers = args.proton_servers or (cfg_dir / "proton-servers.json")
-    proton_count, proton_countries = sync_proton_provider(
-        proton_conf, proton_servers, profiles_dir, args.proton_top_n
-    )
-
-    profile_file = profiles_dir / f"{PROFILE_UID}.yaml"
-    write_secure_file(
-        profile_file,
-        render_profile(token, cmu_rules, eth_rules, proton_rules, proton_countries),
-    )
-
-    now_ts = int(time.time())
-    desc = "Editable rules from ~/.config/campus-vpn/rules.yaml"
-    if proton_count:
-        desc += f" + {proton_count} Proton WireGuard nodes"
-    profiles_yaml = (
-        "# Clash Verge\n\n"
-        f"current: {PROFILE_UID}\n"
-        "items:\n"
-        f"- uid: {PROFILE_UID}\n"
-        "  type: local\n"
-        "  name: Campus VPN + Proton\n"
-        f"  desc: {desc}\n"
-        f"  file: {PROFILE_UID}.yaml\n"
-        f"  updated: {now_ts}\n"
-    )
-    (cv_dir / "profiles.yaml").write_text(profiles_yaml, encoding="utf-8", newline="\n")
-    update_verge_yaml(cv_dir / "verge.yaml")
-    extra = f", {proton_count} Proton nodes ({len(proton_countries)} countries)" if proton_count else ""
-    print(
-        f"Synced Clash Verge Rev profile at {profile_file} "
-        f"({len(cmu_rules)} CMU, {len(eth_rules)} ETH{extra})"
+    home = pathlib.Path.home()
+    sync_profile(
+        home,
+        clash_verge_dir(home, platform.system(), os.environ.get("APPDATA")),
+        args.proton_top_n,
+        args.campus_vpn_bin,
+        args.proton_conf,
+        args.proton_servers,
     )
     return 0
 

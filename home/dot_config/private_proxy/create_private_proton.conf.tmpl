@@ -1,0 +1,2 @@
+{{- $profiles := include ".encrypted/proton.json.age" | decrypt | fromJson -}}
+{{- get $profiles (printf "%s/%s" .chezmoi.os (lower .chezmoi.hostname)) -}}
