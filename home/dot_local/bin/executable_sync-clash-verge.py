@@ -18,6 +18,7 @@ from typing import Any
 DEFAULT_RULES = "cmu: []\neth: []\nproton: []\n"
 PROFILE_UID = "personal_proxy"
 PROTON_PROVIDER_FILENAME = "proton_wg_provider.yaml"
+SWISS_LIST = "proton-ch.list"
 QUICK_PROTON_COUNTRIES = (
     "US",
     "CH",
@@ -277,6 +278,9 @@ def render_proton_sections(proton_countries: set[str]) -> tuple[list[str], list[
                 f"    filter: {json.dumps(pattern, ensure_ascii=False)}",
             ]
         )
+        if cc == "CH":
+            # Mihomo's default for an empty group is COMPATIBLE (direct).
+            group_lines.append("    empty-fallback: REJECT")
     group_lines.extend(
         [
             "  - name: All-Proton",
@@ -323,7 +327,15 @@ def render_profile(token: str, rules: Rules, countries: set[str]) -> str:
         lines.extend(["proxy-groups:", *groups, ""])
     lines.extend(
         [
+            "rule-providers:",
+            "  proton-ch:",
+            "    type: file",
+            "    behavior: domain",
+            "    format: text",
+            f"    path: ./{SWISS_LIST}",
+            "",
             "rules:",
+            f"  - RULE-SET,proton-ch,{'CH' if 'CH' in countries else 'REJECT'}",
             *(f"  - DOMAIN-SUFFIX,{domain},DIRECT" for domain in rules.gateways),
             "  - DOMAIN-SUFFIX,ts.net,DIRECT",
             "  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
@@ -448,6 +460,22 @@ def register_profile(registry: pathlib.Path, count: int) -> None:
     )
 
 
+def ensure_swiss_list(cfg_dir: pathlib.Path, cv_dir: pathlib.Path) -> None:
+    # Mihomo watches files inside its own home. Keep the editable shortcut outside it.
+    domains = cv_dir / SWISS_LIST
+    shortcut = cfg_dir / SWISS_LIST
+    if os.path.lexists(shortcut):
+        if not domains.is_file() or not shortcut.samefile(domains):
+            raise FileExistsError(f"Expected {shortcut} to point to {domains}")
+        return
+    if not domains.exists():
+        # A truncate to zero bytes may not trigger Mihomo's file watcher.
+        with domains.open("x", encoding="utf-8", newline="\n") as handle:
+            domains.chmod(0o600)
+            handle.write("# Proton CH: example.org or +.example.org\n")
+    shortcut.symlink_to(domains)
+
+
 def sync_profile(
     home: pathlib.Path,
     cv_dir: pathlib.Path,
@@ -465,6 +493,7 @@ def sync_profile(
     token = load_token(home, campus_vpn_bin) if rules.ports else ""
     profiles_dir = cv_dir / "profiles"
     profiles_dir.mkdir(parents=True, exist_ok=True)
+    ensure_swiss_list(cfg_dir, cv_dir)
     count, countries = sync_proton_provider(
         proton_conf or cfg_dir / "proton.conf",
         proton_servers or cfg_dir / "proton-servers.json",

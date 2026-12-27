@@ -120,6 +120,11 @@ class ProxyTest(unittest.TestCase):
             "name: Default\n    type: select\n    proxies:\n      - DIRECT", first
         )
         self.assertIn("name: All-Proton", first)
+        self.assertIn("rules:\n  - RULE-SET,proton-ch,CH\n", first)
+        swiss = first.split("  - name: CH\n")[1].split("  - name: ")[0]
+        self.assertIn("    empty-fallback: REJECT\n", swiss)
+        self.assertIn('filter: "^🇨🇭 CH', swiss)
+        self.assertNotIn("DIRECT", swiss)
         self.assertNotIn("name: US", first)
         self.assertNotIn("name: CN", first)
         self.assertNotIn("GEOIP,CN", first)
@@ -156,12 +161,19 @@ class ProxyTest(unittest.TestCase):
         second = self.generate()
         self.assertIn("name: CN\n    type: select\n    use:\n      - proton", second)
         self.assertIn('filter: "^🇨🇳 CN', second)
+        self.assertIn("rules:\n  - RULE-SET,proton-ch,CH\n", second)
         self.assertTrue(
             second.endswith(
                 "  - DOMAIN,custom.example,Proton\n  - GEOSITE,cn,CN\n"
                 "  - GEOIP,CN,CN\n  - MATCH,Default\n"
             )
         )
+
+        nodes.write_text(json.dumps([server("CN#1", 7)]))
+        third = self.generate()
+        self.assertNotIn("name: CH", third)
+        self.assertIn("rules:\n  - RULE-SET,proton-ch,REJECT\n", third)
+        self.assertIn("DOMAIN,custom.example,Proton", third)
 
     def test_cannot_replace_unrecognized_registry_or_misroute_campus_traffic(
         self,
@@ -189,6 +201,45 @@ class ProxyTest(unittest.TestCase):
         self.assertNotIn("proxy-providers", self.generate())
         self.assertNotIn("WireGuard", self.registry.read_text())
         self.assertFalse(self.provider.exists())
+
+    def test_swiss_list_stays_local_and_rejects_without_proton(self) -> None:
+        profile = self.generate()
+        domains = self.verge / "proton-ch.list"
+        self.assertEqual(
+            domains.read_text(), "# Proton CH: example.org or +.example.org\n"
+        )
+        if os.name != "nt":
+            self.assertEqual(domains.stat().st_mode & 0o777, 0o600)
+        self.assertIn("rule-providers:\n  proton-ch:\n    type: file", profile)
+        self.assertIn("    behavior: domain\n    format: text", profile)
+        self.assertIn("    path: ./proton-ch.list", profile)
+        shortcut = self.config / "proton-ch.list"
+        shortcut.write_text("+.private.example\n")
+        refreshed = self.generate()
+        self.assertEqual(domains.read_text(), "+.private.example\n")
+        self.assertNotIn("private.example", refreshed)
+        self.assertIn("rules:\n  - RULE-SET,proton-ch,REJECT\n", refreshed)
+        self.assertTrue(refreshed.endswith("  - MATCH,DIRECT\n"))
+
+        domains.unlink()
+        with self.assertRaises(FileExistsError):
+            self.generate()
+        self.assertFalse(domains.exists())
+        domains.write_text("+.private.example\n")
+        shortcut.unlink()
+        shortcut.write_text("local.example\n")
+        with self.assertRaises(FileExistsError):
+            self.generate()
+        self.assertEqual(domains.read_text(), "+.private.example\n")
+        self.assertEqual(shortcut.read_text(), "local.example\n")
+
+    def test_swiss_list_never_follows_a_missing_target_outside_verge(self) -> None:
+        missing = self.home / "unrelated"
+        (self.verge / "proton-ch.list").symlink_to(missing)
+        with self.assertRaises(FileExistsError):
+            self.generate()
+        self.assertFalse(missing.exists())
+        self.assertFalse(self.profile.exists())
 
     def test_score_bucket_precedes_load_and_offline_nodes_are_excluded(self) -> None:
         nodes = sync.select_proton_nodes(
