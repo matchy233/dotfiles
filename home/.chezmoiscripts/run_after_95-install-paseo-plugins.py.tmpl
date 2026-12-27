@@ -34,7 +34,7 @@ ROLE = '{{ dig "role" "server" . }}'
 KEEPS_WINDOWS_AWAKE = '{{ includeTemplate "keeps-windows-awake" . }}'
 # Only where someone sits in front of the app.
 DESKTOP = {
-    "paseo-better-alerts": Plugin("matchy233/better-alerts"),
+    "paseo-better-alerts": Plugin("npm:paseo-better-alerts"),
 }
 # Its settings run the linger script chezmoi writes for the same machines.
 KEEP_AWAKE = {"keep-awake": Plugin("hichamboushaba/keep-awake")}
