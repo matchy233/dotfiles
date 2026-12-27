@@ -46,6 +46,7 @@ Documents
 !.config/proxy/**
 {{- else }}
 .config/proxy
+.local/bin/private-proxy.py
 {{- end }}
 {{- if ne .chezmoi.os "darwin" }}
 .gnupg

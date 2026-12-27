@@ -268,3 +268,34 @@ class ProxyTest(unittest.TestCase):
                 sync.clash_verge_dir(self.home, system, str(self.home / "Roaming")),
                 base / name,
             )
+
+    def test_private_browser_requires_the_active_rule_and_one_fixed_proxy(self) -> None:
+        launcher = load_script(SCRIPT.with_name("executable_private-proxy.py"))
+        domains = self.config / "proton-ch.list"
+        profile = self.home / "separate browser data"
+        with self.assertRaises(FileNotFoundError):
+            launcher.browser_args(domains, profile)
+        self.generate()
+        runtime = self.verge / "clash-verge.yaml"
+        base = "mode: rule\nmixed-port: 10001\nrules:\n"
+        protected = base + "- RULE-SET,proton-ch,CH\n- MATCH,DIRECT\n"
+        for config in (
+            base,
+            protected.replace("mode: rule", "mode: direct"),
+            protected.replace("10001", "off"),
+            protected.replace("10001", "65536"),
+        ):
+            runtime.write_text(config)
+            with self.assertRaises(ValueError):
+                launcher.browser_args(domains, profile)
+        runtime.write_text(protected)
+        args = launcher.browser_args(domains, profile)
+        self.assertIn("--incognito", args)
+        self.assertIn(f"--user-data-dir={profile}", args)
+        self.assertEqual(
+            [s for s in args if s.startswith("--proxy-server=")],
+            ["--proxy-server=http://localhost:10001"],
+        )
+        domains.resolve().unlink()
+        with self.assertRaises(FileNotFoundError):
+            launcher.browser_args(domains, profile)
