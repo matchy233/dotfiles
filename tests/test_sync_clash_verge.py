@@ -175,6 +175,40 @@ class ProxyTest(unittest.TestCase):
         self.assertIn("rules:\n  - RULE-SET,proton-ch,REJECT\n", third)
         self.assertIn("DOMAIN,custom.example,Proton", third)
 
+    def test_domain_routes_keep_transocks_separate_from_proton(self) -> None:
+        (self.config / "rules.yaml").write_text(
+            "transocks:\n  - social.example\n  - images.example\n"
+            "cn:\n  - DOMAIN-SUFFIX,cn\n"
+        )
+        (self.config / "proton.conf").write_text("[Interface]\nPrivateKey = example\n")
+        (self.config / "proton-servers.json").write_text(
+            json.dumps([server("CN#1", 1)])
+        )
+        missing = self.generate()
+        self.assertIn("DOMAIN-SUFFIX,social.example,REJECT", missing)
+        self.assertNotIn("GEOSITE,cn", missing)
+        self.assertNotIn("GEOIP,CN", missing)
+        provider = self.profiles / "transocks.yaml"
+        provider.write_text("proxies: []\n")
+        profile = self.generate()
+        self.assertEqual(profile.count("proxy-providers:"), 1)
+        self.assertIn("path: ./profiles/transocks.yaml", profile)
+        self.assertIn("      - transocks\n    empty-fallback: REJECT", profile)
+        for domain in ("social.example", "images.example"):
+            suffix = f"DOMAIN-SUFFIX,{domain}"
+            block = f"AND,((NETWORK,UDP),({suffix})),REJECT"
+            self.assertLess(profile.index(block), profile.index(suffix + ",Transocks"))
+        self.assertTrue(
+            profile.endswith("  - DOMAIN-SUFFIX,cn,CN\n  - MATCH,Default\n")
+        )
+        self.assertNotIn("GEOIP,CN", profile)
+        self.assertEqual(provider.read_text(), "proxies: []\n")
+        (self.config / "proton-servers.json").unlink()
+        offline = self.generate()
+        self.assertIn("DOMAIN-SUFFIX,social.example,Transocks", offline)
+        self.assertIn("DOMAIN-SUFFIX,cn,REJECT", offline)
+        self.assertTrue(offline.endswith("MATCH,DIRECT\n"))
+
     def test_cannot_replace_unrecognized_registry_or_misroute_campus_traffic(
         self,
     ) -> None:
@@ -183,7 +217,13 @@ class ProxyTest(unittest.TestCase):
             self.generate()
         self.assertEqual(self.registry.read_text(), "current: other\n")
         self.registry.unlink()
-        for invalid in ("cmu:\n  - DOMAIN,one.example", "campuz: []", "eth: broken"):
+        for invalid in (
+            "cmu:\n  - DOMAIN,one.example",
+            "campuz: []",
+            "eth: broken",
+            "cn: broken",
+            "transocks:\n  - https://example.org/path",
+        ):
             with self.subTest(invalid=invalid):
                 (self.config / "rules.yaml").write_text(invalid)
                 with self.assertRaises(ValueError):

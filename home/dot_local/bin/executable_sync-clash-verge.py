@@ -18,6 +18,7 @@ from typing import Any
 DEFAULT_RULES = "cmu: []\neth: []\nproton: []\n"
 PROFILE_UID = "personal_proxy"
 PROTON_PROVIDER_FILENAME = "proton_wg_provider.yaml"
+TRANSOCKS_PROVIDER_FILENAME = "transocks.yaml"
 SWISS_LIST = "proton-ch.list"
 QUICK_PROTON_COUNTRIES = (
     "US",
@@ -91,7 +92,7 @@ class Rules:
 def parse_rules(path: pathlib.Path) -> Rules:
     ports: dict[str, int] = {}
     groups: dict[str, list[str]] = {
-        name: [] for name in ("cmu", "eth", "proton", "gateways")
+        name: [] for name in ("cmu", "eth", "proton", "gateways", "transocks")
     }
     section = ""
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
@@ -105,6 +106,8 @@ def parse_rules(path: pathlib.Path) -> Rules:
         section = key
         if key in ("cmu-port", "eth-port"):
             ports[key.removesuffix("-port")] = int(value)
+        elif key == "cn" and value.strip() in ("", "[]"):
+            groups["cn"] = []
         elif key not in groups or value.strip() not in ("", "[]"):
             raise ValueError(f"Invalid rule section: {key}")
     for school in ("cmu", "eth"):
@@ -244,7 +247,6 @@ def render_proton_sections(proton_countries: set[str]) -> tuple[list[str], list[
     # Proton enforces a 10 simultaneous connection cap; disable background health checks so Mihomo
     # never opens hundreds of concurrent WireGuard handshakes.
     provider_lines = [
-        "proxy-providers:",
         "  proton:",
         "    type: file",
         f"    path: ./profiles/{PROTON_PROVIDER_FILENAME}",
@@ -292,7 +294,34 @@ def render_proton_sections(proton_countries: set[str]) -> tuple[list[str], list[
     return provider_lines, group_lines
 
 
-def render_profile(token: str, rules: Rules, countries: set[str]) -> str:
+def destination_rules(rules: Rules, countries: set[str], transocks: bool) -> list[str]:
+    lines = []
+    for school in rules.ports:
+        lines.extend(
+            format_rule(rule, school.upper()) for rule in rules.targets[school]
+        )
+    if countries:
+        lines.extend(format_rule(rule, "Proton") for rule in rules.targets["proton"])
+    for domain in rules.targets["transocks"]:
+        if not re.fullmatch(r"[a-zA-Z0-9.-]+", domain):
+            raise ValueError("Expected a domain in transocks")
+        suffix = f"DOMAIN-SUFFIX,{domain}"
+        if transocks:
+            # Mihomo can skip TCP-only proxies for UDP and continue to the default.
+            lines.append(f"  - AND,((NETWORK,UDP),({suffix})),REJECT")
+        lines.append(format_rule(suffix, "Transocks" if transocks else "REJECT"))
+    cn = "CN" if "CN" in countries else "REJECT"
+    if "cn" in rules.targets:
+        lines.extend(format_rule(rule, cn) for rule in rules.targets["cn"])
+    elif "CN" in countries:
+        lines.extend(["  - GEOSITE,cn,CN", "  - GEOIP,CN,CN"])
+    lines.append("  - MATCH,Default" if countries else "  - MATCH,DIRECT")
+    return lines
+
+
+def render_profile(
+    token: str, rules: Rules, countries: set[str], transocks: bool
+) -> str:
     lines: list[str] = []
     groups: list[str] = []
     for school, port in rules.ports.items():
@@ -319,10 +348,32 @@ def render_profile(token: str, rules: Rules, countries: set[str]) -> str:
         )
     if lines:
         lines = ["proxies:", *lines, ""]
+    if countries or transocks:
+        lines.append("proxy-providers:")
     if countries:
         provider, proton_groups = render_proton_sections(countries)
         lines.extend(provider)
         groups.extend(proton_groups)
+    if transocks:
+        lines.extend(
+            [
+                "  transocks:",
+                "    type: file",
+                f"    path: ./profiles/{TRANSOCKS_PROVIDER_FILENAME}",
+                "    health-check:",
+                "      enable: false",
+                "",
+            ]
+        )
+        groups.extend(
+            [
+                "  - name: Transocks",
+                "    type: select",
+                "    use:",
+                "      - transocks",
+                "    empty-fallback: REJECT",
+            ]
+        )
     if groups:
         lines.extend(["proxy-groups:", *groups, ""])
     lines.extend(
@@ -350,17 +401,7 @@ def render_profile(token: str, rules: Rules, countries: set[str]) -> str:
                 "  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
             ]
         )
-    for school in rules.ports:
-        lines.extend(
-            format_rule(rule, school.upper()) for rule in rules.targets[school]
-        )
-    if countries:
-        lines.extend(format_rule(rule, "Proton") for rule in rules.targets["proton"])
-        if "CN" in countries:
-            lines.extend(["  - GEOSITE,cn,CN", "  - GEOIP,CN,CN"])
-        lines.append("  - MATCH,Default")
-    else:
-        lines.append("  - MATCH,DIRECT")
+    lines.extend(destination_rules(rules, countries, transocks))
     return "\n".join(lines) + "\n"
 
 
@@ -501,7 +542,11 @@ def sync_profile(
         top_n,
     )
     profile = profiles_dir / f"{PROFILE_UID}.yaml"
-    write_secure_file(profile, render_profile(token, rules, countries))
+    transocks = (
+        bool(rules.targets["transocks"])
+        and (profiles_dir / TRANSOCKS_PROVIDER_FILENAME).is_file()
+    )
+    write_secure_file(profile, render_profile(token, rules, countries, transocks))
     register_profile(cv_dir / "profiles.yaml", count)
     update_verge_yaml(cv_dir / "verge.yaml", rules.gateways)
     print(f"Synced Personal Proxy ({count} Proton nodes, {len(countries)} countries)")
