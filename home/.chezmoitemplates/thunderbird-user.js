@@ -21,3 +21,8 @@ user_pref("mail.pane_config.dynamic", 2);
 user_pref("mail.appearance.accentColor", "purple");
 user_pref("mail.shell.checkDefaultClient", false);
 user_pref("mailnews.start_page.enabled", false);
+
+// 3. Server-side filters can deliver mail outside the Inbox.
+user_pref("mail.server.default.check_all_folders_for_new", true);
+user_pref("mail.server.default.check_time", 2);
+user_pref("mail.server.default.use_idle", true);
