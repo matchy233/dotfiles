@@ -91,6 +91,10 @@ class ProxyTest(unittest.TestCase):
         separator = ";" if os.name == "nt" else ","
         self.assertIn(f"*.ts.net{separator}gateway.example{separator}", settings)
         self.assertNotIn("gateway.example", SCRIPT.read_text())
+        unquoted = settings.replace("'", "")
+        (self.verge / "verge.yaml").write_text(unquoted)
+        self.generate()
+        self.assertEqual((self.verge / "verge.yaml").read_text(), unquoted)
 
     def test_proton_nodes_and_routing_with_and_without_china(self) -> None:
         (self.config / "proton.conf").write_text(

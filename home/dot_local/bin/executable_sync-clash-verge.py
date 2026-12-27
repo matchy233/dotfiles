@@ -379,6 +379,8 @@ def update_verge_yaml(verge_path: pathlib.Path, gateways: list[str]) -> None:
                 "::1",
             ]
         )
+    if f"system_proxy_bypass: {bypass}" in text.splitlines():
+        return
     setting = f"system_proxy_bypass: '{bypass}'"
     updated, count = re.subn(r"(?m)^system_proxy_bypass:.*$", lambda _: setting, text)
     if not count:
