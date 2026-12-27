@@ -93,11 +93,15 @@ Documents
 {{- if not (or $cliDaemon (and (eq .chezmoi.os "darwin") (eq $role "desktop"))) }}
 .local/bin/paseo
 {{- end }}
+{{- if not (and (eq .chezmoi.os "darwin") (eq $role "desktop") (eq .chezmoi.arch "arm64") (stat (joinPath .chezmoi.homeDir "Applications/Paseo GPUI.app/Contents/Info.plist"))) }}
+.local/bin/update-paseo-gpui.py
+Library/LaunchAgents/local.paseo-gpui-update.plist
+{{- end }}
 {{- if not (and (eq .chezmoi.os "darwin") $daemonRole) }}
 Library
 {{- else }}
 {{- if ne $role "dev" }}
-Library/LaunchAgents
+Library/LaunchAgents/sh.paseo.daemon.plist
 {{- end }}
 {{- if ne $role "desktop" }}
 Library/Application Support
