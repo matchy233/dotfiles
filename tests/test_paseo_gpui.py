@@ -111,6 +111,9 @@ class GpuiUpdateTest(unittest.TestCase):
             result = gpui.update(app, receipt, fetch, unpack)
             self.assertIn("Verified", result)
             self.assertEqual(app.stat().st_ino, original)
+            receipt.unlink()
+            gpui.update(app, receipt, fetch, unpack)
+            self.assertTrue(receipt.is_file())
             del files["image"]
             gpui.update(app, receipt, fetch, unpack)
             self.assertEqual(gpui.build(app), (2, 0))
