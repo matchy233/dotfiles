@@ -171,6 +171,14 @@ function unzip_custom {
 
 function Invoke-Starship-PreCommand {
     $loc = $executionContext.SessionState.Path.CurrentLocation;
+    if ($env:TERM_PROGRAM -eq 'WezTerm') {
+        if ($loc.Provider.Name -eq 'FileSystem') {
+            $uri = [Uri]::new($loc.ProviderPath).AbsoluteUri
+            $host.UI.Write("$([char]27)]7;$uri$([char]27)\")
+        }
+        return
+    }
+
     $prompt = "$([char]27)]9;12$([char]7)"
     if ($loc.Provider.Name -eq "FileSystem") {
         $prompt += "$([char]27)]9;9;`"$($loc.ProviderPath)`"$([char]27)\"
