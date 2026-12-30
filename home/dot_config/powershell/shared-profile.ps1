@@ -1,4 +1,5 @@
 ### ENV VARS ###
+$env:AGY_CLI_DISABLE_AUTO_UPDATE = "true"
 $env:PYTHONUTF8 = "1"
 $env:STARSHIP_CONFIG = "$HOME\.config\starship.toml"
 $localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME 'AppData\Local' }
