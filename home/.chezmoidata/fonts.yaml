@@ -3,9 +3,9 @@
 #   files: names under which the font counts as installed (system or user)
 #   installed_as: optional other file name that already provides the font
 fonts:
-  - url: "https://github.com/matchy233/dotfiles/releases/download/fonts-xiaolai-regular-nerd-3.126/XiaolaiNerdFont-3.126.ttf"
-    sha256: "d11a269cf68068a689e53f3f32f58ad260e3abad782717b812ad79d67b7f3377"
-    files: ["Xiaolai Nerd Font.ttf"]
+  - url: "https://github.com/matchy233/dotfiles/releases/download/fonts-xiaolai-mono-nf-original-3.126/XiaolaiMonoNFOriginal-3.126.ttf"
+    sha256: "6857d057791e2ec63252e9b49d70c60bb22163f2342815f31896a71dcb3423f5"
+    files: ["Xiaolai Mono NF Original.ttf"]
   # Windows Terminal's font (run_after_windows-terminal-settings.py).
   - url: "https://github.com/matchy233/dotfiles/releases/download/fonts-xiaolai-nerd-3.126/XiaolaiMonoNerdFont-3.126.ttf"
     sha256: "4e7cb7bb7a52ac54fc998d8dcbfc104b33ea16a17c4246569cdf1d880c8c31e1"
