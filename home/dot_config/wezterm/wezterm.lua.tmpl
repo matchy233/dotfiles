@@ -1,0 +1,176 @@
+{{- $windows := eq .chezmoi.os "windows" -}}
+local wezterm = require 'wezterm'
+local act = wezterm.action
+local config = wezterm.config_builder()
+
+config.font = wezterm.font 'Xiaolai Nerd Font'
+config.window_background_opacity = 0.70
+{{- if $windows }}
+config.default_prog = { 'pwsh.exe' }
+config.initial_cols = 120
+config.initial_rows = 30
+config.scrollback_lines = 9001
+config.enable_scroll_bar = true
+config.window_padding = { left = '6pt', right = '6pt', top = '6pt', bottom = '6pt' }
+config.window_decorations = 'INTEGRATED_BUTTONS|RESIZE'
+config.show_tab_index_in_tab_bar = false
+config.adjust_window_size_when_changing_font_size = false
+
+config.front_end = 'WebGpu'
+config.font_size = 12
+config.default_cursor_style = 'BlinkingBlock'
+config.win32_system_backdrop = 'Acrylic'
+{{- else }}
+config.macos_window_background_blur = 20
+{{- end }}
+
+{{- if stat (joinPath .chezmoi.homeDir ".local/share/sounds/Iota +4.5 dB.wav") }}
+config.audible_bell = 'Disabled'
+local playing = false
+wezterm.on('bell', function()
+  if playing then return end
+  playing = true
+  local ok, _, err = wezterm.run_child_process {
+    {{- if $windows }}
+    'powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+    [[[System.Media.SoundPlayer]::new("$HOME\.local\share\sounds\Iota +4.5 dB.wav").PlaySync()]],
+    {{- else }}
+    '/usr/bin/afplay', wezterm.home_dir .. '/.local/share/sounds/Iota +4.5 dB.wav',
+    {{- end }}
+  }
+  playing = false
+  if not ok then wezterm.log_error(err) end
+end)
+{{- end }}
+
+local appearance = wezterm.gui and wezterm.gui.get_appearance() or '{{ .themeMode | title }}'
+local mode = appearance:find 'Dark' and 'dark' or 'light'
+local schemes = wezterm.json_parse([=[{{ .terminalSchemes | toJson }}]=])
+local default = schemes.defaults[mode]
+{{- if $windows }}
+local titlebar = mode == 'dark' and '#202020' or '#F3F3F3'
+config.window_frame = { active_titlebar_bg = titlebar, inactive_titlebar_bg = titlebar }
+config.colors = {
+  tab_bar = {
+    active_tab = { bg_color = default.background, fg_color = default.foreground },
+    inactive_tab = { bg_color = titlebar, fg_color = default.foreground },
+    new_tab = { bg_color = titlebar, fg_color = default.foreground },
+  },
+}
+
+{{- end }}
+local function palette(s)
+  return {
+    foreground = s.foreground, background = s.background,
+    cursor_bg = s.cursorColor, cursor_border = s.cursorColor, cursor_fg = s.background,
+    selection_bg = s.selectionBackground, selection_fg = 'none',
+    ansi = {
+      s.black, s.red, s.green, s.yellow, s.blue, s.purple, s.cyan, s.white,
+    },
+    brights = {
+      s.brightBlack, s.brightRed, s.brightGreen, s.brightYellow,
+      s.brightBlue, s.brightPurple, s.brightCyan, s.brightWhite,
+    },
+  }
+end
+
+config.color_scheme = default.name
+local palettes = { [default.name] = palette(default) }
+
+local keys = {}
+local function bind(mods, key, action)
+  table.insert(keys, { mods = mods, key = key, action = action })
+end
+
+bind('SHIFT', 'Enter', act.SendString '\x1b\r')
+bind('ALT|SHIFT', 'z', act.TogglePaneZoomState)
+{{- if $windows }}
+local domain_schemes = {}
+local profiles = {}
+local function profile(label, args)
+  table.insert(profiles, { label = label, args = args, domain = 'DefaultDomain' })
+end
+profile('Windows PowerShell', { 'powershell.exe', '-NoProfile' })
+profile('Command Prompt', { 'cmd.exe' })
+profile('Azure Cloud Shell (Windows Terminal)', { 'wt.exe', '-w', 'new', '-p', 'Azure Cloud Shell' })
+for _, domain in ipairs(wezterm.default_wsl_domains()) do
+  local pair = schemes.profiles[domain.distribution]
+  if pair then
+    table.insert(profiles, { label = domain.distribution, domain = { DomainName = domain.name } })
+    local scheme = pair[mode]
+    if scheme and scheme.background then
+      palettes[scheme.name] = palette(scheme)
+    end
+    domain_schemes[domain.name] = scheme and scheme.name or 'Ubuntu'
+  end
+end
+wezterm.on('update-status', function(window, pane)
+  local scheme = domain_schemes[pane:get_domain_name()]
+  local overrides = window:get_config_overrides() or {}
+  if overrides.color_scheme ~= scheme then
+    overrides.color_scheme = scheme
+    window:set_config_overrides(overrides)
+  end
+end)
+
+profile('PowerShell', config.default_prog)
+{{- $vs := joinPath (env "ProgramFiles(x86)") "Microsoft Visual Studio/2022/BuildTools/Common7/Tools" }}
+{{- if stat (joinPath $vs "VsDevCmd.bat") }}
+local vs = [[{{ $vs }}\]]
+profile('Developer Command Prompt for VS 2022', { 'cmd.exe', '/k', vs .. 'VsDevCmd.bat' })
+profile('Developer PowerShell for VS 2022', {
+  'pwsh.exe', '-NoExit', '-File', vs .. 'Launch-VsDevShell.ps1',
+})
+{{- end }}
+config.launch_menu = profiles
+
+local function copy_or_interrupt(window, pane)
+  if window:get_selection_text_for_pane(pane) == '' then
+    window:perform_action(act.SendKey { key = 'c', mods = 'CTRL' }, pane)
+  else
+    window:perform_action(act.CopyTo 'Clipboard', pane)
+    window:perform_action(act.ClearSelection, pane)
+  end
+end
+
+local function split_auto(window, pane)
+  local size = pane:tab():get_size()
+  local dims = pane:get_dimensions()
+  local width = dims.cols * size.pixel_width / size.cols
+  local height = dims.viewport_rows * size.pixel_height / size.rows
+  local direction = width > height and 'Right' or 'Down'
+  window:perform_action(act.SplitPane { direction = direction }, pane)
+end
+
+bind('CTRL', 'c', wezterm.action_callback(copy_or_interrupt))
+bind('CTRL', 'v', act.PasteFrom 'Clipboard')
+bind('NONE', 'F11', act.ToggleFullScreen)
+bind('ALT|SHIFT', 'd', wezterm.action_callback(split_auto))
+bind('ALT|SHIFT', 'phys:Minus', act.SplitVertical { domain = 'CurrentPaneDomain' })
+bind('ALT|SHIFT', 'phys:Equal', act.SplitHorizontal { domain = 'CurrentPaneDomain' })
+bind('CTRL|SHIFT', 'w', act.CloseCurrentPane { confirm = true })
+bind('CTRL|SHIFT', 't', act.SpawnTab 'DefaultDomain')
+bind('CTRL|SHIFT', 'd', act.SpawnTab 'CurrentPaneDomain')
+bind('CTRL|SHIFT', 'Space', act.ShowLauncherArgs { flags = 'LAUNCH_MENU_ITEMS' })
+bind('CTRL|SHIFT', 'UpArrow', act.ScrollByLine(-1))
+bind('CTRL|SHIFT', 'DownArrow', act.ScrollByLine(1))
+bind('CTRL|SHIFT', 'Home', act.ScrollToTop)
+bind('CTRL|SHIFT', 'End', act.ScrollToBottom)
+for _, direction in ipairs { 'Left', 'Right', 'Up', 'Down' } do
+  bind('ALT', direction .. 'Arrow', act.ActivatePaneDirection(direction))
+  bind('ALT|SHIFT', direction .. 'Arrow', act.AdjustPaneSize { direction, 1 })
+end
+for i = 1, 9 do
+  bind('CTRL|ALT', tostring(i), act.ActivateTab(i == 9 and -1 or i - 1))
+  if profiles[i] then
+    bind('CTRL|SHIFT', 'phys:' .. i, act.SpawnCommandInNewTab(profiles[i]))
+  end
+end
+config.mouse_bindings = {
+  { event = { Down = { streak = 1, button = 'Right' } }, mods = 'NONE', action = act.PasteFrom 'Clipboard' },
+}
+
+{{- end }}
+config.color_schemes = palettes
+config.keys = keys
+return config

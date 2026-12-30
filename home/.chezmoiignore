@@ -21,6 +21,8 @@ Documents
 {{- if and (eq .chezmoi.os "darwin") (eq $role "desktop") }}
 !.config/ghostty
 !.config/ghostty/**
+!.config/wezterm
+!.config/wezterm/**
 {{- end }}
 {{- if includeTemplate "mise-native-linux" . }}
 !.config/environment.d
