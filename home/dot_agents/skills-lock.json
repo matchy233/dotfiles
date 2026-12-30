@@ -175,6 +175,14 @@
       "computedHash": "faab042b93816a301022006190fea0bc74f3f0d531c679fcce51c34329f00ce3",
       "installMode": "copy"
     },
+    "matchy-patch": {
+      "source": "matchy233/skills",
+      "commit": "7c89f9d24bc0308fd0a628da70e8869b46086405",
+      "sourceType": "github",
+      "skillPath": "skills/matchy-patch/SKILL.md",
+      "computedHash": "822446a905eae20a00b9b8400dd8396fb6696f10049346526be9a87688a4a46e",
+      "installMode": "copy"
+    },
     "modern-web-guidance": {
       "source": "GoogleChrome/modern-web-guidance",
       "commit": "583b65a74d801452949eee62242c1e432b804b1e",
