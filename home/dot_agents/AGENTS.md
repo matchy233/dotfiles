@@ -9,6 +9,8 @@
 ## Git Workflow
 
 - Check for a git repo at session start; ask before `git init` unless the user says git isn't needed.
+- On macOS, use the dedicated Agent GPG identity for every Git operation that can create or sign commits or tags, including cherry-pick, rebase, pull --rebase, amend and conflict continuation. Run `GNUPGHOME="$HOME/.gnupg-automation" git -c include.path="$HOME/.gnupg-automation/gitconfig" <args>` each time. For scripts that spawn Git, scope the same GNUPGHOME and Git include to the child process via GIT_CONFIG_COUNT, GIT_CONFIG_KEY_0 and GIT_CONFIG_VALUE_0.
+- Before signing, check that the Agent config exists, the effective committer is Automation Agent, signing is enabled and the selected signing key belongs to the dedicated keyring. If unavailable or a personal pinentry appears, stop and report. Never fall back to personal keys, disable signing or change global Git defaults. Verify the resulting signature with the Agent keyring.
 - Commit atomically: one buildable, revertible logical change per commit immediately after it is done (structural and behavioral changes separate).
 - Commit messages state what changed and why (context not recoverable from the diff); never add `Co-Authored-By` or AI attribution lines.
 - Keep history linear (rebase or fast-forward, no merge commits).
