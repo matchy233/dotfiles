@@ -85,12 +85,22 @@ def build_launchd_plist(home, python_exe, sync_py, repo):
         "/usr/bin",
         "/bin",
     ])
+    env = {"PATH": path_env}
+    signing_home = home / ".gnupg-automation"
+    config = signing_home / "gitconfig"
+    if config.is_file():
+        env.update(
+            GNUPGHOME=str(signing_home),
+            GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0="include.path",
+            GIT_CONFIG_VALUE_0=str(config),
+        )
     return plistlib.dumps({
         "Label": LABEL,
         "ProgramArguments": [str(python_exe), str(sync_py)],
         "WorkingDirectory": str(repo),
         "StartCalendarInterval": {"Minute": MINUTE},
-        "EnvironmentVariables": {"PATH": path_env},
+        "EnvironmentVariables": env,
     })
 
 

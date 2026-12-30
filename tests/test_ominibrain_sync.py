@@ -60,6 +60,29 @@ class OminibrainSyncTest(unittest.TestCase):
                 ["chezmoi", "decrypt", Path(source) / ".encrypted/ominibrain.json.age"],
             )
 
+    def test_launchd_uses_automation_signing_only_on_configured_hosts(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / ".agents/ominibrain"
+
+            def environment():
+                data = self.script.build_launchd_plist(home, "python3", repo / "scripts/sync.py", repo)
+                return plistlib.loads(data)["EnvironmentVariables"]
+
+            original = environment()
+            self.assertEqual(set(original), {"PATH"})
+            signing_home = home / ".gnupg-automation"
+            signing_home.mkdir()
+            config = signing_home / "gitconfig"
+            config.touch()
+            self.assertEqual(environment(), {
+                **original,
+                "GNUPGHOME": str(signing_home),
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "include.path",
+                "GIT_CONFIG_VALUE_0": str(config),
+            })
+
     def test_launchd_plist_schedules_hourly_run_and_skips_reload_when_unchanged(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
