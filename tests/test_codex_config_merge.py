@@ -60,6 +60,8 @@ class CodexConfigMergeTest(unittest.TestCase):
                 config["projects"]["/device/local/project"]["trust_level"],
                 "trusted",
             )
+            self.assertEqual(config["model_context_window"], 872_000)
+            self.assertEqual(config["model_auto_compact_token_limit"], 400_000)
             self.assertTrue(config["tui"]["status_line_use_colors"])
             self.assertEqual(config["tui"]["theme"], "chezmoi")
             self.assertIn("developer_instructions", config)

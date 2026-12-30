@@ -130,6 +130,11 @@
   "pluginsEnabled": true,
   "agents": {
     "providers": {
+      "claude": {
+        "env": {
+          "CLAUDE_CODE_AUTO_COMPACT_WINDOW": {{ add .autoCompact.tokens .autoCompact.claudeReserve | toString | toJson }}
+        }
+      },
       "antigravity": {
         "env": {
           "AGY_CLI_DISABLE_AUTO_UPDATE": "true",

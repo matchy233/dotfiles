@@ -1,3 +1,7 @@
 # Context size, in tokens, at which Claude Code, Codex, Antigravity CLI and pi compact.
 autoCompact:
-  tokens: 200000
+  tokens: 400000
+  claudeReserve: 33000
+
+# The Codex catalog caps the current models below the native 1M windows in Claude and pi.
+codexContextWindow: 872000
