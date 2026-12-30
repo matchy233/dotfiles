@@ -44,6 +44,7 @@ packages:
     # Passphrase window for signing without a terminal (private_dot_gnupg).
     - {name: pinentry-mac, brew: pinentry-mac}
     - {name: vim, scoop: vim, apt: vim, brew: vim}
+    - {name: aria2, scoop: aria2, apt: aria2, brew: aria2}
     - {name: btop, scoop: btop, apt: btop, brew: btop}
     # Unix only (Linux and macOS); config in dot_config/tmux.
     - {name: tmux, apt: tmux, brew: tmux}
