@@ -4,6 +4,7 @@ local act = wezterm.action
 local config = wezterm.config_builder()
 
 config.font = wezterm.font 'Xiaolai Mono NF Original'
+config.front_end = 'WebGpu'
 config.window_background_opacity = 0.70
 {{- if $windows }}
 config.default_prog = { 'pwsh.exe' }
@@ -16,11 +17,11 @@ config.window_decorations = 'INTEGRATED_BUTTONS|RESIZE'
 config.show_tab_index_in_tab_bar = false
 config.adjust_window_size_when_changing_font_size = false
 
-config.front_end = 'WebGpu'
 config.font_size = 12
 config.default_cursor_style = 'BlinkingBlock'
 config.win32_system_backdrop = 'Acrylic'
 {{- else }}
+config.window_decorations = 'TITLE|RESIZE|MACOS_FORCE_ENABLE_SHADOW'
 config.macos_window_background_blur = 20
 {{- end }}
 
