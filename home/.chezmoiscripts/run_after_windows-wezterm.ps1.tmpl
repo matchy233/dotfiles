@@ -1,8 +1,8 @@
 {{ if and (eq .chezmoi.os "windows") (eq .chezmoi.arch "amd64") (eq (dig "role" "server" .) "desktop") -}}
 $ErrorActionPreference = 'Stop'
-$release = 'windows-acrylic-aeda7e2'
-$name = 'WezTerm-Windows-x64-WebGPU-Acrylic-20261229-012241-aeda7e2c'
-$sha256 = '658c778df7318f9adc3546e76ab4ab18952ca8bc17f7dba44868d225c0526b98'
+$release = '{{ .weztermWindows.release }}'
+$name = 'WezTerm-Windows-x64-Matchy-{{ .weztermWindows.version }}'
+$sha256 = '{{ .weztermWindows.sha256 }}'
 $dest = Join-Path $env:ProgramFiles 'WezTerm'
 $manifest = Join-Path $dest 'fork.json'
 $gui = Join-Path $dest 'wezterm-gui.exe'

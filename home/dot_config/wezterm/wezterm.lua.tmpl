@@ -7,6 +7,9 @@ config.font = wezterm.font 'Xiaolai Mono NF Original'
 config.front_end = 'WebGpu'
 config.window_background_opacity = 0.70
 {{- if $windows }}
+if wezterm.version == '{{ .weztermWindows.version }}' then
+  config.experimental_pixel_positioning = true
+end
 config.default_prog = { 'pwsh.exe' }
 config.initial_cols = 120
 config.initial_rows = 30
