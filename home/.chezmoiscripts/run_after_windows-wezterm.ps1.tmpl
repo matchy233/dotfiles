@@ -1,0 +1,84 @@
+{{ if and (eq .chezmoi.os "windows") (eq .chezmoi.arch "amd64") (eq (dig "role" "server" .) "desktop") -}}
+$ErrorActionPreference = 'Stop'
+$release = 'windows-acrylic-aeda7e2'
+$name = 'WezTerm-Windows-x64-WebGPU-Acrylic-20261229-012241-aeda7e2c'
+$sha256 = '658c778df7318f9adc3546e76ab4ab18952ca8bc17f7dba44868d225c0526b98'
+$dest = Join-Path $env:ProgramFiles 'WezTerm'
+$manifest = Join-Path $dest 'fork.json'
+$gui = Join-Path $dest 'wezterm-gui.exe'
+
+function Test-WezTermRelease {
+    if (-not (Test-Path -LiteralPath $manifest)) { return $false }
+    $installed = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
+    if ($installed.archive -ne $sha256 -or 'wezterm.exe' -notin $installed.files.name -or
+        'wezterm-gui.exe' -notin $installed.files.name) { return $false }
+    foreach ($file in $installed.files) {
+        $path = Join-Path $dest $file.name
+        if (-not (Test-Path -LiteralPath $path) -or (Get-FileHash -LiteralPath $path).Hash -ne $file.hash) {
+            return $false
+        }
+    }
+    return $true
+}
+
+if ((Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $manifest)) {
+    Write-Warning 'Leaving the unmanaged WezTerm installation in place.'
+    return
+}
+
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'WezTerm.lnk'))
+$regPath = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+$key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($regPath)
+$machinePath = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+$pathKind = $key.GetValueKind('Path')
+$key.Close()
+$needsPath = ([Environment]::ExpandEnvironmentVariables($machinePath) -split ';') -notcontains $dest
+$needsInstall = -not (Test-WezTermRelease)
+if (-not $needsInstall -and -not $needsPath -and $link.TargetPath -eq $gui) { return }
+$principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Run chezmoi apply ~/.chezmoiscripts/windows-wezterm.ps1 as administrator to install the WezTerm fork.'
+}
+
+if ($needsInstall) {
+    if (Get-Process -Name wezterm,wezterm-gui,wezterm-mux-server -ErrorAction SilentlyContinue) {
+        throw 'Close WezTerm before updating it.'
+    }
+    $stage = Join-Path $env:ProgramFiles ("WezTerm-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    try {
+        $zip = Join-Path $stage 'release.zip'
+        Invoke-WebRequest "https://github.com/matchy233/wezterm/releases/download/$release/$name.zip" -OutFile $zip
+        if ((Get-FileHash $zip).Hash -ne $sha256) { throw 'WezTerm archive checksum mismatch' }
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage
+        $app = Join-Path $stage $name
+        $files = Get-ChildItem $app -File -Include '*.exe','*.dll' -Recurse | ForEach-Object {
+            @{ name = $_.FullName.Substring($app.Length + 1); hash = (Get-FileHash $_.FullName).Hash }
+        }
+        if ('wezterm-gui.exe' -notin $files.name -or 'wezterm.exe' -notin $files.name) { throw 'Incomplete WezTerm archive' }
+        @{ archive = $sha256; files = $files } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $app 'fork.json')
+        $old = Join-Path $stage 'previous'
+        if (Test-Path -LiteralPath $dest) { [IO.Directory]::Move($dest, $old) }
+        try {
+            [IO.Directory]::Move($app, $dest)
+        } catch {
+            if (Test-Path -LiteralPath $old) { [IO.Directory]::Move($old, $dest) }
+            throw
+        }
+    } finally {
+        if (-not (Test-Path -LiteralPath (Join-Path $stage 'previous')) -or (Test-WezTermRelease)) {
+            Remove-Item -LiteralPath $stage -Recurse -Force
+        }
+    }
+}
+if ($needsPath) {
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($regPath, $true)
+    $key.SetValue('Path', $machinePath.TrimEnd(';') + ';' + $dest, $pathKind)
+    $key.Close()
+}
+if ($link.TargetPath -ne $gui) {
+    $link.TargetPath = $gui
+    $link.Save()
+}
+{{ end -}}
