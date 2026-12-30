@@ -1,0 +1,4 @@
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") (eq (dig "role" "server" .) "desktop") -}}
+#!/usr/bin/env python3
+{{ include ".chezmoitemplates/install-macos-wezterm.py" }}
+{{ end -}}
