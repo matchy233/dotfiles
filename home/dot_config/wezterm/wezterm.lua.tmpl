@@ -169,6 +169,69 @@ config.mouse_bindings = {
   { event = { Down = { streak = 1, button = 'Right' } }, mods = 'NONE', action = act.PasteFrom 'Clipboard' },
 }
 
+{{- else if eq .chezmoi.os "darwin" }}
+local aliases = {}
+for host, options in pairs(wezterm.enumerate_ssh_hosts()) do
+  local key = wezterm.json_encode(options)
+  local name = aliases[key]
+  if not name or #host < #name or (#host == #name and host < name) then
+    aliases[key] = host
+  end
+end
+
+local hosts = {}
+for _, host in pairs(aliases) do
+  table.insert(hosts, { label = host })
+end
+table.sort(hosts, function(a, b) return a.label < b.label end)
+
+local function host_menu(kind)
+  return act.InputSelector {
+    title = kind,
+    description = 'Host',
+    fuzzy = true,
+    fuzzy_description = 'Host: ',
+    choices = hosts,
+    action = wezterm.action_callback(function(window, pane, _, host)
+      if not host then return end
+      local name = kind .. ':' .. host
+      local domain = wezterm.mux.get_domain(name)
+      if domain and domain:state() == 'Detached' then
+        window:perform_action(act.AttachDomain(name), pane)
+      else
+        window:perform_action(act.SpawnTab { DomainName = name }, pane)
+      end
+    end),
+  }
+end
+
+local actions = {
+  zsh = act.SpawnCommandInNewTab { domain = 'DefaultDomain', args = { '/bin/zsh', '-l' } },
+  bash = act.SpawnCommandInNewTab { domain = 'DefaultDomain', args = { '/bin/bash', '-l' } },
+  SSHMUX = host_menu 'SSHMUX',
+  SSH = host_menu 'SSH',
+  ['Full Launcher'] = act.ShowLauncher,
+}
+local profiles = act.InputSelector {
+  title = 'Profiles',
+  description = 'Profiles',
+  choices = {
+    { label = 'zsh' },
+    { label = 'bash' },
+    { label = 'SSHMUX' },
+    { label = 'SSH' },
+    { label = 'Full Launcher' },
+  },
+  action = wezterm.action_callback(function(window, pane, _, label)
+    if label then window:perform_action(actions[label], pane) end
+  end),
+}
+
+wezterm.on('new-tab-button-click', function(window, pane, button)
+  if button ~= 'Right' then return end
+  window:perform_action(profiles, pane)
+  return false
+end)
 {{- end }}
 config.color_schemes = palettes
 config.keys = keys
