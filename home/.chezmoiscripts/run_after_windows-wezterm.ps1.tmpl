@@ -26,8 +26,13 @@ if ((Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $manifest))
     return
 }
 
-$shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'WezTerm.lnk'))
+$appId = 'org.wezfurlong.wezterm'
+$programs = [Environment]::GetFolderPath('CommonPrograms')
+$shortcutName = 'WezTerm.lnk'
+$item = (New-Object -ComObject Shell.Application).NameSpace($programs).ParseName($shortcutName)
+$needsShortcut = -not $item -or
+    $item.ExtendedProperty('System.Link.TargetParsingPath') -ne $gui -or
+    $item.ExtendedProperty('System.AppUserModel.ID') -cne $appId
 $regPath = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($regPath)
 $machinePath = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
@@ -35,7 +40,7 @@ $pathKind = $key.GetValueKind('Path')
 $key.Close()
 $needsPath = ([Environment]::ExpandEnvironmentVariables($machinePath) -split ';') -notcontains $dest
 $needsInstall = -not (Test-WezTermRelease)
-if (-not $needsInstall -and -not $needsPath -and $link.TargetPath -eq $gui) { return }
+if (-not $needsInstall -and -not $needsPath -and -not $needsShortcut) { return }
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run chezmoi apply ~/.chezmoiscripts/windows-wezterm.ps1 as administrator to install the WezTerm fork.'
@@ -77,8 +82,10 @@ if ($needsPath) {
     $key.SetValue('Path', $machinePath.TrimEnd(';') + ';' + $dest, $pathKind)
     $key.Close()
 }
-if ($link.TargetPath -ne $gui) {
-    $link.TargetPath = $gui
-    $link.Save()
+if ($needsShortcut) {
+    Add-Type -TypeDefinition @'
+{{ include ".chezmoitemplates/windows-shortcut.cs" }}
+'@
+    [WindowsShortcut]::Save((Join-Path $programs $shortcutName), $gui, $appId)
 }
 {{ end -}}
