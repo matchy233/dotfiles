@@ -48,7 +48,6 @@ local appearance = wezterm.gui and wezterm.gui.get_appearance() or '{{ .themeMod
 local mode = appearance:find 'Dark' and 'dark' or 'light'
 local schemes = wezterm.json_parse([=[{{ .terminalSchemes | toJson }}]=])
 local default = schemes.defaults[mode]
-{{- if $windows }}
 local titlebar = mode == 'dark' and '#202020' or '#F3F3F3'
 config.window_frame = { active_titlebar_bg = titlebar, inactive_titlebar_bg = titlebar }
 config.colors = {
@@ -58,8 +57,6 @@ config.colors = {
     new_tab = { bg_color = titlebar, fg_color = default.foreground },
   },
 }
-
-{{- end }}
 local function palette(s)
   return {
     foreground = s.foreground, background = s.background,
