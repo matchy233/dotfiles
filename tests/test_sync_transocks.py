@@ -134,3 +134,126 @@ class SubscriptionTest(unittest.TestCase):
                 sync.read_subscription(url)
         with self.assertRaises(ValueError):
             sync.push("-V", b"test")
+        with self.assertRaises(ValueError):
+            sync.push("example", b"test", "bsd")
+
+    def test_posix_update_writes_private_file_skips_unchanged_and_rejects_links(
+        self,
+    ) -> None:
+        sync = load_script(SCRIPT)
+        target_home = self.home / "linux-home"
+        target_home.mkdir()
+        payload = json.dumps({"proxies": [{"name": "上海-T984", "port": 17897}]}).encode()
+        cmd = sync.remote_command("linux")
+
+        def run_remote(data: bytes) -> subprocess.CompletedProcess[bytes]:
+            env = {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(target_home),
+            }
+            return subprocess.run(
+                cmd,
+                shell=True,
+                input=base64.b64encode(data),
+                capture_output=True,
+                env=env,
+                timeout=8,
+            )
+
+        first = run_remote(payload)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(first.stdout.strip(), b"updated")
+        dest = (
+            target_home
+            / ".local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/transocks.yaml"
+        )
+        self.assertEqual(dest.read_bytes(), payload)
+        if os.name != "nt":
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o600)
+
+        old_mtime = dest.stat().st_mtime_ns
+        second = run_remote(payload)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout.strip(), b"unchanged")
+        self.assertEqual(dest.stat().st_mtime_ns, old_mtime)
+
+        outside = target_home / "outside.yaml"
+        outside.write_text("keep")
+        dest.unlink()
+        dest.symlink_to(outside)
+        blocked = run_remote(payload)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertEqual(outside.read_text(), "keep")
+
+    def test_sync_pushes_to_linux_host_and_reports_retry_on_failure(self) -> None:
+        if os.name == "nt":
+            self.skipTest("POSIX ssh shim test")
+        sync = load_script(SCRIPT)
+        target_home = self.home / "remote-linux"
+        target_home.mkdir()
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        ssh_shim = bin_dir / "ssh"
+        ssh_shim.write_text(
+            "#!/bin/sh\n"
+            'host=""\n'
+            'cmd=""\n'
+            'while [ "$#" -gt 0 ]; do\n'
+            '  case "$1" in\n'
+            '    -o) shift 2 ;;\n'
+            '    -*) shift ;;\n'
+            '    *) host="$1"; shift; cmd="$*"; break ;;\n'
+            "  esac\n"
+            "done\n"
+            '[ "$host" = "offline-box" ] && exit 255\n'
+            f'HOME="{target_home}" exec /bin/sh -c "$cmd"\n',
+            encoding="utf-8",
+        )
+        ssh_shim.chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+        settings = json.loads(self.config.read_bytes())
+        settings["linux"] = {"linux-box": 17897}
+        self.config.write_text(json.dumps(settings))
+
+        first = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), str(self.config)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=8,
+        )
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("Linux 1 updated", first.stdout)
+        dest = (
+            target_home
+            / ".local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/transocks.yaml"
+        )
+        nodes = json.loads(dest.read_bytes())["proxies"]
+        self.assertEqual([n["port"] for n in nodes], [17897, 17897])
+
+        second = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), str(self.config)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=8,
+        )
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("Linux 1 unchanged", second.stdout)
+
+        settings["linux"]["offline-box"] = 17897
+        self.config.write_text(json.dumps(settings))
+        partial = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), str(self.config)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=8,
+        )
+        self.assertEqual(partial.returncode, 1)
+        self.assertIn("Linux 1 unchanged", partial.stdout)
+        self.assertIn("Linux 2 retry next cycle", partial.stdout)
+        # Verify host regex rejects invalid hostnames before invoking ssh.
+        with self.assertRaisesRegex(ValueError, "invalid SSH host"):
+            sync.push("-V", b"test")
