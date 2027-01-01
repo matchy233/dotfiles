@@ -51,6 +51,7 @@ class PublishCheckTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
+        self.home = root
         self.repo = root / "repo"
         self.repo.mkdir()
         (root / ".ssh").mkdir()
@@ -190,6 +191,24 @@ class PublishCheckTest(unittest.TestCase):
                 self.assert_refused(text.split("@")[0].removeprefix("ssh://"))
 
                 self.git("reset", "-q", "--hard", "HEAD~1")
+
+    def test_generic_ssh_users_are_not_refused(self) -> None:
+        (self.home / ".ssh" / "config.local").write_text(
+            "\n".join(
+                f"Host box-{user}\n    User {user}"
+                for user in ("agent", "root", "user", "runner", "ubuntu")
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        self.commit(
+            "feat: configure agent runner",
+            {
+                "a.txt": "%h/.pi/agent/bin\npi-coding-agent\nroot user runner ubuntu\n",
+            },
+        )
+
+        self.assert_allowed()
 
     def test_real_tailnet_address_is_refused(self) -> None:
         # Assembled here so the check does not refuse this file.

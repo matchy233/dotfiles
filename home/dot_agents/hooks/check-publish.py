@@ -54,7 +54,6 @@ REPO_FLAG = re.compile(r"(?:^|\s)(?:-R|--repo)(?:=|\s+)['\"]?([^'\"\s]+)")
 CD_PREFIX = re.compile(r"\bcd\s+(['\"]?[^;&|\n]+?['\"]?)\s*(?:&&|;)")
 REMOTE_URL_REPO = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$")
 BODY_FILE_FLAGS = {"--body-file", "-F"}
-PUBLIC_USERS = {"git"}
 MISE_SHIMS = "AppData/Local/mise/shims" if os.name == "nt" else ".local/share/mise/shims"
 FALLBACK_BIN_DIRS = (MISE_SHIMS, ".local/bin")
 DARWIN_BIN_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
@@ -147,8 +146,10 @@ def _is_publish_command(command: str) -> bool:
     return _is_gh_publish(command) or bool(GIT_PUSH.search(command))
 
 
-def _local_path_patterns(terms: tuple[set[str], set[str]]) -> list[re.Pattern[str]]:
-    users = ({Path.home().name} | set(terms[1])) - PUBLIC_USERS
+def _local_path_patterns(
+    terms: tuple[set[str], set[str]], public_users: set[str]
+) -> list[re.Pattern[str]]:
+    users = ({Path.home().name} | set(terms[1])) - public_users
     result = []
     for user in sorted(u for u in users if u):
         escaped = re.escape(user)
@@ -161,7 +162,7 @@ def _local_path_patterns(terms: tuple[set[str], set[str]]) -> list[re.Pattern[st
 def _privacy_patterns(terms: tuple[set[str], set[str]], author: str) -> list[re.Pattern[str]]:
     root = _chezmoi_repo_root()
     mod = _load_publish_module(root)
-    return [*mod.patterns(terms, author), *_local_path_patterns(terms)]
+    return [*mod.patterns(terms, author), *_local_path_patterns(terms, mod.PUBLIC_USERS)]
 
 
 def _text_privacy_hits(text: str, wanted: list[re.Pattern[str]], label: str) -> list[str]:
@@ -372,7 +373,7 @@ def _inspect_git_push(push: Push, terms: tuple[set[str], set[str]]) -> list[str]
     problems = list(scan_commits_secrets(repo, commits))
     if not is_private_slug(_remote_slug(repo, push.remote)):
         mod = _load_publish_module(_chezmoi_repo_root())
-        wanted = [*mod.patterns(terms, _git_author(repo)), *_local_path_patterns(terms)]
+        wanted = [*mod.patterns(terms, _git_author(repo)), *_local_path_patterns(terms, mod.PUBLIC_USERS)]
         with _chdir(repo):
             for commit in commits:
                 problems.extend(mod.findings(commit, wanted))

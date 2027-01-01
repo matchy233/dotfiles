@@ -73,6 +73,7 @@ class CheckPublishHookTest(unittest.TestCase):
     def patched_env(self):
         with (
             mock.patch.object(self.hook, "load_terms", return_value=self.terms),
+            mock.patch.object(self.hook, "_chezmoi_repo_root", return_value=ROOT),
             mock.patch.object(self.hook, "scan_text_secrets", side_effect=lambda _t: list(self.leaks)),
             mock.patch.object(self.hook, "scan_commits_secrets", side_effect=lambda _r, _c: list(self.leaks)),
             mock.patch.object(self.hook.Path, "home", return_value=self.fake_home),
@@ -106,6 +107,22 @@ class CheckPublishHookTest(unittest.TestCase):
                 "/Users/samhome",
                 self.hook.inspect_command('gh pr edit 1 --body "path /Users/samhome/file.py"', str(self.repo)),
             )
+
+    def test_generic_home_users_are_not_blocked_in_local_paths(self) -> None:
+        for user in ("agent", "root", "user", "runner", "ubuntu"):
+            with self.subTest(user=user):
+                generic_home = self.root / user
+                generic_home.mkdir(exist_ok=True)
+                with (
+                    self.patched_env(),
+                    mock.patch.object(self.hook.Path, "home", return_value=generic_home),
+                ):
+                    self.assertIsNone(
+                        self.hook.inspect_command(
+                            f'gh pr create --title "ok" --body "path /home/{user}/.pi/agent/bin"',
+                            str(self.repo),
+                        )
+                    )
 
     def test_gh_pr_create_reads_body_file_and_checks_secrets(self) -> None:
         body_file = self.root / "pr.md"

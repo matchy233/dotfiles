@@ -17,8 +17,8 @@ from typing import TextIO
 HOSTS_FILE = "home/.encrypted/paseo-hosts.json.age"
 SSH_FILES = ("config", "config.local", "config.wsl")
 PUBLIC_HOSTS = {"127.0.0.1", "localhost", "github.com"}
-# The login every git forge hands out for ssh remotes.
-PUBLIC_USERS = {"git"}
+# Generic logins used by git forges, CI, containers, and VM templates.
+PUBLIC_USERS = {"git", "root", "user", "runner", "ubuntu", "agent"}
 # 100.64.0.0/24 is left for made-up addresses in tests.
 TAILNET = re.compile(
     r"\b100\.(?!64\.0\.)(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b"
