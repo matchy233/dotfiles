@@ -109,7 +109,7 @@ class DaemonTest(unittest.TestCase):
         self.assertIn("Environment=PYTHONUTF8=1", lines)
         self.assertIn("Environment=PNPM_HOME=%h/.local/share/pnpm", lines)
         self.assertIn(
-            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:%h/.pi/agent/bin:%h/.cargo/bin:%h/.pixi/bin:/usr/local/bin:/usr/bin:/bin",
+            "Environment=PATH=%h/.local/share/paseo/npm/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:%h/.local/bin:%h/.pi/agent/bin:%h/.cargo/bin:%h/.pixi/bin:%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin:/run/wrappers/bin:/usr/local/bin:/usr/bin:/bin",
             lines,
         )
 
@@ -120,7 +120,10 @@ class DaemonTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         path = self.which.call_args.kwargs["path"]
-        self.assertEqual(path.split(self.script.os.pathsep)[0], str(home / ".local/share/mise/shims"))
+        parts = path.split(self.script.os.pathsep)
+        self.assertEqual(parts[0], str(home / ".local/share/mise/shims"))
+        self.assertIn(str(home / ".nix-profile/bin"), parts)
+        self.assertIn("/run/current-system/sw/bin", parts)
         for command in self.commands:
             if command[1:] == ["--version"] or command[1:3] in (["install", "-g"], ["daemon", "status"]):
                 self.assertEqual(self.command_envs[tuple(command)]["PATH"], path)

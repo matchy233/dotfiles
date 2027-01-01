@@ -88,8 +88,8 @@ Documents
 .chezmoiscripts/mozilla-user-js.py
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
-{{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole (not (and (includeTemplate "is-nixos" .) (eq $role "desktop")))) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
-{{- if and (eq .chezmoi.os "linux") $cliDaemon }}
+{{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
+{{- if and (eq .chezmoi.os "linux") $daemonRole }}
 !.config/systemd
 !.config/systemd/user
 !.config/systemd/user/paseo.service

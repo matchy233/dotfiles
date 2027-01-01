@@ -32,7 +32,6 @@
 #   Paseo   Windows: official getpaseo/paseo nightly (run_after_89-install-paseo)
 #           macOS desktop: Paseo.app manages itself on the nightly channel
 #           Linux / macOS dev: official @getpaseo/cli@nightly via npm (run_onchange_after_25-paseo-daemon)
-#           NixOS desktop: skipped so a user service does not clash with the desktop app.
 #   C++ on Linux: install-linux-packages.py checks build-essential on apt and gcc/gnumake on NixOS.
 python:
   version: "3.14"

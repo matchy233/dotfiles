@@ -197,7 +197,7 @@ class MiseEnvironmentTest(unittest.TestCase):
         exec(compile(patched, "20-install-packages.py", "exec"), namespace)
         self.assertIn("json", namespace)
 
-    def test_nixos_skips_mise_shell_config_and_desktop_paseo_daemon(self) -> None:
+    def test_nixos_skips_mise_shell_config_and_keeps_desktop_paseo_daemon(self) -> None:
         zshenv = self.render("dot_zshenv.tmpl", os_id="nixos")
         self.assertNotIn("mise/shims", zshenv)
         self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', zshenv)
@@ -208,8 +208,8 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertNotIn("!.config/mise\n", ignored_desktop)
         self.assertIn(".chezmoiscripts/22-mise-install.py", ignored_desktop)
         self.assertNotIn(".chezmoiscripts/96-install-default-python.py", ignored_desktop)
-        self.assertIn(".chezmoiscripts/25-paseo-daemon.py", ignored_desktop)
-        self.assertNotIn("!.config/systemd/user/paseo.service", ignored_desktop)
+        self.assertNotIn(".chezmoiscripts/25-paseo-daemon.py", ignored_desktop)
+        self.assertIn("!.config/systemd/user/paseo.service", ignored_desktop)
 
         ignored_dev = self.render(".chezmoiignore", os_id="nixos", role="dev")
         self.assertIn("!.config/systemd/user/paseo.service", ignored_dev)
