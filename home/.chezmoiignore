@@ -12,8 +12,12 @@ Documents
 !.config/fontconfig/**
 !.config/git
 !.config/git/**
+{{- if not (includeTemplate "is-nixos" .) }}
 !.config/mise
 !.config/mise/**
+{{- else }}
+.chezmoiscripts/22-mise-install.py
+{{- end }}
 !.config/tmux
 !.config/tmux/**
 !.config/zsh
@@ -84,8 +88,8 @@ Documents
 .chezmoiscripts/mozilla-user-js.py
 {{- end }}
 {{- $daemonRole := or (eq $role "dev") (eq $role "desktop") }}
-{{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
-{{- if and (eq .chezmoi.os "linux") $daemonRole }}
+{{- $cliDaemon := or (and (eq .chezmoi.os "linux") $daemonRole (not (and (includeTemplate "is-nixos" .) (eq $role "desktop")))) (and (eq .chezmoi.os "darwin") (eq $role "dev")) }}
+{{- if and (eq .chezmoi.os "linux") $cliDaemon }}
 !.config/systemd
 !.config/systemd/user
 !.config/systemd/user/paseo.service

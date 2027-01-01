@@ -16,9 +16,10 @@ TOOLS = HOME / ".agents/tools/unclebob"
 PYTHON = "3.12"  # uv downloads a managed CPython when no suitable one is installed
 WINDOWS = sys.platform == "win32"
 UV_INSTALL_DIR = HOME / ".local/bin"  # passed to the installer, so the location is known
-# Where uv may already live when it is not on PATH (mise, Homebrew, and installer defaults).
+# Where uv may already live when it is not on PATH (mise, Nix profile, Homebrew, and installer defaults).
 UV_DIRS = [
     HOME / ("AppData/Local/mise/shims" if WINDOWS else ".local/share/mise/shims"),
+    *([] if WINDOWS else [HOME / ".nix-profile/bin"]),
     UV_INSTALL_DIR,
     HOME / ".cargo/bin",
     *([] if WINDOWS else [Path("/opt/homebrew/bin")]),

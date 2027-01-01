@@ -1,0 +1,1 @@
+{{- if eq (dig "osRelease" "id" "" .chezmoi | lower) "nixos" -}}true{{- end -}}

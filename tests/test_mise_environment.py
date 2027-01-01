@@ -16,10 +16,23 @@ SYSTEMD_GENERATOR = Path(
 
 @unittest.skipUnless(shutil.which("chezmoi"), "renders with the real chezmoi")
 class MiseEnvironmentTest(unittest.TestCase):
-    def render(self, source: str, *, live: str = "", os_name: str = "linux", release: str = "generic") -> str:
-        data = json.dumps(
-            {"chezmoi": {"os": os_name, "kernel": {"osrelease": release}}}
-        )
+    def render(
+        self,
+        source: str,
+        *,
+        live: str = "",
+        os_name: str = "linux",
+        release: str = "generic",
+        os_id: str = "",
+        role: str = "desktop",
+    ) -> str:
+        chezmoi_data: dict[str, object] = {
+            "os": os_name,
+            "kernel": {"osrelease": release},
+        }
+        if os_id:
+            chezmoi_data["osRelease"] = {"id": os_id}
+        data = json.dumps({"chezmoi": chezmoi_data, "role": role})
         result = subprocess.run(
             [
                 "chezmoi",
@@ -183,3 +196,24 @@ class MiseEnvironmentTest(unittest.TestCase):
         self.assertNotEqual(patched, rendered)
         exec(compile(patched, "20-install-packages.py", "exec"), namespace)
         self.assertIn("json", namespace)
+
+    def test_nixos_skips_mise_shell_config_and_desktop_paseo_daemon(self) -> None:
+        zshenv = self.render("dot_zshenv.tmpl", os_id="nixos")
+        self.assertNotIn("mise/shims", zshenv)
+        self.assertIn('export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"', zshenv)
+        self.assertIn('"$PNPM_HOME/bin"', zshenv)
+        self.assertEqual(self.render(".chezmoitemplates/mise-native-linux", os_id="nixos"), "")
+
+        ignored_desktop = self.render(".chezmoiignore", os_id="nixos", role="desktop")
+        self.assertNotIn("!.config/mise\n", ignored_desktop)
+        self.assertIn(".chezmoiscripts/22-mise-install.py", ignored_desktop)
+        self.assertNotIn(".chezmoiscripts/96-install-default-python.py", ignored_desktop)
+        self.assertIn(".chezmoiscripts/25-paseo-daemon.py", ignored_desktop)
+        self.assertNotIn("!.config/systemd/user/paseo.service", ignored_desktop)
+
+        ignored_dev = self.render(".chezmoiignore", os_id="nixos", role="dev")
+        self.assertIn("!.config/systemd/user/paseo.service", ignored_dev)
+
+        ub_tools = self.render(".chezmoiscripts/run_onchange_after_91-bootstrap-ub-tools.py.tmpl", os_id="nixos")
+        self.assertIn('.nix-profile/bin', ub_tools)
+        self.assertIn('PYTHON = "3.12"', ub_tools)

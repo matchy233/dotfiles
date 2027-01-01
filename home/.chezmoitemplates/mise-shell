@@ -9,6 +9,9 @@ export HOMEBREW_NO_GITHUB_API=1
 export HOMEBREW_CLEANUP_MAX_AGE_DAYS=30
 export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"
 for _dir in "$PNPM_HOME/bin" /opt/homebrew/sbin /opt/homebrew/bin "$HOME/.local/share/mise/shims"; do
+{{- else if includeTemplate "is-nixos" . -}}
+export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
+for _dir in "$PNPM_HOME/bin"; do
 {{- else -}}
 export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
 for _dir in "$PNPM_HOME/bin" "$HOME/.local/share/mise/shims"; do

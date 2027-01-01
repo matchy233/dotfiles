@@ -18,6 +18,8 @@ DARWIN_UV_DIRS = ("/opt/homebrew/bin",)
 def find_uv(home: Path) -> str | None:
     mise_shims = home / ("AppData/Local/mise/shims" if sys.platform == "win32" else ".local/share/mise/shims")
     fallbacks = [str(mise_shims), str(home / ".local/bin"), str(home / ".cargo/bin")]
+    if sys.platform != "win32":
+        fallbacks.append(str(home / ".nix-profile/bin"))
     if sys.platform == "darwin":
         fallbacks.extend(DARWIN_UV_DIRS)
     return shutil.which("uv", path=os.pathsep.join([os.environ.get("PATH", ""), *fallbacks]))
