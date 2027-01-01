@@ -20,6 +20,7 @@ import tarfile
 import urllib.request
 
 MINIMUM = (1, 3)
+OS_RELEASE = Path("/etc/os-release")
 RELEASE = "https://api.github.com/repos/FiloSottile/age/releases/latest"
 LINUX_ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
 
@@ -50,7 +51,21 @@ def install_darwin():
         subprocess.run([brew, "install", "age"], check=False)
 
 
+def is_nixos():
+    try:
+        text = OS_RELEASE.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return any(
+        line.strip().lower() in ("id=nixos", 'id="nixos"')
+        for line in text.splitlines()
+    )
+
+
 def install_linux():
+    if is_nixos():
+        print("[age-install]: add pkgs.age to your NixOS configuration and rebuild")
+        return
     bin_dir = Path.home() / ".local/bin"
     if new_enough(bin_dir / "age"):
         return

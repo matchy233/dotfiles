@@ -65,7 +65,16 @@ class InstallAgeTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.home = Path(directory.name)
 
-    def apply(self, machine: Machine, system: str, download: object = None) -> str:
+    def apply(
+        self,
+        machine: Machine,
+        system: str,
+        download: object = None,
+        os_release: str = "",
+    ) -> str:
+        release_file = self.home / "os-release"
+        if os_release:
+            release_file.write_text(os_release, encoding="utf-8")
         with (
             mock.patch.object(self.script.sys, "platform", system),
             mock.patch.object(self.script.platform, "machine", return_value="x86_64"),
@@ -73,6 +82,7 @@ class InstallAgeTest(unittest.TestCase):
             mock.patch.object(self.script.shutil, "which", machine.which),
             mock.patch.object(self.script.subprocess, "run", machine.run),
             mock.patch.object(self.script.urllib.request, "urlopen", side_effect=download),
+            mock.patch.object(self.script, "OS_RELEASE", release_file),
             mock.patch("builtins.print") as printed,
         ):
             self.assertEqual(self.script.main(), 0)
@@ -111,6 +121,13 @@ class InstallAgeTest(unittest.TestCase):
         for name in ("age", "age-keygen"):
             self.assertEqual((self.home / ".local/bin" / name).read_text(), name)
         self.assertTrue((self.home / ".local/bin/age").stat().st_mode & 0o100)
+
+    def test_nixos_skips_github_download_and_points_to_nixos_config(self) -> None:
+        machine = Machine(self.home, {})
+        output = self.apply(machine, "linux", os_release='ID=nixos\n')
+        self.assertIn("pkgs.age", output)
+        self.assertEqual(machine.commands, [])
+        self.assertFalse((self.home / ".local/bin/age").exists())
 
     def test_failed_install_is_reported_without_failing_apply(self) -> None:
         cases = [

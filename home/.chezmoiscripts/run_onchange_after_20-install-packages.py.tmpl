@@ -2,7 +2,7 @@
 # Install this machine's CLI and dev packages from .chezmoidata/packages.yaml.
 # Windows: scoop + winget via ~/.local/bin/install-packages.py (GUI apps are left for --desktop).
 {{- if eq .chezmoi.os "linux" }}
-# Linux: apt and official user-level installers.
+# Linux: apt and official user-level installers, or verify NixOS packages on NixOS.
 {{- else if eq .chezmoi.os "darwin" }}
 # macOS: Homebrew formulas and user-level installers.
 {{- end }}

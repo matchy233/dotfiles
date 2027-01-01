@@ -6,6 +6,43 @@ import sys
 import tempfile
 from pathlib import Path
 
+NIX_BINARIES = {
+    "ripgrep": "rg",
+    "7zip": "7zz",
+    "aria2": "aria2c",
+}
+NIX_DEV_PACKAGES = (("gcc", "gcc"), ("gnumake", "make"))
+
+
+def linux_os_id(os_release: Path = Path("/etc/os-release")) -> str:
+    try:
+        lines = os_release.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        key, sep, value = line.partition("=")
+        if sep and key == "ID":
+            return value.strip().strip('"').strip("'").lower()
+    return ""
+
+
+def verify_nix_packages(packages: list[dict], role: str) -> None:
+    desired = [
+        (entry["nix"], NIX_BINARIES.get(entry["name"], entry["name"]))
+        for entry in packages
+        if "nix" in entry
+    ]
+    if role in ("dev", "desktop"):
+        desired.extend(NIX_DEV_PACKAGES)
+    missing = list(dict.fromkeys(
+        attr for attr, binary in desired if shutil.which(binary) is None
+    ))
+    if missing:
+        raise SystemExit(
+            "NixOS packages missing from PATH; add them to your NixOS configuration and rebuild: "
+            + shlex.join(missing)
+        )
+
 
 def apt_installed(package: str) -> bool:
     result = subprocess.run(
@@ -62,6 +99,7 @@ def install_user_tool(tool: str, home: Path) -> None:
 
 def use_system_path(home: Path) -> None:
     paths = [
+        home / ".nix-profile/bin",
         home / ".local/bin",
         home / ".local/share/mise/shims",
         home / ".cargo/bin",
@@ -75,10 +113,18 @@ def user_tool_exists(tool: str) -> bool:
     return shutil.which(tool) is not None
 
 
-def install_linux_packages(home: Path, role: str, packages: list[dict]) -> None:
+def install_linux_packages(
+    home: Path,
+    role: str,
+    packages: list[dict],
+    os_id: str | None = None,
+) -> None:
     use_system_path(home)
     bin_dir = home / ".local/bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
+    if (linux_os_id() if os_id is None else os_id) == "nixos":
+        verify_nix_packages(packages, role)
+        return
     apt = [entry["apt"] for entry in packages if "apt" in entry]
     if role in ("dev", "desktop"):
         apt.append("build-essential")

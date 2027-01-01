@@ -120,6 +120,52 @@ class ApplyOrderTest(unittest.TestCase):
                 script.install_linux_packages(Path(home), "server", packages)
         install_user_tool.assert_called_once()
 
+    def test_nixos_verifies_declared_packages_without_apt_or_curl_installers(self) -> None:
+        script = load_script(ROOT / "home/.chezmoitemplates/install-linux-packages.py")
+        packages = [
+            {"name": "git", "apt": "git", "nix": "git"},
+            {"name": "mise", "installer": "mise"},
+            {"name": "ripgrep", "nix": "ripgrep"},
+            {"name": "aria2", "nix": "aria2"},
+            {"name": "op", "nix": "_1password-cli"},
+        ]
+        present = {"git", "rg", "aria2c", "op", "gcc", "make"}
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.dict("os.environ", {"PATH": "/usr/bin:/bin"}, clear=True),
+            mock.patch.object(script.shutil, "which", side_effect=lambda name, **_: f"/bin/{name}" if name in present else None),
+            mock.patch.object(script, "install_user_tool") as install_user_tool,
+        ):
+            script.install_linux_packages(Path(home), "desktop", packages, os_id="nixos")
+        install_user_tool.assert_not_called()
+
+    def test_nixos_missing_packages_exits_nonzero_with_nixpkgs_attrs(self) -> None:
+        script = load_script(ROOT / "home/.chezmoitemplates/install-linux-packages.py")
+        packages = [
+            {"name": "git", "nix": "git"},
+            {"name": "ripgrep", "nix": "ripgrep"},
+            {"name": "op", "nix": "_1password-cli"},
+        ]
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.dict("os.environ", {"PATH": "/usr/bin:/bin"}, clear=True),
+            mock.patch.object(script.shutil, "which", side_effect=lambda name, **_: "/bin/git" if name == "git" else None),
+        ):
+            with self.assertRaisesRegex(SystemExit, r"ripgrep _1password-cli gcc gnumake"):
+                script.install_linux_packages(Path(home), "desktop", packages, os_id="nixos")
+
+    def test_nixos_is_detected_from_os_release_file(self) -> None:
+        script = load_script(ROOT / "home/.chezmoitemplates/install-linux-packages.py")
+        with tempfile.TemporaryDirectory() as directory:
+            os_release = Path(directory) / "os-release"
+            os_release.write_text('NAME=NixOS\nID="nixos"\n', encoding="utf-8")
+            self.assertEqual(script.linux_os_id(os_release), "nixos")
+            os_release.write_text("ID=ubuntu\n", encoding="utf-8")
+            self.assertEqual(script.linux_os_id(os_release), "ubuntu")
+            os_release.write_text("NAME=Unknown\n", encoding="utf-8")
+            self.assertEqual(script.linux_os_id(os_release), "")
+            self.assertEqual(script.linux_os_id(Path(directory) / "missing"), "")
+
     def test_paseo_setup_without_powershell_7_does_not_stop_apply(self) -> None:
         script = load_script(ROOT / "home/.chezmoiscripts/run_after_90-keep-paseo-daemon.py")
         with (

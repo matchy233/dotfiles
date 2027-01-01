@@ -43,6 +43,7 @@ ALLOWED_PACKAGE_KEYS = frozenset(
         "winget_source",
         "scoop",
         "apt",
+        "nix",
         "brew",
         "installer",
         "login",
