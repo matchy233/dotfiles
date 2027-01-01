@@ -10,8 +10,6 @@ Chezmoi repository (`home/` is the source root via `.chezmoiroot`).
 - `home/.chezmoiscripts/` — ordered apply scripts (`run_before_*`, `run_after_*`, `run_onchange_after_*`)
 - `home/.chezmoitemplates/` — shared templates for `modify_` targets
 - `home/.encrypted/` — age-encrypted data files
-- `home/dot_agents/` — shared agent instructions, hooks, skills, lockfiles, and shared Claude/Codex config
-- `home/dot_claude/`, `home/dot_claude.tesla/`, `home/dot_codex/`, `home/dot_gemini/`, `home/private_dot_pi/` — per-CLI configs and `modify_` templates
 - `home/private_dot_paseo/` — Paseo config merge, keep-awake, and plugin settings
 - `home/dot_config/`, `home/private_dot_ssh/` — shell, git, terminal, and SSH config
 - `.githooks/` — pre-push check (`check_publish.py`)
@@ -30,7 +28,7 @@ Chezmoi repository (`home/` is the source root via `.chezmoiroot`).
    ```
 
    `chezmoi init` prompts for:
-   - `role`: `server` (base CLI), `dev` (base + dev tools, agent CLIs, Paseo daemon), or `desktop` (dev + desktop fonts, Paseo desktop plugins, alert sounds, and optional Windows GUI apps).
+   - `role`: `server` (base CLI), `dev` (base + dev tools, agent CLIs, Paseo daemon), or `desktop` (dev + desktop fonts, alert sounds, and optional Windows GUI apps).
    - `keepAwakeLinger`: stay awake 30 minutes after the last Paseo agent turn (default `false`; `home/.chezmoitemplates/keeps-windows-awake` gates it to Windows and WSL).
 
 4. Preview, then apply:
@@ -44,7 +42,7 @@ Chezmoi repository (`home/` is the source root via `.chezmoiroot`).
    chezmoi apply --keep-going
    ```
 
-   On **Windows** (from PowerShell; checks Developer Mode symlinks and backs up any legacy `~/.agents` Git checkout):
+   On **Windows** (from PowerShell; checks Developer Mode symlinks):
 
    ```powershell
    $sourceDir = chezmoi source-path
@@ -61,8 +59,8 @@ Chezmoi repository (`home/` is the source root via `.chezmoiroot`).
      ```
 
    - **GPG commit signing**: import your private key from 1Password into `gpg`, then run `chezmoi apply` again so `commit.gpgsign = true` turns on.
+   - Apply [dotagents](https://github.com/matchy233/dotagents) separately for shared instructions, CLI settings, hooks, skills and Paseo plugins. Chezmoi installs the CLIs and manages the daemon and optional keep-awake integration.
    - **Agent CLIs & ZeroSub**: sign in once per machine to `claude`, `codex`, `agy`, `pi`, and `~/.claude.tesla` (if using ZeroSub).
-   - **Codex hooks trust**: open Codex on each machine and run `/hooks` once to trust the command hooks (`Stop` and both `PreToolUse` entries: `check-publish.py codex` and `reply-language.py write-codex`). Otherwise Codex skips untrusted hooks.
 
 ## Verification
 

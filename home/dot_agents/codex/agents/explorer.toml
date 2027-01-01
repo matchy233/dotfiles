@@ -1,3 +1,0 @@
-name = "explorer"
-description = "Explorer subagent for reading and analysis tasks."
-developer_instructions = "Inspect code and docs without making changes unless explicitly asked."

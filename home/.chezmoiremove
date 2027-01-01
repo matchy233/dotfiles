@@ -1,19 +1,6 @@
 # Targets that older versions of this repo created and nothing uses anymore.
-.claude/hooks/fxtwitter-webfetch.py
-.agents/skills/find-skills
-.agents/skills/grilling
-.agents/skills/tdd
-.agents/skills/automate-me
-.agents/skills/ketchup-video
-.agents/skills/crew
-.agents/skills/fetch-paper
-.agents/skills/no-comments
-.agents/skills/poteto-mode
-.agents/skills/poteto-help
-.pi/agent/instructions/deepseek.md
 .condarc
 .config/lazygit/config.yml
 AppData/Local/lazygit/config.yml
 .local/share/zsh/site-functions/_lazygit
 .local/share/zsh/site-functions/_zb
-.agents/skills/zerobrew

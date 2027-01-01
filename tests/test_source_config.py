@@ -26,26 +26,9 @@ class SourceConfigTest(unittest.TestCase):
                 json.loads(path.read_text(encoding="utf-8"))
 
     def test_toml_files_parse(self) -> None:
-        for path in (ROOT / "home/dot_agents").rglob("*.toml"):
+        for path in (ROOT / "home").rglob("*.toml"):
             with path.open("rb") as file:
                 tomllib.load(file)
-
-    def test_shared_agent_rules_stay_under_byte_cap(self) -> None:
-        path = ROOT / "home/dot_agents/AGENTS.md"
-        size = len(path.read_bytes())
-        self.assertLessEqual(
-            size,
-            12_288,
-            f"{path.name} is {size} bytes; trim a rule or move one into a skill before adding more",
-        )
-
-    def test_shared_codex_config_has_no_projects(self) -> None:
-        path = ROOT / "home/dot_agents/codex/config.shared.toml"
-        with path.open("rb") as file:
-            config = tomllib.load(file)
-        self.assertNotIn("projects", config)
-        self.assertNotIn("model", config)
-        self.assertNotIn("model_reasoning_effort", config)
 
     def test_shared_source_has_no_personal_home_paths(self) -> None:
         tracked_files = subprocess.run(

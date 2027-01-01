@@ -13,7 +13,6 @@ from tests.doc_guards import (
     check_doc_references,
     check_packages_invariants,
     check_personal_home_paths,
-    check_skill_manifest,
     check_test_hygiene,
     gfm_heading_slugs,
 )
@@ -22,10 +21,6 @@ from tests.script_loading import load_script
 ROOT = Path(__file__).absolute().parents[1]
 REPO_DOCS = (
     ROOT / "README.md",
-    ROOT / "home/dot_agents/skills/python/SKILL.md",
-    ROOT / "home/dot_agents/providers/deepseek.md",
-    ROOT / "home/dot_agents/providers/gemini.md",
-    ROOT / "home/dot_agents/providers/openai.md",
 )
 
 
@@ -109,74 +104,6 @@ class DocReferenceGuardTest(unittest.TestCase):
 
     def test_repository_docs_have_valid_references(self) -> None:
         self.assertEqual(check_doc_references(ROOT, REPO_DOCS), [])
-
-
-class SkillManifestGuardTest(unittest.TestCase):
-    def test_valid_manifest_custom_skills_and_prerelease_names_pass(self) -> None:
-        lock = {
-            "skills": {
-                "pr-workflow": {"source": "org/skills", "computedHash": "abc"},
-                "tool-v2.0.0-beta.1": {"source": "org/skills", "computedHash": "def"},
-            }
-        }
-        agents_md = (
-            "- read `~/.agents/skills/pr-workflow/SKILL.md` first (manual-only).\n"
-            "- use `~/.agents/skills/python/SKILL.md` for Python.\n"
-            "- Run `~/.agents/tools/unclebob/<tool>/<tool>` for `crapper`/`dryer`/`mutator`.\n"
-        )
-        errors = check_skill_manifest(
-            lock, ["pr-workflow"], {"python"}, agents_md, {"crapper", "dryer", "mutator"}
-        )
-        self.assertEqual(errors, [])
-
-    def test_stale_manual_entries_duplicates_and_drift_are_reported(self) -> None:
-        lock = {
-            "skills": {
-                "auto-only": {"source": "org/skills", "computedHash": "abc"},
-                "../escape": {"source": "org/skills", "computedHash": "abc"},
-                "incomplete": {"source": "org/skills"},
-            }
-        }
-        agents_md = (
-            "- read `~/.agents/skills/ghost/SKILL.md` first (manual-only).\n"
-            "- read `~/.agents/skills/auto-only/SKILL.md` (manual-only).\n"
-            "- Run `~/.agents/tools/unclebob/<tool>/<tool>` for `crapper`/`missingtool`.\n"
-        )
-        errors = check_skill_manifest(
-            lock, ["stale", "stale"], set(), agents_md, {"crapper"}
-        )
-        for needle in ("../escape", "incomplete", "duplicate", "stale", "ghost", "auto-only", "missingtool"):
-            self.assertTrue(any(needle in err for err in errors), (needle, errors))
-
-    def test_multiple_skill_references_on_same_line_are_all_validated(self) -> None:
-        lock = {
-            "skills": {
-                "pr-workflow": {"source": "org/skills", "computedHash": "abc"},
-                "auto-only": {"source": "org/skills", "computedHash": "def"},
-            }
-        }
-        valid_line = (
-            "- use `~/.agents/skills/auto-only/SKILL.md` and "
-            "`~/.agents/skills/pr-workflow/SKILL.md` (manual-only).\n"
-        )
-        self.assertEqual(check_skill_manifest(lock, ["pr-workflow"], set(), valid_line, set()), [])
-
-        missing_second = (
-            "- use `~/.agents/skills/pr-workflow/SKILL.md` (manual-only) or "
-            "`~/.agents/skills/missing-second/SKILL.md`.\n"
-        )
-        errors = check_skill_manifest(lock, ["pr-workflow"], set(), missing_second, set())
-        self.assertEqual(len(errors), 1, errors)
-        self.assertIn("missing-second", errors[0])
-
-    @unittest.skipUnless(shutil.which("chezmoi"), "reads ub-tools.yaml via chezmoi")
-    def test_repository_skills_and_agents_refs_stay_in_sync(self) -> None:
-        lock = json.loads((ROOT / "home/dot_agents/skills-lock.json").read_text(encoding="utf-8"))
-        manual = json.loads((ROOT / "home/dot_agents/manual-skills.json").read_text(encoding="utf-8"))
-        custom = {p.name for p in (ROOT / "home/dot_agents/skills").iterdir() if p.is_dir()}
-        agents_md = (ROOT / "home/dot_agents/AGENTS.md").read_text(encoding="utf-8")
-        ub_tools = set(_chezmoi_data().get("ubTools", {}))
-        self.assertEqual(check_skill_manifest(lock, manual, custom, agents_md, ub_tools), [])
 
 
 class PersonalHomePathGuardTest(unittest.TestCase):

@@ -63,7 +63,6 @@ Documents
 {{- if ne $role "desktop" }}
 {{- if or $keepsWindowsAwake (eq $role "dev") (eq .chezmoi.os "windows") }}
 .paseo/plugin-settings/*
-!.paseo/plugin-settings/genui
 {{- if $keepsWindowsAwake }}
 !.paseo/plugin-settings/keep-awake
 {{- end }}

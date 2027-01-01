@@ -5,7 +5,6 @@ import shutil
 import subprocess
 import tomllib
 import unittest
-import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).absolute().parents[1]
@@ -23,9 +22,6 @@ THEMED = {
     "dot_config/zsh/theme.zsh.tmpl": None,
     "dot_config/tmux/tmux.conf.tmpl": None,
     "dot_config/powershell/theme.ps1.tmpl": None,
-    "dot_codex/themes/chezmoi.tmTheme.tmpl": ET.fromstring,
-    "dot_agents/claude/themes/chezmoi.json.tmpl": json.loads,
-    "private_dot_pi/private_agent/themes/chezmoi.json.tmpl": json.loads,
 }
 
 
@@ -141,16 +137,6 @@ class ThemeTest(unittest.TestCase):
             key, spec = (part.strip() for part in line.split("=", 1))
             fg, bg = resolve_style_colors(spec, ansi16, light["foreground"], light["background"])
             self.assertGreaterEqual(contrast_ratio(fg, bg), 2.5, f"{key} = {spec}")
-
-    def test_choosing_the_pi_theme_keeps_local_settings(self) -> None:
-        script = ROOT / "home/private_dot_pi/private_agent/modify_private_settings.json"
-
-        merged = json.loads(
-            execute_template("--file", "--with-stdin", str(script), stdin='{"defaultModel": "deepseek-v4-pro"}\n')
-        )
-
-        self.assertEqual((merged["theme"], merged["defaultModel"]), ("chezmoi", "deepseek-v4-pro"))
-
 
 if __name__ == "__main__":
     unittest.main()

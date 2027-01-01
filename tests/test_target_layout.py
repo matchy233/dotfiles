@@ -55,22 +55,6 @@ class TargetLayoutTest(unittest.TestCase):
             for relative in [
                 ".zshrc",
                 ".dircolors",
-                ".agents/AGENTS.md",
-                ".agents/providers/claude.md",
-                ".agents/providers/openai.md",
-                ".agents/providers/gemini.md",
-                ".agents/providers/deepseek.md",
-                ".agents/codex/config.shared.toml",
-                ".agents/claude/themes/chezmoi.json",
-                ".agents/install-skills.py",
-                ".claude/CLAUDE.md",
-                ".codex/AGENTS.md",
-                ".codex/themes/chezmoi.tmTheme",
-                ".gemini/AGENTS.md",
-                ".gemini/GEMINI.md",
-                ".pi/agent/AGENTS.md",
-                ".pi/agent/extensions/model-instructions.ts",
-                ".pi/agent/themes/chezmoi.json",
                 ".config/fontconfig/fonts.conf",
                 ".config/fsh/overlay.ini",
                 ".config/mise/config.toml",
@@ -82,40 +66,18 @@ class TargetLayoutTest(unittest.TestCase):
             self.assertFalse((home / ".condarc").exists())
             self.assertFalse((home / ".codex/rules/git.rules").exists())
 
-            shared_agents = (home / ".agents/AGENTS.md").read_text(encoding="utf-8")
-            for copy_name in [
-                ".codex/AGENTS.md",
-                ".gemini/AGENTS.md",
-                ".pi/agent/AGENTS.md",
+    def test_agent_configuration_is_managed_separately(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.apply(home)
+            for relative in [
+                ".agents/AGENTS.md", ".agents/install-skills.py", ".agents/hooks",
+                ".claude", ".claude.tesla", ".codex/agents", ".codex/config.toml",
+                ".codex/AGENTS.md", ".gemini", ".pi/agent",
+                ".paseo/local-plugins/pr-title", ".paseo/plugin-settings/genui",
             ]:
-                copy_path = home / copy_name
-                self.assertFalse(copy_path.is_symlink(), copy_name)
-                self.assertEqual(copy_path.read_text(encoding="utf-8"), shared_agents)
-
-            claude_md = home / ".claude/CLAUDE.md"
-            self.assertFalse(claude_md.is_symlink())
-            self.assertEqual(
-                claude_md.read_text(encoding="utf-8"),
-                "@../.agents/AGENTS.md\n@../.agents/providers/claude.md\n",
-            )
-
-            links = {
-                ".codex/agents": ".agents/codex/agents",
-                ".claude/docs": ".agents/docs",
-                ".claude/keybindings.json": ".agents/claude/keybindings.json",
-                ".claude/settings.json": ".agents/claude/settings.json",
-                ".claude/skills": ".agents/skills",
-                ".claude/themes": ".agents/claude/themes",
-                ".claude.tesla/docs": ".agents/docs",
-                ".claude.tesla/keybindings.json": ".agents/claude/keybindings.json",
-                ".claude.tesla/themes": ".agents/claude/themes",
-                ".gemini/config/docs": ".agents/docs",
-                ".gemini/config/skills": ".agents/skills",
-            }
-            for link_name, target_name in links.items():
-                link = home / link_name
-                self.assertTrue(link.is_symlink(), link_name)
-                self.assertEqual(link.resolve(), (home / target_name).resolve())
+                path = home / relative
+                self.assertFalse(path.exists() or path.is_symlink(), relative)
 
     def test_paseo_config_merge_keeps_device_providers_and_claude_tesla_settings(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -163,15 +125,19 @@ class TargetLayoutTest(unittest.TestCase):
     def test_second_apply_preserves_codex_projects(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            self.apply(home)
             config_path = home / ".codex/config.toml"
+            config_path.parent.mkdir()
+            config_path.write_text('model = "custom"\n', encoding="utf-8")
+            self.apply(home)
             with config_path.open("a", encoding="utf-8") as file:
                 file.write(
                     '\n[projects."/device/second-project"]\n'
                     'trust_level = "trusted"\n'
                 )
 
+            before = config_path.read_bytes()
             self.apply(home)
+            self.assertEqual(config_path.read_bytes(), before)
 
             with config_path.open("rb") as file:
                 config = tomllib.load(file)

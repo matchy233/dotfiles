@@ -64,65 +64,6 @@ function Invoke-CheckedCommand {
     }
 }
 
-function Backup-LegacyAgentsRepository {
-    $agentsPath = Join-Path $HOME ".agents"
-    $gitPath = Join-Path $agentsPath ".git"
-    $backupPath = Join-Path $HOME ".agents.backup-before-chezmoi"
-    $backupGitPath = Join-Path $backupPath ".git"
-
-    if (-not (Test-Path -LiteralPath $gitPath)) {
-        if (-not (Test-Path -LiteralPath $backupPath)) {
-            return $null
-        }
-        if (-not (Test-Path -LiteralPath $backupGitPath)) {
-            throw "Existing agents backup does not contain Git metadata: $backupPath"
-        }
-
-        Write-Host "Reusing existing agents backup: $backupPath"
-        git -C $backupPath fsck --no-progress
-        if ($LASTEXITCODE -ne 0) {
-            throw "Existing agents backup failed git fsck"
-        }
-        return $backupPath
-    }
-
-    if (Test-Path -LiteralPath $backupPath) {
-        throw "Backup already exists while the legacy checkout is present: $backupPath"
-    }
-
-    Write-Host "Legacy agents Git checkout detected: $agentsPath"
-    git -C $agentsPath status --short --branch
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to inspect the legacy agents repository"
-    }
-    git -C $agentsPath fsck --no-progress
-    if ($LASTEXITCODE -ne 0) {
-        throw "Legacy agents repository failed git fsck"
-    }
-
-    $answer = Read-Host (
-        "Rename it to .agents.backup-before-chezmoi before apply? " +
-        "Type BACKUP to continue"
-    )
-    if ($answer -cne "BACKUP") {
-        throw "Setup cancelled before renaming the legacy agents repository"
-    }
-
-    Rename-Item `
-        -LiteralPath $agentsPath `
-        -NewName ".agents.backup-before-chezmoi"
-
-    if (-not (Test-Path -LiteralPath $backupGitPath)) {
-        throw "Renamed backup does not contain Git metadata: $backupPath"
-    }
-    git -C $backupPath fsck --no-progress
-    if ($LASTEXITCODE -ne 0) {
-        throw "Renamed agents backup failed git fsck"
-    }
-
-    return $backupPath
-}
-
 function Invoke-DotfilesSetup {
     $ErrorActionPreference = "Stop"
 
@@ -163,7 +104,6 @@ function Invoke-DotfilesSetup {
         return
     }
 
-    $null = Backup-LegacyAgentsRepository
     Invoke-CheckedCommand -Name "chezmoi" -Arguments @("apply", "--keep-going")
 
     Write-Host "Chezmoi setup finished. Run 'chezmoi status' to verify it."

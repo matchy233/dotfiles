@@ -1,4 +1,4 @@
-"""Pure validation checks for repository docs, manifests, config invariants, and test hygiene."""
+"""Pure validation checks for repository docs, config invariants, and test hygiene."""
 
 from __future__ import annotations
 
@@ -31,8 +31,6 @@ PERSONAL_HOME_PATH = re.compile(
     rf"|(?<![\w./~])[-/][A-Za-z]+[A-Za-z]:\\{{1,2}}Users\\{{1,2}}({_HOME_USER})"
     rf")"
 )
-AGENTS_SKILL_REF = re.compile(r"~/.agents/skills/([A-Za-z0-9._-]+)/SKILL\.md")
-UB_TOOL_LINE = re.compile(r"^.*~/.agents/tools/unclebob/[^\n]*$", re.MULTILINE)
 PYTHON_VERSION = re.compile(r"^\d+\.\d+(?:\.\d+)?(?:(?:a|b|rc)\d+)?$")
 ALLOWED_PACKAGE_KEYS = frozenset(
     {
@@ -140,87 +138,6 @@ def check_doc_references(root: Path, doc_paths: Iterable[Path]) -> list[str]:
         stripped = strip_fenced_code(doc.read_text(encoding="utf-8"))
         errors.extend(_check_backtick_paths(root, doc, stripped))
         errors.extend(_check_markdown_links(root, doc, stripped))
-    return errors
-
-
-def _validate_lock_skills(lock_data: dict) -> tuple[set[str], list[str]]:
-    errors: list[str] = []
-    skills = lock_data.get("skills")
-    if not isinstance(skills, dict):
-        return set(), ["skills-lock.json: missing `skills` mapping"]
-    names: set[str] = set()
-    for name, entry in skills.items():
-        if not isinstance(name, str) or Path(name).name != name or name in {"", ".", ".."}:
-            errors.append(f"skills-lock.json: invalid skill name {name!r}")
-            continue
-        names.add(name)
-        if not isinstance(entry, dict) or not entry.get("source") or not entry.get("computedHash"):
-            errors.append(f"skills-lock.json: skill `{name}` missing source or computedHash")
-    return names, errors
-
-
-def _validate_manual_skills(
-    manual_names: list[str], lock_skills: set[str]
-) -> tuple[set[str], list[str]]:
-    seen: set[str] = set()
-    errors: list[str] = []
-    for name in manual_names:
-        if name in seen:
-            errors.append(f"manual-skills.json: duplicate entry `{name}`")
-            continue
-        seen.add(name)
-        if name not in lock_skills:
-            errors.append(f"manual-skills.json: `{name}` is not in skills-lock.json")
-    return seen, errors
-
-
-def _check_agents_skill_refs(
-    agents_md: str, available_skills: set[str], manual_skills: set[str]
-) -> list[str]:
-    errors: list[str] = []
-    matches = list(AGENTS_SKILL_REF.finditer(agents_md))
-    for idx, match in enumerate(matches):
-        name = match.group(1)
-        line_end = agents_md.find("\n", match.end())
-        limit = len(agents_md) if line_end == -1 else line_end
-        if idx + 1 < len(matches):
-            limit = min(limit, matches[idx + 1].start())
-        trailing = agents_md[match.end() : limit]
-        if name not in available_skills:
-            errors.append(f"AGENTS.md: referenced skill `{name}` not in lockfile or custom skills")
-        if "(manual-only" in trailing and name not in manual_skills:
-            errors.append(f"AGENTS.md: `{name}` marked manual-only but absent from manual-skills.json")
-    return errors
-
-
-def _check_agents_ub_tools(agents_md: str, ub_tools: set[str]) -> list[str]:
-    errors: list[str] = []
-    for line_match in UB_TOOL_LINE.finditer(agents_md):
-        for tool in INLINE_CODE.findall(line_match.group(0)):
-            if not any(sep in tool for sep in ("/", "\\", " ")) and tool not in ub_tools:
-                errors.append(f"AGENTS.md: ub-mode tool `{tool}` missing from ub-tools.yaml")
-    return errors
-
-
-def _check_agents_references(
-    agents_md: str, available_skills: set[str], manual_skills: set[str], ub_tools: set[str]
-) -> list[str]:
-    return _check_agents_skill_refs(agents_md, available_skills, manual_skills) + _check_agents_ub_tools(
-        agents_md, ub_tools
-    )
-
-
-def check_skill_manifest(
-    lock_data: dict,
-    manual_names: list[str],
-    custom_skills: set[str],
-    agents_md: str,
-    ub_tools: set[str],
-) -> list[str]:
-    lock_skills, errors = _validate_lock_skills(lock_data)
-    manual_skills, manual_errors = _validate_manual_skills(manual_names, lock_skills)
-    errors.extend(manual_errors)
-    errors.extend(_check_agents_references(agents_md, lock_skills | custom_skills, manual_skills, ub_tools))
     return errors
 
 
